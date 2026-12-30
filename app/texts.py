@@ -65,33 +65,35 @@ FIND_SETTING_NONE = 'No setting has “{text}”. Try another word, or fewer.'
 FIND_WORDS = {
     'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade automatic background download check',
     'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
-    'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium',
+    'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium yt-dlp age',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
-    'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars'}
+    'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
+    'cover_place': 'artwork picture middle side left right position', 'folder_rows': 'cover size bigger smaller compact roomy folders',
+    'reopen_list': 'remember songs resume queue startup', 'media_keys': 'play pause next previous shortcuts',
+    'status_bar': 'messages activity bottom', 'animations': 'motion movement effects',
+    'originals': 'library copies overwrite recycle bin trash', 'start_menu': 'shortcut', 'start': 'autostart sign in boot',
+    'bring_forward': 'focus double-click explorer finder minimized', 'downloads_at_once': 'parallel simultaneous links speed',
+    'files_at_once': 'parallel simultaneous speed tagged exported converted analyzed threads processor'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Output folder'
-OUTPUT_FOLDER_NOTE = ('Everything the app makes goes into this folder. Your originals are not changed, unless you choose “Save to '
-                      'original”, “Convert next to originals” or the switch below.')
 SAVE_ORIGINALS = 'Save tag edits into my original files'
-SAVE_ORIGINALS_NOTE = ('The main button of Library & Tags is then “Save all changes to originals”, and the old versions go to the '
-                       'Recycle Bin (Trash on a Mac). Off: “Save all changes” makes copies in the folder Tagged.')
+SAVE_ORIGINALS_NOTE = 'Old versions go to the Recycle Bin (Trash on a Mac). Off: edits are saved as copies.'
 ASK_ORIGINALS = 'Ask before changing my original files'
-ASK_ORIGINALS_NOTE = 'Library & Tags asks each time it is about to save into your own files. Off: it saves at once.'
 BUTTON_OPEN = 'Open'
 OPEN_NAME = 'Open the output folder'
 BUTTON_CHOOSE = 'Choose…'
 CHOOSE_NAME = 'Choose the output folder'             # also the folder window's title
 OUTPUT_PROBLEM = '{problem} The output folder is still {folder}.'
-OUTPUT_CHANGED = ('New jobs will use this folder. Files already made stay where they are (nothing is moved), and jobs '
-                  'already running finish in the old folder.')
+OUTPUT_CHANGED = 'New files go here. Existing files stay where they are.'
 LOG_OUTPUT_SET = 'Output folder set to {folder}'
 CREATED = 'Files created in this output folder'
 CREATED_COLUMNS = ('Time', 'Kind', 'File (inside the output folder)', 'From')
 CREATED_TIP = 'Double-click a file to show it in {manager}.'
-CREATED_EMPTY = 'Nothing yet. Files you download, save, convert or export will be listed here.'
+CREATED_EMPTY = 'Nothing yet.'
 CREATED_NONE = 'None yet'
-CREATED_COUNT = Plural('{count} file made by the app, newest first', '{count} files made by the app, newest first')
+CREATED_COUNT = Plural('{count} file',
+                       '{count} files')
 BUTTON_REFRESH = 'Refresh'
 REFRESH_NAME = 'Refresh the list of created files'
 
@@ -104,7 +106,7 @@ PATH_PLACEHOLDER = 'Found automatically'
 # A program that is not found, in its own row (where the row's buttons are right there)
 NOT_FOUND_INSTALL = 'Not found. Click {install}, or choose its file with {browse}'
 NOT_FOUND_BROWSE = 'Not found. Install it, then choose its file with {browse}'
-PATH_TIP = 'Leave empty to use the installed copy. Only set a path to use a different one.'
+PATH_TIP = 'Leave empty to use the installed copy.'
 BUTTON_BROWSE = 'Browse…'
 BROWSE_NAME = 'Browse for {name}'
 LOCATE = 'Locate {name}'                             # the file window's title
@@ -125,93 +127,64 @@ VERSION_AGE_ELSEWHERE = '{version} · {age}. Update it on the Download page: Mor
 
 # ----- Downloads -----
 SIGN_IN = 'Use sign-in from browser'
-SIGN_IN_NOTE = ('The app lets yt-dlp read this browser’s sign-in only while it downloads, and stores nothing but the '
-                'browser’s name.')
-SIGN_IN_TIP = ('For sites that only work when you are signed in, for example age-restricted YouTube videos. Sign in to '
-               'the site in that browser first.')
+SIGN_IN_TIP = 'For videos that need an account. Sign in to the site in that browser first.'
 SIGN_IN_NONE = 'None'
-DOWNLOADS_AT_ONCE = 'Downloads at once'
-DOWNLOADS_AT_ONCE_NOTE = 'Lower it if a site starts refusing downloads.'
+DOWNLOADS_AT_ONCE = 'Downloads at the same time'
 DOWNLOADS_AT_ONCE_TIP = 'How many links are downloaded at the same time (each one in order).'
 
 # ----- App -----
 LANGUAGE = 'Language'
-LANGUAGE_NOTE = 'A new language shows after Audio Multitool restarts.'
+LANGUAGE_NOTE = 'Needs a restart.'
 LANGUAGE_RESTART = 'Restart Audio Multitool to use {language}.'
-FILES_AT_ONCE = 'Files at once'
-FILES_AT_ONCE_NOTE = 'How many files are tagged, exported, converted or read at the same time.'
+FILES_AT_ONCE = 'Files processed at the same time'
 FILES_AT_ONCE_TIP = 'Automatic uses half of this computer’s processor threads (2 to 8).'
 AUTOMATIC = 'Automatic ({count})'
-STATUS_BAR = 'Status bar'
-STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’s off, messages pop up briefly in the '
-                   'corner; Activity opens with {keys}')
+STATUS_BAR = 'Status bar at the bottom'
 SKIN = 'Skin'
-SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
 GROUP_LAYOUT = 'Button layout'
 LAYOUT_PAGES = {'downloader': 'Download', 'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key',
                 'player': 'Player'}
-LAYOUT_ALL_SAME = 'Where the buttons are. Every page has this layout; open the row to choose for each page.'
-LAYOUT_ALL_DIFFERENT = 'Where the buttons are. The pages have different layouts; choose one here to give it to all of them.'
-LAYOUT_ALL_WITHOUT = 'All pages, but Classic for {pages}: it has too many buttons for one bar.'
+LAYOUT_ALL_SAME = 'The same on every page'
+LAYOUT_ALL_DIFFERENT = 'Different on some pages'
+LAYOUT_ALL_WITHOUT = '{pages} keeps Classic: too many buttons for one bar.'
 LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'bottom': 'Bottom bar', 'side': 'Side column', 'minimal': 'Minimal'}
 LAYOUT_NOTES = {
-    'classic': 'Add buttons over the list, the other actions and the main button under it.',
-    'top': 'Every button in one bar over the list.',
-    'side': 'The buttons in a column beside the list. In a narrow window the page shows Classic.',
-    'minimal': 'Only Add and the main button. The rest is in the “…” menu and in the list’s right-click menu.'}
-LAYOUT_NOTES_OWN = {                            # a page that is built differently says it in its own words
-    'downloader.classic': 'Download beside its options over the list, the other actions under it.',
-    'downloader.minimal': 'Only the options and Download. The rest is in the “…” menu and in the list’s right-click menu.',
-    'player.classic': 'The cover, the play buttons and the equalizer over the list.',
-    'player.top': 'The equalizer joins the buttons in the bar at the top, and the cover is smaller: more room for the list.',
-    'player.bottom': 'The cover at the top; the song’s name, the play buttons, the equalizer and the volume along the bottom.',
-    'player.side': 'The cover, the play buttons and the equalizer in a column beside the list. In a narrow window the page shows Classic.',
+    'classic': 'Buttons over and under the list.',
+    'top': 'All buttons in one bar at the top.',
+    'side': 'Buttons in a column beside the list.',
+    'minimal': 'Only the main buttons. The rest is in the “…” menu.'}
+LAYOUT_NOTES_OWN = {
+    'downloader.classic': 'Options over the list, buttons under it.',
+    'downloader.minimal': 'Only the options and Download. The rest is in the “…” menu.',
+    'player.classic': 'Cover, play buttons and equalizer over the list.',
+    'player.top': 'Equalizer in the top bar, smaller cover, more room for the list.',
+    'player.bottom': 'Cover at the top, play buttons along the bottom.',
+    'player.side': 'Cover, play buttons and equalizer beside the list.',
     'player.minimal': 'Only the cover, the play buttons and Add files. The rest is in the “…” menu.'}
 COVER_PLACE = 'Cover on the Player page'
-COVER_PLACE_NOTE = ('In the middle it stands above the song’s name and the play buttons; at a side the song list gets more room. '
-                    'You can also drag the cover there.')
 COVER_PLACE_CHOICES = {'left': 'Left', 'centre': 'Center', 'right': 'Right'}
-FOLDER_ROWS = 'Rows in the Player’s list'
-FOLDER_ROWS_NOTE = ('Compact fits more songs and folders on the screen. Roomy has higher rows with bigger covers. '
-                    'For any other size, drag the small grip above the covers; a double-click there brings this one back.')
+FOLDER_ROWS = 'Row height in the Player’s list'
 FOLDER_ROWS_CHOICES = {'compact': 'Compact', 'roomy': 'Roomy'}
 APPEARANCE = 'Appearance'
-APPEARANCE_NOTE = 'Light or dark look. System follows your computer and changes with it. Applies at once.'
 APPEARANCE_CHOICES = {'system': 'System', 'light': 'Light', 'dark': 'Dark'}
 ANIMATIONS = 'Animations'
 ANIMATIONS_NAME = 'Use animations'
-ANIMATIONS_NOTE = ('Short, quiet movements when something appears or moves, for example Activity opening. Off: '
-                   'everything changes at once.')
 REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
-BRING_FORWARD = 'Bring the window forward when I open songs'
-BRING_FORWARD_NOTE = ('Double-click a song in Explorer or Finder and the app comes to the front, even when it is minimized '
-                      'or in the tray. Off: the song still plays, but the window stays where it is.')
-VISUALIZER = 'Visualizer'
-VISUALIZER_NOTE = ('Bars beside the cover on the Player page that move with the music. They need room there and “Animations” '
-                   'switched on.')
+BRING_FORWARD = 'Bring the window to the front when I open a song'
+VISUALIZER = 'Visualizer beside the cover'
+VISUALIZER_NOTE = 'Needs “Animations”.'
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
-REOPEN_LIST_NOTE = ('Your songs come back with the last one where you left it, paused. Songs you open from Explorer or Finder '
-                    'still play at once. Off: the Player starts empty and its list is not kept.')
 MEDIA_KEYS = 'Use the keyboard’s media keys for the Player'
-MEDIA_KEYS_NOTE = ('Play/Pause, Next and Previous work the Player while it has a song playing or paused, also when another '
-                   'program is in front. Other music programs do not get these keys meanwhile.')
-TRAY = 'Close button keeps the app running in the tray'
-TRAY_NOTE = ('The window hides instead of closing, so songs you open later play at once. Click the tray icon to show '
-             'it; choose Quit in its menu to close the app.')
+TRAY = 'Keep running in the tray when I close the window'
+TRAY_NOTE = 'To quit, use the tray icon’s menu.'
 NO_TRAY = 'This computer shows no tray area, so the app cannot hide there.'
 START_MENU = 'Show in the Start menu and Windows search'
-START_MENU_NOTE = ('Type "audio multitool" in the Start menu to open the app. It adds one shortcut, only for you; off takes it out '
-                   'again.')
 START_MENU_MOVED = 'The Start menu’s shortcut opens the app from another place. Turn this on to make it open this one.'
 START_MENU_FAILED = 'Could not change the Start menu: {error}'
-START_WITH_WINDOWS = 'Start with Windows'
-START_WITH_WINDOWS_NOTE = ('Starts hidden in the tray when you sign in to Windows, so the first song you open plays at '
-                           'once.')
+START_WITH_WINDOWS = 'Start with Windows, hidden in the tray'
 START_READ_FAILED = 'Could not read the Windows start-up list: {error}'
-START_MOVED = ('Start with Windows was set up for another copy of the app or Python. Turn it off and on again to use '
-               'this one.')
-START_SWITCHED_OFF = ('Switched off in Task Manager → Startup apps, so Windows does not start it. Switch it on there '
-                      'to use this.')
+START_MOVED = 'Set up for another copy of the app. Turn it off and on again.'
+START_SWITCHED_OFF = 'Switched off in Task Manager → Startup apps. Switch it on there.'
 START_CHANGE_FAILED = 'Could not change the Windows start-up list: {error}'
 OPEN_WITH = 'Open audio files with Audio Multitool'
 BUTTON_REMOVE = 'Remove'
@@ -220,18 +193,13 @@ REMOVE_NAME = 'Remove Audio Multitool from Open with'
 BUTTON_SET_UP = 'Set up'
 SET_UP_TIP = 'Add Audio Multitool to "Open with" for audio files (not videos).'
 SET_UP_NAME = 'Set up opening audio files with Audio Multitool'
-OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
-                           'choose it; nothing changes until you do.')
-OPEN_WITH_WINDOWS_DONE = ('Set up. To use it: right-click an audio file → Open with → Choose another app → '
-                          'Audio Multitool → Always. Set up again if you move this folder.')
+OPEN_WITH_WINDOWS_ABOUT = 'Adds it to "Open with". You then choose it in Windows.'
+OPEN_WITH_WINDOWS_DONE = 'Set up. Now right-click an audio file → Open with → Choose another app → Audio Multitool → Always.'
 OPEN_WITH_MOVED = 'Set up for another folder or Python. Press Set up again.'
-OPEN_WITH_MAC_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Nothing changes until you '
-                       'choose it.')
-OPEN_WITH_MAC_DONE = ('Set up. To use it: select an audio file in Finder, press ⌘I, choose Audio Multitool under '
-                      '"Open with", then Change All…. Set up again if you move this folder.')
+OPEN_WITH_MAC_ABOUT = 'Adds it to "Open with". You then choose it in Finder.'
+OPEN_WITH_MAC_DONE = 'Set up. Now select an audio file in Finder, press ⌘I, choose Audio Multitool under "Open with", then Change All….'
 RIGHT_CLICK = 'Add to queue from the right-click menu'
-RIGHT_CLICK_NOTE = ('Right-click audio files or folders in Explorer → Show more options → "Add to Audio Multitool '
-                    'queue". They join the end of the Player\'s queue without interrupting the song playing.')
+RIGHT_CLICK_NOTE = 'In Explorer, under Show more options.'
 RIGHT_CLICK_LABEL = 'Add to Audio Multitool queue'
 RIGHT_CLICK_MOVED = 'Set up for another copy of the app or Python. Turn it off and on again.'
 RIGHT_CLICK_FAILED = 'Could not change the right-click menu: {error}'
@@ -242,16 +210,12 @@ OPEN_WITH_REMOVED = 'Removed. Audio Multitool is no longer offered in "Open with
 
 # ----- Advanced → Run tests (and app/selftest.py) -----
 RUN_TESTS = 'Run tests'
-RUN_TESTS_NOTE = ('Run the app’s automatic tests to check that the tools work on this computer. They use test sounds in '
-                  'a temporary folder: your settings, music and output folder are never touched.')
+RUN_TESTS_NOTE = 'Your files and settings are not touched.'
 TEST = 'Test'
-TEST_NOTE = ('Which tool to test. "App and shared parts" covers the window, tags, safety and encoding used by every '
-             'tool.')
 TEST_NAME = 'Which tests to run'
 SUITES = {'All tools': 'All tools', 'Download': 'Download', 'Library & Tags': 'Library & Tags', 'Convert': 'Convert',
           'BPM & Key': 'BPM & Key', 'Player': 'Player', 'App and shared parts': 'App and shared parts'}
 ONLINE = 'Include online tests'
-ONLINE_NOTE = 'Also download a short clip from the internet to test the Download tool.'
 BUTTON_DETAILS = 'Details…'
 DETAILS_TIP = 'Which tests failed and why, as text you can copy.'
 DETAILS_NAME = 'Details of the test results'
@@ -280,7 +244,7 @@ FULLSCREEN = 'Fullscreen, on or off'
 
 # ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
 SHORTCUTS = 'Keyboard shortcuts'
-SHORTCUTS_SETTING_NOTE = 'Every key you can use, page by page. {key} opens the list from anywhere.'
+SHORTCUTS_SETTING_NOTE = '{key} opens them from anywhere.'
 SHORTCUTS_SHOW = 'Show shortcuts'
 SHORTCUTS_NOTE = 'A page’s shortcuts work while that page is open.'
 SHORTCUTS_COLUMNS = ('What it does', 'Keys')
@@ -305,8 +269,7 @@ LOG_COPY_TIP = 'Copy the whole log, to paste it elsewhere.'
 LOG_COPY_NAME = 'Copy the log'
 LOG_COPIED = 'Copied'
 LOG_OPEN = 'Open file'
-LOG_OPEN_TIP = ('Open the log file. It also has the lines of earlier runs, with their dates, and stays on this computer '
-                '({path}).')
+LOG_OPEN_TIP = 'Open the log file ({path}).'
 LOG_OPEN_NAME = 'Open the log file'
 LOG_NO_FILE = 'There is no log file yet.'
 JOB_TOOLS = {'Download': 'Download', 'Library': 'Library & Tags', 'Convert': 'Convert', 'BPM & Key': 'BPM & Key',

@@ -69,7 +69,7 @@ def test_a_section_opens_and_there_are_three_ways_back(qtbot, window, view):
                  window.tabs.buttons[-1].click):
         qtbot.mouseClick(row, Qt.MouseButton.LeftButton)
         assert view.open_key == 'player' and not view.box.isVisible() and view.back_line.isVisible()
-        shown = ['Cover on the Player page', 'Rows in the Player’s list', 'Visualizer']
+        shown = ['Cover on the Player page', 'Row height in the Player’s list', 'Visualizer beside the cover']
         assert seen(view)[:3] == shown
         back()
         assert view.open_key is None and view.box.isVisible() and seen(view) == []
@@ -85,12 +85,12 @@ def test_another_page_and_back_keeps_the_section(window, view):
 
 
 @pytest.mark.parametrize('typed, found', [
-    ('cover', ['Cover on the Player page', 'Rows in the Player’s list']),
+    ('cover', ['Cover on the Player page', 'Row height in the Player’s list']),
     ('dark mode', ['Appearance']),
     ('COOKIES', ['Use sign-in from browser']),
     ('español', ['Language']),
     ('yt-dlp', ['Use sign-in from browser', 'ffmpeg, ffprobe, yt-dlp and deno']),
-    ('files tagged', ['Files at once'])])
+    ('files tagged', ['Files processed at the same time'])])
 def test_the_search_shows_the_settings_themselves(view, typed, found):
     view.box.setText(typed)
     assert set(found) <= set(seen(view)) and len(seen(view)) <= len(found) + 1, seen(view)

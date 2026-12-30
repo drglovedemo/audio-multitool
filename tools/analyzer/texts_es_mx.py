@@ -17,16 +17,13 @@ CLEAR = 'Vaciar'
 CLEAR_TIP = 'Vacía la lista. No se borra nada.'
 RANGE_LABEL = 'Rango de BPM'
 RANGE_NAMES = {'Automatic': 'Automático'}
-RANGE_TIP = ('Automático muestra cada canción a la velocidad con la que más probablemente se siente.\n'
-             'Un rango divide a la mitad o duplica cada BPM para que quepa (85 o 170 se vuelve 85 en 70–140),\n'
-             'como el ajuste de rango de BPM de los programas para DJ.')
+RANGE_TIP = 'Un rango divide o duplica cada BPM para que quepa, como en los programas para DJ.'
 
 # ----- the list -----
 COLUMNS = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas')
 LIST_NAME = 'Resultados de BPM y tonalidad'
-CAMELOT_TIP = ('Código de tonalidad para DJ. Las canciones con el mismo código, a un paso (8A–9A) o con el mismo '
-               'número (8A–8B) se mezclan bien. Haz clic derecho en una canción para ver solo las que se mezclan con ella.')
-EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas en esta ventana.'
+CAMELOT_TIP = 'Mismo código, a un paso (8A–9A) o mismo número (8A–8B): se mezclan bien.'
+EMPTY_HINT = 'Agrega canciones, o suéltalas aquí.'
 STATUS_WAITING = 'En espera'
 STATUS_NOT_DONE = 'Sin analizar'
 FROM_TAGS = 'datos de sus etiquetas'
@@ -49,40 +46,38 @@ CHANGE_WORDS = {'good': 'Bien', 'possible': 'Posible', 'hard': 'Difícil', 'unkn
 # ----- the DJ set -----
 MAKE_SET = 'Hacer un set de DJ…'
 MAKE_SET_COUNT = 'Hacer un set de DJ ({count})…'
-MAKE_SET_TIP = ('Pone las canciones seleccionadas, o todas las que tienen resultado, en un buen orden para mezclar: tonalidades que '
-                'combinan, pasos pequeños de tempo, de lento a rápido.\nLuego puedes cambiarlo a mano y reproducirlo. Tus archivos '
-                'quedan como están.')
+MAKE_SET_TIP = 'Pone las canciones seleccionadas, o todas, en un buen orden para mezclar.'
 OPEN_SET = 'Abrir el set de DJ'
-OPEN_SET_TIP = 'Sigue con tu set. Para hacer otro: Set nuevo, en su página.'
+OPEN_SET_TIP = 'Sigue con tu set.'
 SET_SHORT = 'Set de DJ'
-SET_NEEDS = 'Primero agrega canciones. Cuando tengan BPM y tonalidad, puedes hacer un set de DJ con ellas.'
+SET_NEEDS = 'Primero agrega canciones.'
 SET_INVITE = ' Sigue: “Hacer un set de DJ…” las pone en un buen orden para mezclar.'
-SET_PICK = 'Selecciona las canciones del set nuevo (o ninguna, para usarlas todas) y presiona “Hacer un set de DJ…”.'
+SET_PICK = 'Selecciona canciones para el set nuevo (o ninguna, para todas) y presiona “Hacer un set de DJ…”.'
 SET_MENU_NEW = 'Hacer un set de DJ nuevo con estas'
 SET_MENU_ADD = 'Agregar al set de DJ'
 SET_ADDED = Plural('Se agregó {count} canción al set de DJ, donde mejor queda.', 'Se agregaron {count} canciones al set de DJ, cada una donde mejor queda.')
 SET_HAS_THEM = 'Estas canciones ya están en el set de DJ.'
 
 SET_BACK = 'Volver a las canciones'
-SET_BACK_TIP = 'La lista con todas las canciones. El set se queda como está, también después de reiniciar.'
+SET_BACK_TIP = 'El set se conserva.'
 SET_NEW = 'Set nuevo'
-SET_NEW_TIP = 'Elige canciones para otro set. Deshacer recupera este.'
+SET_NEW_TIP = 'Deshacer recupera este.'
 SET_UNDO = 'Deshacer'
 SET_UNDO_TIP = 'Deshacer: {what}'
 SET_UNDO_NONE = 'Todavía no hay nada que deshacer.'
 SET_UNDO_WHAT = {'new': 'el set nuevo', 'order': 'el orden nuevo', 'move': 'mover canciones', 'pin': 'fijar canciones', 'out': 'quitar canciones',
                  'swap': 'el cambio de canción', 'speed': 'la otra velocidad', 'add': 'agregar canciones'}
 SET_ORDER = 'Ordenar otra vez'
-SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan en su lugar.'
+SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan.'
 SET_PIN = 'Fijar'
 SET_UNPIN = 'Soltar'
 SET_PIN_TIP = '“Ordenar otra vez” deja las canciones fijadas en su lugar.'
 SET_SWAP = 'Cambiar…'
-SET_SWAP_TIP = 'Muestra canciones que quedan mejor en el lugar de la seleccionada.'
+SET_SWAP_TIP = 'Muestra canciones que quedan mejor aquí.'
 SET_OUT = 'Quitar del set'
 SET_OUT_TIP = 'Quita del set las canciones seleccionadas. No se borra ningún archivo.'
 SET_PLAY = 'Reproducir el set'
-SET_PLAY_TIP = 'Reproduce el set en el Reproductor, en este orden. Haz doble clic en una canción para empezar desde ella.'
+SET_PLAY_TIP = 'Haz doble clic en una canción para empezar ahí.'
 SET_PLAY_HERE = 'Reproducir el set desde aquí'
 SET_UP = 'Subir'
 SET_DOWN = 'Bajar'
@@ -98,23 +93,23 @@ SET_LENGTH_HOURS = '{hours} h {minutes} min'
 SET_LENGTH = '{minutes} min'
 SET_COUNTS = {'good': '{count} bien', 'possible': '{count} posibles', 'hard': '{count} difíciles', 'unknown': '{count} sin saber'}
 SET_CHANGES = 'Cambios: {counts}'
-SET_BPM_TIP = 'La app no está segura de este BPM. Haz clic en la velocidad correcta; solo cuenta en este set.'
-SET_KEY_TIP = 'La app no está segura de esta tonalidad; también podría ser {key}. Escucha los cambios de antes y después.'
-SET_KEY_TIP_PLAIN = 'La app no está segura de esta tonalidad. Escucha los cambios de antes y después.'
+SET_BPM_TIP = 'BPM dudoso. Haz clic en la velocidad correcta.'
+SET_KEY_TIP = 'Tonalidad dudosa; también podría ser {key}.'
+SET_KEY_TIP_PLAIN = 'Tonalidad dudosa.'
 SET_PINNED_TIP = 'Fijada: “Ordenar otra vez” la deja aquí.'
 SET_GONE = 'no se encuentra el archivo'
 SET_GONE_TIP = 'El archivo se movió, cambió de nombre o se borró: {path}'
 
-HINT_BPM = Plural('{count} canción tiene un BPM dudoso. Haz clic en la velocidad correcta en su fila y presiona Ordenar otra vez.',
-                  '{count} canciones tienen un BPM dudoso. Haz clic en la velocidad correcta en cada fila y presiona Ordenar otra vez.')
+HINT_BPM = Plural('{count} canción tiene un BPM dudoso. Haz clic en la velocidad correcta y luego en Ordenar otra vez.',
+                  '{count} canciones tienen un BPM dudoso. Haz clic en las velocidades correctas y luego en Ordenar otra vez.')
 HINT_BPM_SHOW = 'Ver la siguiente'
-HINT_ORDER = 'Cambió una velocidad. Presiona Ordenar otra vez para darle su nuevo lugar a la canción.'
-HINT_CLASH = 'Estas canciones casi no combinan: {hard} de {all} cambios son difíciles. Agrega canciones con tonalidades y velocidades más cercanas.'
-HINT_HARD = Plural('{count} cambio es difícil. Haz clic en una canción de al lado y luego en Cambiar para ver canciones que quedan mejor.',
-                   '{count} cambios son difíciles. Haz clic en una canción de al lado y luego en Cambiar para ver canciones que quedan mejor.')
-HINT_KEY = Plural('{count} canción tiene una tonalidad dudosa (marcada “?”). Escucha sus cambios antes de tocarla para otros.',
-                  '{count} canciones tienen una tonalidad dudosa (marcadas “?”). Escucha sus cambios antes de tocarlas para otros.')
-HINT_READY = 'Todos los cambios quedan bien. Arrastra canciones para moverlas, fija las que deben quedarse y reproduce el set.'
+HINT_ORDER = 'Cambió una velocidad. Presiona Ordenar otra vez.'
+HINT_CLASH = '{hard} de {all} cambios son difíciles. Agrega canciones con tonalidades y velocidades más cercanas.'
+HINT_HARD = Plural('{count} cambio es difícil. Haz clic en una canción de al lado y luego en Cambiar.',
+                   '{count} cambios son difíciles. Haz clic en una canción de al lado y luego en Cambiar.')
+HINT_KEY = Plural('{count} canción tiene una tonalidad dudosa (“?”). Escucha sus cambios.',
+                  '{count} canciones tienen una tonalidad dudosa (“?”). Escucha sus cambios.')
+HINT_READY = 'Todos los cambios quedan bien.'
 
 ASIDE_TITLE = 'Sin colocar ({count})'
 ASIDE_ROW = 'Sin colocar: arrastra una canción al set para usarla'
@@ -124,7 +119,8 @@ ASIDE_WHY = {'both': 'sin BPM ni tonalidad', 'bpm': 'sin BPM', 'key': 'sin tonal
 
 SET_ORDERING = Plural('Ordenando {count} canción…', 'Ordenando {count} canciones…')
 JOB_SET = Plural('Ordenar {count} canción', 'Ordenar {count} canciones')
-SET_MADE = Plural('Hay {count} canción en el set.', '{count} canciones en orden. Arrástralas para moverlas; las fijadas se quedan al ordenar otra vez.')
+SET_MADE = Plural('Hay {count} canción en el set.',
+                  '{count} canciones en orden. Arrástralas para moverlas.')
 SET_MADE_ASIDE = Plural(' {count} no se pudo colocar: está al final de la lista.', ' {count} no se pudieron colocar: están al final de la lista.')
 SET_ORDERED = 'Ordenado otra vez.'
 SET_ORDERED_SAME = 'Este ya es el mejor orden que encuentra la app.'
@@ -147,17 +143,16 @@ SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
 
 SAVE_SET = 'Guardar set…'
 SAVE_SET_SHORT = 'Guardar…'
-SAVE_SET_TIP = 'Copia las canciones a una carpeta en este orden, con una lista de reproducción y una lista para imprimir, para cualquier programa de DJ o una USB.'
+SAVE_SET_TIP = 'Copia las canciones a una carpeta en este orden, para una USB o cualquier programa de DJ.'
 SAVESET_TITLE = 'Guardar set de DJ'
 SAVESET_SUMMARY = Plural('{count} canción, {size}, en una carpeta nueva', '{count} canciones, {size}, en una carpeta nueva')
-SAVESET_WHAT = ('Copias numeradas en este orden (01 - 8A - 128 - Artista - Título), con BPM, tonalidad y número de pista en sus etiquetas, una '
-                'lista de reproducción y una lista para imprimir. Tus archivos quedan como están.')
+SAVESET_WHAT = 'Copias numeradas con BPM y tonalidad en sus etiquetas, una lista de reproducción y una lista para imprimir.'
 SAVESET_NAME = 'Nombre'
 SAVESET_KEYS = 'Tonalidad en las etiquetas'
-SAVESET_KEYS_TIP = 'La mayoría de los programas de DJ leen Am. Los nombres de los archivos siempre llevan el código Camelot.'
+SAVESET_KEYS_TIP = 'La mayoría de los programas de DJ leen Am.'
 SAVESET_MP3 = Plural('Hacer un MP3 de {count} canción que los reproductores de DJ quizá no abran', 'Hacer MP3 de {count} canciones que los reproductores de DJ quizá no abran')
-SAVESET_MP3_TIP = 'Los reproductores de cabina abren MP3, AAC, WAV, AIFF, FLAC y ALAC. Las demás canciones se vuelven MP3 de 320 kbps.'
-SAVESET_WHERE = 'La carpeta va dentro de “{folder}”. Para una USB, copia ahí la carpeta completa.'
+SAVESET_MP3_TIP = 'Los reproductores de DJ abren MP3, AAC, WAV, AIFF, FLAC y ALAC.'
+SAVESET_WHERE = 'Se guarda en “{folder}”'
 SAVESET_MISSING = Plural('Queda fuera {count} canción porque ya no está su archivo: {name}.', 'Quedan fuera {count} canciones porque ya no están sus archivos: {name}…')
 SAVESET_ASIDE = Plural('Queda fuera {count} canción sin colocar.', 'Quedan fuera {count} canciones sin colocar.')
 SAVESET_FULL = 'No hay suficiente espacio en el disco: se necesitan {size} y hay {free} libres.'
@@ -181,9 +176,8 @@ SET_NOT_KEPT = 'No se pudo recordar el set para el próximo inicio: {reason}'
 
 SHAPE_NAME = 'Orden'
 SHAPES = {'tempo': 'De lento a rápido', 'rising': 'La energía sube', 'peak': 'Clímax casi al final'}
-SHAPE_TIP = ('Lo que hace el set completo. De lento a rápido va por BPM. Los otros dos van por energía: siempre hacia arriba, o hasta un clímax y '
-             'más tranquilo al final. La tonalidad y el tempo siguen teniendo que combinar.')
-ENERGY_TIP = 'Energía {energy} de 10: estimación propia de la app, según lo fuerte, movida y brillante que es la canción.'
+SHAPE_TIP = 'De lento a rápido va por BPM; los otros dos, por energía.'
+ENERGY_TIP = 'Energía {energy} de 10, estimación de la app'
 ENERGY_NONE = 'Todavía no se conoce la energía'
 ENERGY_FINDING = Plural('Escuchando la energía de {count} canción…', 'Escuchando la energía de {count} canciones…')
 ENERGY_FOUND = 'Ya está la energía de las canciones.'
@@ -191,7 +185,7 @@ ENERGY_FOUND = 'Ya está la energía de las canciones.'
 LISTEN = 'Escuchar'
 LISTEN_MENU = 'Escuchar el cambio después de esta canción'
 LISTEN_STOP = 'Detener'
-LISTEN_TIP = 'Escucha cómo la canción seleccionada pasa a la siguiente: su final, las dos juntas con el ritmo igualado y el inicio de la otra.'
+LISTEN_TIP = 'Escucha cómo pasa esta canción a la siguiente.'
 LISTEN_NEEDS = 'Haz clic en una canción que tenga otra después.'
 LISTEN_JOB = 'Preparar un cambio para escucharlo'
 LISTEN_PREPARING = 'Preparando el cambio…'
@@ -214,35 +208,30 @@ SWAP_CLOSE_WHAT = 'Cerrar las canciones que ofrece Cambiar'
 
 # ----- the buttons under the list -----
 PLAY = 'Reproducir'
-PLAY_TIP = 'Reproduce las canciones seleccionadas en el Reproductor (clic derecho para Agregar a la cola).'
+PLAY_TIP = 'Reproduce las canciones seleccionadas (clic derecho para Agregar a la cola).'
 OPEN_FOLDER = 'Abrir carpeta'
-OPEN_FOLDER_TIP = 'Abre la carpeta de lo último que guardaste aquí (canciones o una lista), o la carpeta “Reports”.'
+OPEN_FOLDER_TIP = 'Abre la carpeta de lo último que se guardó.'
 COPY = 'Copiar resultados'
 COPY_COUNT = 'Copiar resultados ({count})'
-COPY_TIP = 'Copia la lista (en su orden actual) para pegarla en Excel, Numbers o un documento.'
+COPY_TIP = 'Copia la lista, para pegarla en una hoja de cálculo.'
 SAVE = 'Guardar como CSV'
 SAVE_COUNT = 'Guardar como CSV ({count})'
-SAVE_TIP = 'Guarda la lista como un archivo de hoja de cálculo en la carpeta “Reports”.'
+SAVE_TIP = 'Guarda la lista para una hoja de cálculo, en “Reports”.'
 SAVE_PLAYLIST = 'Guardar lista…'
-SAVE_PLAYLIST_TIP = ('Guarda las canciones que se muestran, en este orden, como archivo de lista (.m3u8) en la carpeta '
-                     '“Playlists”, para el Reproductor de aquí y para otros programas.')
+SAVE_PLAYLIST_TIP = 'Guarda las canciones que se muestran como archivo de lista, en “Playlists”.'
 PLAYLIST_TITLE = 'Guardar como lista de reproducción'
 PLAYLIST_LABEL = 'Nombre del archivo de la lista:'
 PLAYLIST_SAVE = 'Guardar'
 SAVE_TAGS = 'Guardar en etiquetas'
 SAVE_TAGS_COUNT = 'Guardar en etiquetas ({count})'
-SAVE_TAGS_TIP = ('Escribe el BPM y la tonalidad en las etiquetas de las canciones, donde los leen los programas para DJ y '
-                 'Biblioteca y etiquetas: las canciones seleccionadas, o todas las que tienen resultado. Antes muestra lo '
-                 'que se va a escribir.')
+SAVE_TAGS_TIP = 'Escribe el BPM y la tonalidad en las etiquetas. Antes muestra lo que se va a escribir.'
 COPY_SHORT, SAVE_SHORT, SAVE_PLAYLIST_SHORT, SAVE_TAGS_SHORT = 'Copiar', 'CSV', 'Lista…', 'Etiquetas'
 COUNT_SUFFIX = ' ({count})'
 CANCEL = 'Cancelar'
 ANALYZE = 'Analizar'
 ANALYZE_SELECTED = Plural('Analizar {count} canción seleccionada', 'Analizar {count} canciones seleccionadas')
 ANALYZE_COUNT = Plural('Analizar {count} canción', 'Analizar {count} canciones')
-ANALYZE_TIP = ('Analiza las canciones seleccionadas, o todas las que aún no tienen resultado.\n'
-               'Las canciones que agregas se analizan automáticamente. Los resultados se recuerdan: selecciona '
-               'canciones para analizarlas otra vez.')
+ANALYZE_TIP = 'Analiza las canciones seleccionadas, o todas las que no tienen resultado.'
 PLAY_MENU = 'Reproducir'
 ADD_TO_QUEUE = 'Agregar a la cola'
 
@@ -251,11 +240,10 @@ MIX_MENU = 'Mostrar canciones que se mezclan con esta'
 MIX_BAR = Plural('{count} canción se mezcla con “{name}” ({code}, {bpm} BPM)',
                  '{count} canciones se mezclan con “{name}” ({code}, {bpm} BPM)')
 MIX_NONE = 'Ninguna otra canción de la lista se mezcla con “{name}” ({code}, {bpm} BPM).'
-MIX_TIP = ('Se muestran las canciones con el mismo código Camelot, a un paso o con el mismo número, y con una velocidad\n'
-           'a menos de 6% de diferencia (también a la mitad o al doble). Se incluyen los resultados dudosos.')
+MIX_TIP = 'Con tonalidad cercana y velocidad a menos de 6% (también a la mitad o al doble).'
 MIX_ALL = 'Mostrar todas'
 MIX_ALL_TIP = 'Vuelve a mostrar todas las canciones de la lista.'
-MIX_NEEDS = 'Primero haz clic en una canción que tenga BPM y tonalidad para ver las que se mezclan con ella.'
+MIX_NEEDS = 'Primero haz clic en una canción con BPM y tonalidad.'
 
 # ----- the note above the buttons (what Copy and CSV leave out) -----
 SONGS = Plural('{count} canción', '{count} canciones')
@@ -276,17 +264,15 @@ JOB_FIND = Plural('Buscar canciones en {count} elemento', 'Buscar canciones en {
 READING_OF = 'Leyendo {number} de {total}'
 
 # ----- analyzing -----
-ALL_HAVE_RESULT = 'Todas las canciones ya tienen resultado. Selecciona canciones para analizarlas otra vez.'
+ALL_HAVE_RESULT = 'Todo está analizado. Selecciona canciones para analizarlas otra vez.'
 JOB_PROGRESS = '{done} de {total}: {name}'
 JOB_ANALYZE = Plural('Buscar el BPM y la tonalidad de {count} canción', 'Buscar el BPM y la tonalidad de {count} canciones')
 ANALYZING = Plural('Analizando {count} canción…', 'Analizando {count} canciones…')
 STOPPED = 'El análisis se detuvo. Presiona Analizar para terminar las canciones que faltan.'
 ANALYZED = Plural('Se analizó {count} canción.', 'Se analizaron {count} canciones.')
 ANALYZED_KNOWN = Plural(' {count} ya se conocía de antes.', ' {count} ya se conocían de antes.')
-ALL_KNOWN = Plural('Esta canción ya se había analizado; se muestra su resultado. Selecciónala y presiona Analizar para '
-                   'repetirla.',
-                   'Estas {count} canciones ya se habían analizado; se muestran sus resultados. Selecciona canciones y '
-                   'presiona Analizar para repetirlas.')
+ALL_KNOWN = Plural('Esta canción ya se había analizado. Selecciónala para analizarla otra vez.',
+                   'Estas {count} canciones ya se habían analizado. Selecciona canciones para analizarlas otra vez.')
 NOT_REMEMBERED = 'Los resultados se muestran, pero no se pudieron recordar para la próxima vez: {reason}'
 ANALYZED_FAILED = ' No se pudieron leer: {count}; mira Notas.'
 
@@ -321,31 +307,27 @@ TAGS_WRITES = Plural('El BPM y la tonalidad se escriben en las etiquetas de {cou
 TAGS_NOTHING = 'Con estas opciones no hay nada que escribir.'
 TAGS_KEY_STYLE = 'Escribir la tonalidad como'
 TAGS_UNSURE = Plural('Incluir resultados dudosos ({count} canción)', 'Incluir resultados dudosos ({count} canciones)')
-TAGS_UNSURE_TIP = ('Desactivado: no se escribe el BPM o la tonalidad que la lista marca como dudosos. El dato seguro de los '
-                   'dos sí se escribe.')
+TAGS_UNSURE_TIP = 'Desactivado: no se escriben los valores marcados como dudosos.'
 TAGS_REPLACE = Plural('Reemplazar el BPM o la tonalidad que ya hay, si es distinto ({count} canción)',
                       'Reemplazar el BPM o la tonalidad que ya hay, si es distinto ({count} canciones)')
-TAGS_REPLACE_TIP = 'Desactivado: se queda el BPM o la tonalidad que la canción ya tiene; solo se agrega lo que falta.'
+TAGS_REPLACE_TIP = 'Desactivado: solo se agrega lo que falta.'
 TAGS_DIFFER_NAME = 'Lo que ahora es distinto en las etiquetas'
 TAGS_DIFFER = {'bpm': 'BPM {old} → {new}', 'key': 'tonalidad {old} → {new}'}
 TAGS_SAME = Plural('{count} canción ya tiene exactamente esto en sus etiquetas.',
                    '{count} canciones ya tienen exactamente esto en sus etiquetas.')
-TAGS_ROUNDED = 'Los archivos M4A solo guardan BPM enteros: ahí 127.5 se vuelve 128.'
+TAGS_ROUNDED = 'Los archivos M4A solo guardan BPM enteros: 127.5 se vuelve 128.'
 TAGS_PROBLEMS = Plural('{count} canción no se puede guardar: {first}',
                        '{count} canciones no se pueden guardar. La primera: {first}')
-TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hizo la app se actualizan en su lugar. Tus '
-              'originales no cambian, a menos que elijas “Guardar en el original”.')
+TAGS_WHERE = 'Las copias van a “{folder}”. Los originales solo cambian con “Guardar en el original”.'
 TAGS_SAVE = Plural('Guardar {count} canción', 'Guardar {count} canciones')
 TAGS_ORIGINAL = 'Guardar en el original'
-TAGS_ORIGINAL_TIP = ('Escribe en los archivos mismos, en lugar de en una copia en “Tagged”. Pregunta antes; las versiones '
-                     'anteriores van a la Papelera de reciclaje (Papelera en Mac). Si una canción ya se guardó como copia, se '
-                     'actualiza esa copia y su original se queda como está.')
+TAGS_ORIGINAL_TIP = ('Escribe en los archivos mismos. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje (Papelera '
+                     'en Mac).')
 TAGS_ORIGINAL_TITLE = '¿Cambiar tus archivos originales?'
-TAGS_ORIGINAL_CONFIRM = Plural(
-    'El BPM y la tonalidad se van a escribir en {count} archivo tuyo, no en una copia. La versión anterior va a la Papelera '
-    'de reciclaje (Papelera en Mac), de donde la puedes recuperar.\n\n¿Cambiar este archivo?',
-    'El BPM y la tonalidad se van a escribir en {count} archivos tuyos, no en copias. Las versiones anteriores van a la '
-    'Papelera de reciclaje (Papelera en Mac), de donde las puedes recuperar.\n\n¿Cambiar estos {count} archivos?')
+TAGS_ORIGINAL_CONFIRM = Plural(('El BPM y la tonalidad se escriben en {count} archivo tuyo. La versión anterior va a la Papelera de '
+                                'reciclaje (Papelera en Mac).\n\n¿Cambiar este archivo?'),
+                               ('El BPM y la tonalidad se escriben en {count} archivos tuyos. Las versiones anteriores van a la '
+                                'Papelera de reciclaje (Papelera en Mac).\n\n¿Cambiar estos {count} archivos?'))
 TAGS_OWN_TITLE = '¿Actualizar archivos que hizo la app?'
 TAGS_OWN = Plural(
     '{count} de estas canciones es un archivo que hizo la app, como una copia en “{folder}”. El BPM y la tonalidad se '

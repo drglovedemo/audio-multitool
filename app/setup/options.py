@@ -37,9 +37,9 @@ class OptionsStep(QWidget):
                 self.start_menu.setChecked(True)
         self.close_to_tray = self._add(page.close_to_tray, app_texts.TRAY, texts.TRAY_NOTE)
         if system.IS_WINDOWS:
-            self.start_with_windows = self._add(page.start_with_windows, app_texts.START_WITH_WINDOWS, texts.START_NOTE)
+            self.start_with_windows = self._add(page.start_with_windows, app_texts.START_WITH_WINDOWS)
             self.right_click = self._add(page.right_click, app_texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE)
-        self.reopen_list = self._add(page.reopen_list, app_texts.REOPEN_LIST, texts.REOPEN_NOTE)
+        self.reopen_list = self._add(page.reopen_list, app_texts.REOPEN_LIST)
         self.save_originals = self._add(page.save_originals, app_texts.SAVE_ORIGINALS, texts.SAVE_ORIGINALS_NOTE)
         if system.IS_WINDOWS or system.IS_MAC:
             self.open_with_note = StatusLabel()
@@ -56,7 +56,7 @@ class OptionsStep(QWidget):
         buttons.addWidget(self.continue_button)
         column.addLayout(buttons)
 
-    def _add(self, original: Switch, title: str, note: str) -> Switch:
+    def _add(self, original: Switch, title: str, note: str = '') -> Switch:
         switch = Switch(checked=original.isChecked())
         switch.setAccessibleName(title)
         switch.setEnabled(original.isEnabled())

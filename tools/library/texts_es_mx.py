@@ -43,35 +43,31 @@ FAILED_COUNT = Plural('{count} fallida', '{count} fallidas')
 # ----- toolbar -----
 ADD_FILES = 'Agregar archivos…'
 ADD_FOLDER = 'Agregar carpeta…'
-ADD_FOLDER_TIP = 'Agrega todos los archivos de audio de la carpeta y de sus subcarpetas.'
+ADD_FOLDER_TIP = 'También las subcarpetas.'
 REMOVE = 'Quitar'
 REMOVE_TIP = 'Quita de la lista las canciones seleccionadas (tecla Supr). No se borra nada.'
 CLEAR = 'Vaciar'
 CLEAR_TIP = 'Vacía la lista. No se borra nada.'
 SORT_BY_ALBUM = 'Ordenar por álbum'
-SORT_BY_ALBUM_TIP = ('Artista del álbum, álbum, disco y luego número de pista (o el número al inicio del nombre '
-                     'del archivo).')
+SORT_BY_ALBUM_TIP = 'Por artista del álbum, álbum, disco y número de pista.'
 REORDER = 'Reordenar'
-REORDER_TIP = ('Arrastra las filas (o presiona {key}+Arriba/Abajo) para cambiar el orden. Los números de pista lo '
-               'siguen: el álbum de las canciones que mueves se numera 1, 2, 3… en el orden mostrado. Los demás '
-               'álbumes y carpetas no cambian.')
+REORDER_TIP = 'Arrastra las filas, o presiona {key}+Arriba/Abajo. Los números de pista del álbum lo siguen.'
 COLUMNS_BUTTON = 'Columnas…'
-COLUMNS_TIP = ('Muestra u oculta columnas (también: clic derecho en los títulos de las columnas). Todos los '
-               'campos siguen en el editor de abajo.')
-EMPTY_HINT = 'Agrega archivos o una carpeta — o suéltalos en cualquier parte de esta ventana.'
+COLUMNS_TIP = 'Muestra u oculta columnas.'
+EMPTY_HINT = 'Agrega archivos o una carpeta, o suéltalos aquí.'
 
 # ----- finding (find.py) -----
 FIND = 'Buscar en la lista'
 FIND_PLACEHOLDER = 'Buscar'
-FIND_TIP = ('Título, artista, álbum o nombre del archivo. Deben estar todas las palabras; no importan los acentos ni las '
-            'mayúsculas.')
+FIND_TIP = 'Título, artista, álbum o nombre del archivo'
 FIND_CLOSE = 'Cerrar la búsqueda y mostrar todas las canciones'
 FIND_TO_LIST = 'Buscar: ir a las canciones encontradas'
 FIND_KIND = 'Qué canciones mostrar'
 FIND_KINDS = {'all': 'Todas', 'unsaved': 'Sin guardar', 'failed': 'Fallaron', 'no_cover': 'Sin portada',
               'no_artist': 'Sin artista', 'no_album': 'Sin álbum', 'same_title': 'Mismo título'}
-FIND_KIND_TIPS = {'failed': 'Canciones que no se pudieron guardar la última vez.',
-                  'same_title': 'Varias canciones con el mismo título: quizá la misma dos veces.'}
+FIND_KIND_TIPS = {
+    'failed': 'El último guardado no funcionó.',
+    'same_title': 'Tal vez la misma canción dos veces.'}
 FIND_NOTHING = 'Ninguna canción coincide. Esc las muestra todas otra vez.'
 WITH_COUNT = '{words}: {count}'
 HIDDEN_UNSAVED = Plural('{count} de ellas no se ve ahora.', '{count} de ellas no se ven ahora.')
@@ -82,23 +78,21 @@ SELECT_SONGS = 'Selecciona canciones para editar'
 NOT_SAVED_YET = '· {count} sin guardar'
 CHANGES_KEPT = '· los cambios se conservan hasta que guardes'
 NAMES = 'Nombres'
-NAMES_TIP = 'Arregla los nombres de las canciones seleccionadas (o de todas) o los de sus archivos.'
+NAMES_TIP = 'Arregla nombres o cambia los de los archivos.'
 TIDY_NAMES = 'Arreglar nombres…'
-TIDY_NAMES_TIP = ('Quita “(Official Video)” y cosas así de los títulos, llena las etiquetas vacías con el nombre del '
-                  'archivo, busca y reemplaza palabras, completa Artista álbum y numera álbumes. Antes ves cada cambio.')
+TIDY_NAMES_TIP = 'Limpia títulos, llena etiquetas vacías, busca y reemplaza, numera álbumes. Antes muestra cada cambio.'
 RENAME_FILES = 'Renombrar archivos…'
-RENAME_FILES_TIP = 'Da a los archivos que hizo esta app un nombre según sus etiquetas. Antes ves cada nombre nuevo.'
+RENAME_FILES_TIP = 'Nombra los archivos que hizo la app según sus etiquetas. Antes muestra cada nombre.'
 NUMBER_TRACKS = 'Numerar pistas'
-NUMBER_TRACKS_TIP = 'Las filas seleccionadas, de arriba abajo, se numeran como pista 1, 2, 3…'
+NUMBER_TRACKS_TIP = 'Numera las canciones seleccionadas 1, 2, 3… de arriba abajo.'
 REVERT = 'Descartar cambios'
-REVERT_TIP = ('Descarta todos los cambios sin guardar de las canciones seleccionadas: todos los campos, la '
-              'portada y Borrar metadatos. Los archivos ya guardados no cambian.')
+REVERT_TIP = 'Descarta todos los cambios sin guardar de las canciones seleccionadas.'
 CLEAR_META = 'Borrar metadatos…'
 GENRE_PRESETS_NAME = 'Géneros comunes'
 GENRE_PRESETS_TIP = 'Géneros…: elige un género común.'
-EXPLICIT_TIP = 'Marca Explícito / Limpio. Apple Music la muestra en archivos M4A.'
-EXPLICIT_GREYED = 'Explícito está desactivado para {formats}: Apple Music solo lee esta marca en archivos M4A.'
-EXPLICIT_ONLY_M4A = 'Explícito solo cambia los archivos M4A seleccionados: Apple Music no lee esta marca en {formats}.'
+EXPLICIT_TIP = 'Apple Music lo muestra en archivos M4A.'
+EXPLICIT_GREYED = 'Explícito solo funciona en archivos M4A, no en {formats}.'
+EXPLICIT_ONLY_M4A = 'Explícito solo cambia los archivos M4A, no {formats}.'
 EDITED_TIP = 'Editado, sin guardar todavía'
 EDITED_NAME = ', editado, sin guardar'
 MULTIPLE_NAME = ', varios valores'
@@ -110,9 +104,9 @@ KEY_MOVE_DOWN = 'Bajar las canciones seleccionadas (Reordenar)'
 LAST_SONG = 'Es la última canción de la lista.'
 FIRST_SONG = 'Es la primera canción de la lista.'
 UNDO = 'Deshacer'
-UNDO_TIP = 'Deshace el último cambio que aún no se guarda (escribir en un campo cuenta como un solo cambio).'
+UNDO_TIP = 'Deshace el último cambio sin guardar.'
 REDO = 'Rehacer'
-REDO_TIP = 'Vuelve a hacer el cambio que se deshizo.'
+REDO_TIP = 'Lo hace otra vez.'
 UNDONE = Plural('Se deshizo: {what} en {count} canción.', 'Se deshizo: {what} en {count} canciones.')
 REDONE = Plural('Se rehízo: {what} en {count} canción.', 'Se rehízo: {what} en {count} canciones.')
 NOTHING_TO_UNDO = 'No hay nada que deshacer: todos los cambios están guardados o ya se deshicieron.'
@@ -125,22 +119,21 @@ CLEAR_FIELD = 'Quitar este campo'
 CLEAR_FIELD_TIP = 'Quita este campo de todas las canciones seleccionadas.'
 CLEAR_FIELD_MENU = Plural('Quitar {field} de {count} canción', 'Quitar {field} de {count} canciones')
 KEEP_INDIVIDUAL = 'Conservar valores individuales'
-KEEP_INDIVIDUAL_TIP = 'Conservar valores individuales: devuelve a cada canción su propio valor en este campo.'
+KEEP_INDIVIDUAL_TIP = 'Devuelve a cada canción su propio valor.'
 
 # ----- the cover beside the editor -----
 COVER = 'Portada'
 NO_TRACK_SELECTED = 'Ninguna canción seleccionada'
 SET_COVER = 'Elegir…'
-SET_COVER_TIP = ('Elige una imagen para las canciones seleccionadas (JPEG y PNG se usan tal cual; las demás se convierten '
-                 'a JPEG).')
+SET_COVER_TIP = 'Elige una imagen para las canciones seleccionadas.'
 REMOVE_COVER = 'Quitar'
 REMOVE_COVER_TIP = 'Quita la portada de las canciones seleccionadas.'
 COVER_MORE = 'Pegar o recortar la portada'
 PASTE_COVER = 'Pegar imagen'
-PASTE_COVER_TIP = 'La imagen que copiaste será la portada de las canciones seleccionadas. En la lista: {keys}.'
+PASTE_COVER_TIP = 'Usa una imagen copiada como portada. En la lista: {keys}.'
 KEY_PASTE_COVER = 'Pegar una imagen copiada como portada'
 CROP_COVER = 'Recortar en cuadrado'
-CROP_COVER_TIP = 'Corta los lados (o arriba y abajo) de una portada que no es cuadrada.'
+CROP_COVER_TIP = 'Corta lo que sobra del cuadrado.'
 READING_COVER = 'Leyendo la portada…'
 COVER_REMOVED_CAPTION = 'Se quitará la portada'
 COVER_NEW_CAPTION = 'Portada nueva (sin guardar)'
@@ -155,41 +148,31 @@ FIRST_TRACK = 'Primera canción seleccionada: {caption}'
 
 # ----- the bottom row -----
 PLAY = 'Reproducir'
-PLAY_TIP = ('Reproduce las canciones seleccionadas en el Reproductor (clic derecho para Agregar a la cola). '
-            'Reproduce el archivo como está guardado en el disco, sin los cambios sin guardar.')
+PLAY_TIP = 'Reproduce las canciones seleccionadas como están guardadas (clic derecho para Agregar a la cola).'
 SEND_TO_CONVERT = 'Enviar a Convertir'
 SEND_TO_CONVERT_TIP = 'Abre las canciones seleccionadas (o todas) en Convertir.'
 EXPORT_FOR = 'Exportar para'
 EXPORT_FOR_TIP = 'Exporta las canciones seleccionadas (o todas) para Apple Music o Spotify.'
-EXPORT_APPLE_TIP = ('Guarda tus cambios y luego pide un nombre de carpeta, una portada y Explícito.\n'
-                    'Crea .m4a AAC de 256 kbps (los archivos AAC se copian sin recodificar) en una carpeta nueva '
-                    'dentro de “Apple Export”. Usa las canciones seleccionadas (o todas).')
-EXPORT_SPOTIFY_TIP = ('Guarda tus cambios y luego pide un nombre de carpeta, una portada y Explícito.\n'
-                      'Crea MP3 de 320 kbps (los archivos MP3 se copian sin recodificar), con etiquetas ID3v2.3 y '
-                      'una portada JPEG cuadrada, en una carpeta nueva dentro de “Spotify Export”.\n'
-                      'Usa las canciones seleccionadas (o todas).')
+EXPORT_APPLE_TIP = 'AAC de 256 kbps en una carpeta nueva. Antes guarda tus cambios.'
+EXPORT_SPOTIFY_TIP = 'MP3 de 320 kbps en una carpeta nueva. Antes guarda tus cambios.'
 CANCEL = 'Cancelar'
 SAVE_SELECTED = 'Guardar selección'
 SAVE_ALL = 'Guardar todos los cambios'
 SAVE_SELECTED_SHORT = 'Selección'
 SAVE_ALL_ORIGINALS = 'Guardar todo en los originales'
 SAVE_ALL_ORIGINALS_SHORT = 'Todo en originales'
-SAVE_ALL_ORIGINALS_TIP = ('Escribe todos los cambios en los archivos mismos, en lugar de copias en “Tagged”. Las versiones anteriores '
-                          'van a la Papelera de reciclaje (Papelera en Mac). En Configuración → Archivos eliges qué hace este '
-                          'botón.')
+SAVE_ALL_ORIGINALS_TIP = ('Escribe en los archivos mismos. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). '
+                          'Se cambia en Configuración → Archivos.')
 SAVE_SELECTED_TAGGED = 'Guardar selección en Tagged'
 SAVE_SELECTED_TAGGED_SHORT = 'En Tagged'
 SAVE_ALL_SHORT = 'Guardar todo'
-SAVE_TIP = 'Los archivos guardados van a “Tagged”; tus originales nunca se modifican.'
+SAVE_TIP = 'Se guardan copias en “Tagged”. Tus originales no cambian.'
 KEEP_FOLDERS = 'Conservar carpetas en Tagged'
-KEEP_FOLDERS_TIP = ('Las copias guardadas en Tagged conservan la carpeta que agregaste y las que tiene dentro, así los '
-                    'álbumes no se mezclan. Desactivado: todas van directo a Tagged. Las canciones ya guardadas se quedan '
-                    'donde están.')
+KEEP_FOLDERS_TIP = 'Las copias en Tagged conservan sus carpetas, así los álbumes no se mezclan.'
 SAVE_ORIGINAL = 'Guardar en el original'
 SAVE_ORIGINAL_SHORT = 'En el original'
-SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos, en lugar de una copia en '
-                     '“Tagged”. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). '
-                     'Si una canción ya se guardó como copia, se actualiza esa copia y su original se queda como está.')
+SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos. Las versiones anteriores van a la '
+                     'Papelera de reciclaje (Papelera en Mac).')
 
 # ----- the list's right-click menu -----
 MENU_PLAY = 'Reproducir'
@@ -221,12 +204,10 @@ REMOVE_CONFIRM = Plural('{count} canción que vas a quitar tiene cambios sin gua
                         '{count} canciones que vas a quitar tienen cambios sin guardar. ¿Quitarlas de todos modos? No se '
                         'borran archivos del disco.')
 CLEAR_TITLE = 'Vaciar la lista'
-CLEAR_CONFIRM = ('Algunas canciones tienen cambios de etiquetas o portadas sin guardar. ¿Guardarlos antes de vaciar la '
-                 'lista? No se borran archivos del disco.')
+CLEAR_CONFIRM = 'Algunas canciones tienen cambios sin guardar. ¿Guardarlos antes de vaciar la lista?'
 CLEAR_ANYWAY = 'Vaciar sin guardar'
 CLEARED = 'Se vació la lista. No se borró ningún archivo.'
-REORDER_ON = ('Modo reordenar: arrastra las filas seleccionadas, o presiona {key}+Arriba/Abajo. '
-              'Las canciones se mueven dentro de su carpeta. Los números de pista las siguen.')
+REORDER_ON = 'Modo Reordenar: arrastra las filas, o presiona {key}+Arriba/Abajo.'
 REORDER_OFF = 'Modo reordenar desactivado.'
 MOVED = Plural('Se movió {count} canción.', 'Se movieron {count} canciones.')
 NUMBERS_CHANGED = Plural('Cambió {count} número de pista. Guarda para escribirlo.',
@@ -246,11 +227,7 @@ FIELD_REMOVED = Plural('{field}: se quitará de {count} canción cuando guardes.
 NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.',
                   'Se numeraron {count} canciones. Guarda para escribir los números.')
 CLEAR_META_TITLE = 'Borrar metadatos'
-_CLEAR_META_REST = ('\n\nSe quitan los títulos, los artistas, las marcas de Explícito, las portadas y todas las demás '
-                    'etiquetas. El audio se conserva.\n\nNo se escribe nada hasta que guardes. “Guardar selección” y “Guardar '
-                    'todos los cambios” escriben una copia; “Guardar en el original” y “Guardar todo en los originales” cambian el '
-                    'original, y su versión anterior '
-                    'va a la Papelera de reciclaje (Papelera en Mac).')
+_CLEAR_META_REST = '\n\nTodas las etiquetas y la portada se quitan cuando guardes. El audio se conserva.'
 CLEAR_META_CONFIRM = Plural('¿Borrar TODOS los metadatos de {count} canción seleccionada?' + _CLEAR_META_REST,
                             '¿Borrar TODOS los metadatos de {count} canciones seleccionadas?' + _CLEAR_META_REST)
 CLEAR_META_QUEUED = Plural('Se borrarán todos los metadatos de {count} canción cuando guardes.',
@@ -298,11 +275,10 @@ EXPORT_SAVE_FAILED = 'No se guardó, así que no se exportará:\n\n{errors}\n\n�
 SAVE_ERRORS_TITLE = 'Errores al guardar'
 SAVE_ERRORS = 'No se guardó:\n\n{errors}'
 SAVE_ORIGINAL_TITLE = '¿Cambiar tus archivos originales?'
-SAVE_ORIGINAL_CONFIRM = Plural(
-    'Los cambios se escribirán en tu propio archivo, no en una copia. La versión anterior va a la Papelera '
-    'de reciclaje (Papelera en Mac), así que puedes recuperarla desde ahí.\n\n¿Cambiar este archivo?',
-    'Los cambios se escribirán en {count} de tus propios archivos, no en copias. Las versiones anteriores van a la '
-    'Papelera de reciclaje (Papelera en Mac), así que puedes recuperarlas desde ahí.\n\n¿Cambiar estos {count} archivos?')
+SAVE_ORIGINAL_CONFIRM = Plural(('Los cambios se escriben en tu propio archivo. La versión anterior va a la Papelera de reciclaje '
+                                '(Papelera en Mac).\n\n¿Cambiar este archivo?'),
+                               ('Los cambios se escriben en {count} de tus propios archivos. Las versiones anteriores van a la Papelera '
+                                'de reciclaje (Papelera en Mac).\n\n¿Cambiar estos {count} archivos?'))
 SAVE_ORIGINAL_OWN_TITLE = '¿Actualizar archivos que hizo la app?'
 SAVE_ORIGINAL_OWN = Plural(
     '{count} canción seleccionada es un archivo que hizo la app, como una copia en “{folder}”. Los cambios se escriben en '
@@ -391,7 +367,7 @@ LEFT_BEHIND = Plural('{count} canción tenía cambios sin guardar cuando la app 
                      '{count} canciones tenían cambios sin guardar cuando la app se cerró de forma inesperada.')
 LEFT_BEHIND_COVERS = 'Las portadas nuevas no se conservaron.'
 BRING_BACK = 'Recuperarlos'
-BRING_BACK_TIP = 'Agrega de nuevo estas canciones a la lista con sus cambios, todavía sin guardar.'
+BRING_BACK_TIP = 'Agrega otra vez estas canciones con sus cambios, todavía sin guardar.'
 FORGET_EDITS = 'Olvidarlos'
 FORGET_EDITS_TIP = 'Descarta estos cambios. Las canciones se quedan como están.'
 FORGET_EDITS_TITLE = 'Olvidar los cambios sin guardar'
@@ -423,17 +399,13 @@ TIDY_SWITCHES = {'extras': 'Quitar lo que sobra', 'split': 'Separar “Artista -
                  'album_artist': 'Artista en Artista álbum vacío', 'number': 'Numerar cada álbum',
                  'totals': 'Con totales (3/12)'}
 TIDY_SWITCH_TIPS = {
-    'extras': ('Se quitan “(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” y los espacios dobles. Live, remix, remaster y '
-               'feat. se quedan.'),
-    'split': 'Cuando el título dice “Artista - Título”, cada parte va a su propio campo.',
-    'fill': ('Las canciones sin título, artista o número de pista reciben lo que dice el nombre de su archivo. Las etiquetas '
-             'que ya dicen algo se quedan.'),
-    'capitals': 'Los NOMBRES EN MAYÚSCULAS y los nombres en minúsculas quedan Escritos Así.',
-    'album_artist': ('Las canciones sin Artista álbum reciben ahí su Artista. No lo uses con un recopilatorio: cada canción '
-                     'parecería de otro álbum.'),
-    'number': ('Las canciones de cada álbum y disco se numeran como pista 1, 2, 3… en el orden de la lista. Las canciones sin '
-               'álbum conservan su número.'),
-    'totals': 'También escribe cuántas canciones del álbum o disco hay en esta ventana: 3/12.'}
+    'extras': 'Se quitan “(Official Video)”, “[HD]” y parecidos. Live, remix y feat. se quedan.',
+    'split': 'Cada parte va a su propio campo.',
+    'fill': 'Solo las etiquetas vacías.',
+    'capitals': 'Los NOMBRES EN MAYÚSCULAS quedan Escritos Así.',
+    'album_artist': 'No para recopilatorios.',
+    'number': '1, 2, 3… en el orden de la lista.',
+    'totals': 'Solo cuenta las canciones de esta ventana.'}
 TIDY_NUMBER_FINDING = 'No se puede mientras Buscar oculta canciones: quedarían fuera de la cuenta.'
 FIND_WORDS = 'Buscar'
 REPLACE_WORDS = 'Reemplazar con'
@@ -446,7 +418,7 @@ TIDY_NOTHING = 'Con estas opciones no hay nada que arreglar.'
 TIDY_COUNT = Plural('Cambiaría {count} de {total} canciones.', 'Cambiarían {count} de {total} canciones.')
 TIDY_GUESSES = Plural('{count} es una suposición y empieza sin marcar.', '{count} son suposiciones y empiezan sin marcar.')
 TIDY_GUESS = 'Es una suposición: la etiqueta Artista dice “{artist}”. Marca la canción si el título es correcto.'
-TIDY_NOTE = 'Solo cambian las etiquetas de la lista. No se escribe nada en ningún archivo hasta que guardes.'
+TIDY_NOTE = 'No se escribe nada hasta que guardes.'
 TIDY_APPLY = Plural('Cambiar {count} canción', 'Cambiar {count} canciones')
 TIDY_NONE_TICKED = 'Ninguna canción marcada'
 TIDIED = Plural('Se arregló {count} canción. Guarda para escribir los cambios.',
@@ -463,8 +435,7 @@ RENAME_LIST_NAME = 'Archivos y sus nombres nuevos'
 RENAME_COLUMNS = ('Archivo actual', 'Nombre nuevo')
 RENAME_COUNT = Plural('{count} de {total} archivos recibe un nombre nuevo.',
                       '{count} de {total} archivos reciben un nombre nuevo.')
-RENAME_NOTE = ('Solo se renombran los archivos que hizo esta app; los tuyos nunca cambian. Las listas guardadas y la del '
-               'Reproductor siguen buscando los nombres anteriores.')
+RENAME_NOTE = 'Solo archivos que hizo la app. Las listas siguen buscando los nombres anteriores.'
 RENAME_APPLY = Plural('Renombrar {count} archivo', 'Renombrar {count} archivos')
 RENAME_NONE = 'Nada que renombrar'
 STAYS_ORIGINAL = 'Se queda: no lo hizo esta app. Guarda una copia primero.'
@@ -485,14 +456,14 @@ RENAME_BOTH = Plural('{count} sigue también con su nombre anterior: otro progra
                      '{count} siguen también con su nombre anterior: otro programa los tiene abiertos.')
 RENAME_NOT = Plural('No se pudo renombrar {count} archivo.', 'No se pudieron renombrar {count} archivos.')
 SQUARE_COVERS = 'Recortar las portadas en cuadrado'
-SQUARE_COVERS_TIP = 'Las imágenes anchas, como las de los videos, se recortan al cuadrado del centro. Solo en los archivos exportados.'
+SQUARE_COVERS_TIP = 'Solo en los archivos exportados.'
 NAME_FROM_TAGS = 'Nombrar los archivos según sus etiquetas'
-NAME_FROM_TAGS_TIP = 'Una canción sin las etiquetas necesarias conserva el nombre de su archivo.'
+NAME_FROM_TAGS_TIP = 'Las canciones sin esas etiquetas conservan su nombre.'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Exportar para {target}'
 NAME_HEADING = 'Nombre del álbum o de la carpeta'
-NAME_PLACEHOLDER = 'Nombre de la carpeta nueva para esta exportación'
+NAME_PLACEHOLDER = 'Nombre de la carpeta nueva'
 TRACKS_HEADING = 'Canciones'
 TRACKS_SELECTED = Plural('Seleccionadas: {count} de {total}', 'Seleccionadas: {count} de {total}')
 SELECT_ALL = 'Marcar todas'
@@ -500,8 +471,7 @@ SELECT_ALL_NAME = 'Marcar todas las canciones para exportar'
 SELECT_NONE = 'Desmarcar todas'
 SELECT_NONE_NAME = 'Desmarcar todas las canciones para exportar'
 TRACKS_TO_EXPORT_NAME = 'Canciones para exportar'
-TRACKS_TO_EXPORT_TIP = ('Se exportan las canciones marcadas, en este orden (cambia el orden en la lista de '
-                        'atrás).')
+TRACKS_TO_EXPORT_TIP = 'Se exportan en este orden.'
 COVER_OPTIONAL = 'Portada (opcional)'
 MARK_EXPLICIT = 'Marcar como explícito'
 CHECKING_FILES = 'Revisando los archivos…'
@@ -514,12 +484,10 @@ SAVED_IN_EXISTS = '  (“{name}” ya existe)'
 EVERY_EXPORT = 'Cada exportación tiene su propia carpeta nueva en {path}'
 NO_ALBUM_TAG = Plural('{count} canción no tiene etiqueta de álbum: recibe este nombre como álbum.',
                       '{count} canciones no tienen etiqueta de álbum: reciben este nombre como álbum.')
-_TICKED_REST = ('(en “{folder}”, o en la copia propia de la app) al exportar; las canciones sin marcar no se '
-                'guardan. Cancelar no guarda nada.')
+_TICKED_REST = '(en “{folder}”, o en la copia propia de la app) al exportar.'
 TICKED_UNSAVED = Plural('{count} canción marcada tiene cambios sin guardar. Se guarda ' + _TICKED_REST,
                         '{count} canciones marcadas tienen cambios sin guardar. Se guardan ' + _TICKED_REST)
-_TICKED_ORIGINALS = ('en tu propio archivo, no en una copia, al exportar; las canciones sin marcar no se guardan. Cancelar no '
-                     'guarda nada.')
+_TICKED_ORIGINALS = 'en tu propio archivo, no en una copia, al exportar.'
 TICKED_UNSAVED_ORIGINALS = Plural('{count} canción marcada tiene cambios sin guardar. Se guarda ' + _TICKED_ORIGINALS,
                                   '{count} canciones marcadas tienen cambios sin guardar. Cada una se guarda ' + _TICKED_ORIGINALS)
 FORMATS = {
@@ -530,25 +498,19 @@ FORMATS = {
 FORMATS_SHORT = {'apple': 'AAC de 256 kbps (.m4a)', 'spotify': 'MP3 de 320 kbps'}
 TYPE_A_NAME = 'Escribe un nombre de carpeta para exportar.'
 TICK_A_SONG = 'Marca al menos una canción para exportar.'
-EXPLICIT_NOTES = {'apple': 'Explícito: sin marcar, cada canción conserva el suyo. Apple Music muestra la insignia E.',
-                  'spotify': 'Explícito: sin marcar, cada canción conserva el suyo. Spotify no muestra la insignia E en '
-                             'archivos locales.'}
+EXPLICIT_NOTES = {
+    'apple': 'Explícito sin marcar: cada canción conserva el suyo.',
+    'spotify': 'Explícito sin marcar: cada canción conserva el suyo. Spotify no muestra la insignia E en archivos locales.'}
 COVER_NOTES = {
-    'apple': 'Se incrusta en cada canción exportada. Sin portada, cada canción conserva la suya.',
-    'spotify': 'Se incrusta en cada canción exportada, recortada a un cuadrado central de máximo 1000 px. '
-               'Sin portada, cada canción conserva la suya.',
-}
+    'apple': 'Sin portada, cada canción conserva la suya.',
+    'spotify': 'Sin portada, cada canción conserva la suya. Se recorta a un cuadrado de máximo 1000 px.'}
 EXPLICIT_TIPS = {
-    'apple': 'Sin marcar: cada canción conserva su propio ajuste de Explícito. Apple Music muestra la insignia E.',
-    'spotify': 'Sin marcar: cada canción conserva su propio ajuste de Explícito. La etiqueta se escribe para otros '
-               'reproductores, pero Spotify nunca muestra la insignia E en archivos locales.',
-}
+    'apple': 'Sin marcar: cada canción conserva el suyo.',
+    'spotify': 'Sin marcar: cada canción conserva el suyo. Spotify no muestra la insignia E en archivos locales.'}
 
 # ----- the export preview -----
-PREVIEW_ALL_COPIED = Plural('Todo ya es {kind} ({count}): se copia tal cual y conserva su calidad actual (los '
-                            '{bitrate} kbps no se aplican).',
-                            'Todo ya es {kind} ({count}): se copia tal cual y conserva su calidad actual (los '
-                            '{bitrate} kbps no se aplican).')
+PREVIEW_ALL_COPIED = Plural('Todo ya es {kind} ({count}): se copia tal cual, no a {bitrate} kbps.',
+                            'Todo ya es {kind} ({count}): se copia tal cual, no a {bitrate} kbps.')
 PREVIEW_SOME_COPIED = Plural('{copied} de {total} ya son {kind}: se copian tal cual y conservan su calidad '
                              'actual. El resto ({count}) pasa a {kind} de {bitrate} kbps.',
                              '{copied} de {total} ya son {kind}: se copian tal cual y conservan su calidad '

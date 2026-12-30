@@ -161,10 +161,10 @@ def test_a_missing_spanish_text_falls_back_to_english_and_is_noted_once(monkeypa
 
 def test_plural_texts_pick_the_form_by_count():
     from app import texts
-    assert texts.CREATED_COUNT.format(count=1) == '1 file made by the app, newest first'
-    assert texts.CREATED_COUNT.format(count=3) == '3 files made by the app, newest first'
+    assert texts.CREATED_COUNT.format(count=1) == '1 file'
+    assert texts.CREATED_COUNT.format(count=3) == '3 files'
     language.use(language.SPANISH)
-    assert texts.CREATED_COUNT.format(count=1) == '1 archivo creado por la app, el más nuevo primero'
+    assert texts.CREATED_COUNT.format(count=1) == '1 archivo'
     assert texts.CREATED_COUNT.format(count=0).startswith('0 archivos')
     assert texts.TESTS_FAILED_COUNT.format(count=2) == '2 fallaron'
 

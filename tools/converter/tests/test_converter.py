@@ -65,8 +65,8 @@ def test_formats_start_with_good_quality(preset, mode, amount):
 def test_the_note_says_what_the_choice_gives():
     assert '2.4 MB per minute' in logic.note_for(logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount='320'))
     assert '128 kbps' in logic.note_for(logic.Choice(preset='MP3'))
-    assert 'own bit depth' in logic.note_for(logic.Choice(preset='WAV / PCM'))
-    assert 'reduced to 16' in logic.note_for(logic.Choice(preset='WAV / PCM', bits='16'))
+    assert 'bit depth' in logic.note_for(logic.Choice(preset='WAV / PCM'))
+    assert 'become 16 bit' in logic.note_for(logic.Choice(preset='WAV / PCM', bits='16'))
 
 
 def test_choices_saved_before_v8_10_keep_working():

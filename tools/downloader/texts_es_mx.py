@@ -16,42 +16,37 @@ MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Formato de audio'
 QUALITY_NAME = 'Calidad del video'
-QUALITY_TIP = 'El tamaño de imagen más grande que puede tener un video. Los más chicos se descargan más rápido y ocupan menos.'
+QUALITY_TIP = 'Los videos más chicos se descargan más rápido y ocupan menos.'
 VIDEO_QUALITIES = {'best': 'La mejor calidad', '1080': 'Hasta 1080p', '720': 'Hasta 720p'}
 AUDIO_RULES = {'m4a_else_mp3': 'M4A si hay, si no MP3 (V0)',
                'original': 'Conservar el original (WAV pasa a FLAC)',
                'mp3': 'Siempre MP3 (V0)'}
 MORE_OPTIONS = 'Más opciones'
-MORE_OPTIONS_TIP = ('Enlaces de listas, nombres y portadas, portadas de SoundCloud y Actualizar yt-dlp (hazlo primero cuando las '
-                    'descargas empiecen a fallar de pronto).')
+MORE_OPTIONS_TIP = 'Listas, nombres ordenados, portadas de SoundCloud, Actualizar yt-dlp'
 CANCEL = 'Cancelar'
 DOWNLOAD = 'Descargar'
 ADD_TO_DOWNLOADS = 'Agregar'
 ADD_TO_DOWNLOADS_TIP = 'Descarga también estos enlaces, en cuanto haya lugar.'
 DOWNLOAD_MENU_NAME = 'Otras formas de descargar'
 ALBUM_ACTION = 'Descargar como álbum'
-ALBUM_ACTION_TIP = ('Descarga los enlaces (un set, una lista o canciones sueltas) en una sola carpeta dentro de '
-                    '“Albums”,\nnumeradas y etiquetadas como un álbum, con una portada opcional. Siempre es audio.')
+ALBUM_ACTION_TIP = 'Guarda las canciones en una carpeta, numeradas y etiquetadas como un álbum.'
 PLAYLIST_NAME = 'Enlaces de listas'
 PLAYLIST_CHOICES = {'ask': 'Enlaces de listas: preguntar', 'video': 'Enlaces de listas: solo el video',
                     'playlist': 'Enlaces de listas: toda la lista'}
-PLAYLIST_TIP = 'Qué hacer con el enlace de un video que además es parte de una lista (…&list=…).'
+PLAYLIST_TIP = 'Para el enlace de un video que también es parte de una lista.'
 TIDY = 'Arreglar nombres y portadas'
-TIDY_TIP = ('Solo canciones: saca al artista de títulos como “Artista - Canción” cuando es el nombre del propio canal, quita\n'
-            '“(Official Video)”, “[HD]” y parecidos (nunca remix, live, feat. ni remaster), usa la fecha de lanzamiento si\n'
-            'el sitio la sabe y recorta la imagen ancha de los videos musicales de YouTube a una portada cuadrada. El sonido no se toca.')
+TIDY_TIP = 'Quita “(Official Video)” y parecidos de los títulos y recorta las portadas anchas a un cuadrado.'
 PLAYLIST_FILE = 'Guardar también un archivo de lista (.m3u8)'
-PLAYLIST_FILE_TIP = ('Para listas, sets y canales: guarda también sus canciones, en orden, como archivo de lista en la carpeta\n'
-                     '“Playlists”. Lo abren el Reproductor y casi cualquier otro programa de música.')
+PLAYLIST_FILE_TIP = 'Guarda también las listas como archivo en “Playlists”, para el Reproductor y otros programas.'
 ARTWORK_BUTTON = 'Obtener portadas de SoundCloud…'
-ARTWORK_BUTTON_TIP = 'Guarda solo la portada en tamaño completo (sin audio) en la carpeta “Artwork”.'
+ARTWORK_BUTTON_TIP = 'Guarda solo la portada en tamaño completo, sin audio.'
 UPDATE_YTDLP = 'Actualizar yt-dlp'
-UPDATE_YTDLP_TIP = 'Hazlo primero cuando las descargas empiecen a fallar de pronto.'
+UPDATE_YTDLP_TIP = 'Prueba esto cuando las descargas empiecen a fallar.'
 
 # ----- the list -----
 COLUMNS = ('Título', 'Estado', 'Progreso', 'Velocidad', 'Falta', 'Archivo')
 LIST_NAME = 'Descargas'
-LIST_EMPTY = 'Pega un enlace arriba y presiona Descargar. Las canciones aparecerán aquí.'
+LIST_EMPTY = 'Pega un enlace arriba y presiona Descargar.'
 ROW_TITLE_DEFAULT = 'Elemento'
 ROW_SUBJECT_DEFAULT = 'Enlace'
 ARTWORK_TITLE_DEFAULT = 'Canción'
@@ -60,27 +55,22 @@ ARTWORK_TITLE_DEFAULT = 'Canción'
 OPEN_FOLDER = 'Abrir carpeta'
 OPEN_FOLDER_TIP = 'Abre la carpeta de una descarga.'
 OUTPUT_FOLDER = 'Carpeta de salida'
-OUTPUT_FOLDER_TIP = ('Abre la carpeta de la descarga más reciente de esta lista, o la carpeta “Downloads” (o '
-                     '“Videos”).')
+OUTPUT_FOLDER_TIP = 'Abre la carpeta de la descarga más reciente.'
 ALBUMS_FOLDER = 'Carpeta de álbumes'
-ALBUMS_FOLDER_TIP = 'Abre la carpeta “Albums”, donde Descargar como álbum guarda sus álbumes.'
-SEND_TO_LIBRARY_TIP = ('Abre los archivos descargados en Biblioteca y etiquetas: los de las filas seleccionadas, o '
-                       'los de todas las filas de la lista. Solo se envían los archivos que aparecen en la lista.')
+ALBUMS_FOLDER_TIP = 'Abre la carpeta “Albums”.'
+SEND_TO_LIBRARY_TIP = 'Abre los archivos seleccionados, o todos, en Biblioteca y etiquetas.'
 SEND_SELECTED = 'Enviar selección a Biblioteca{count}'
 SEND_ALL = 'Enviar todo a Biblioteca{count}'
 SEND_TO_LIBRARY = 'Enviar a Biblioteca'
 RETRY_FAILED = 'Reintentar fallidas'
 RETRY_FAILED_N = 'Reintentar fallidas ({count})'
-RETRY_FAILED_TIP = ('Vuelve a intentar las canciones que fallaron, tal como se pidieron al principio (audio o video, '
-                    'formato, toda la lista o un solo video). Las que sí se descargaron no se descargan dos veces.')
+RETRY_FAILED_TIP = 'Vuelve a intentar las canciones que fallaron.'
 CONTINUE = 'Continuar canceladas'
 CONTINUE_N = 'Continuar canceladas ({count})'
-CONTINUE_TIP = ('Sigue con los enlaces que Cancelar detuvo, tal como se pidieron al principio. Las canciones que ya se '
-                'guardaron no se descargan otra vez.')
+CONTINUE_TIP = 'Sigue con los enlaces que se cancelaron.'
 FORCE = 'Descargar omitidas otra vez'
 FORCE_N = 'Descargar omitidas otra vez ({count})'
-FORCE_TIP = ('Descarga las canciones que se omitieron porque ya se habían descargado antes. Si el archivo anterior '
-             'sigue ahí, el nuevo se guarda junto a él como “nombre (1)”; no se reemplaza nada.')
+FORCE_TIP = 'Descarga otra vez las canciones que ya tenías. Los archivos anteriores se quedan.'
 RETRY_SHORT = 'Reintentar ({count})'
 CONTINUE_SHORT = 'Continuar ({count})'
 FORCE_SHORT = 'Omitidas ({count})'
@@ -113,10 +103,9 @@ CLIPBOARD_EMPTY = 'El portapapeles no tiene enlaces.'
 LINES_WITHOUT_LINK = Plural('{count} línea no tenía enlace y se queda en el cuadro.',
                             '{count} líneas no tenían enlace y se quedan en el cuadro.')
 PLAYLIST_ASK_TITLE = 'Video dentro de una lista'
-PLAYLIST_ASK_TEXT = ('Este enlace apunta a un video y a la lista a la que pertenece:\n\n{url}\n\n'
-                     '¿Descargar solo este video o toda la lista?')
-PLAYLIST_ASK_MANY = ('{count} de {total} enlaces apuntan a un video y también a la lista a la que pertenece.\n\n'
-                     '¿Descargar solo los videos o las listas completas?')
+PLAYLIST_ASK_TEXT = 'Este video es parte de una lista:\n\n{url}\n\n¿Descargar solo el video o toda la lista?'
+PLAYLIST_ASK_MANY = ('{count} de {total} enlaces son videos que son parte de una lista.\n\n¿Descargar solo los videos o las listas '
+                     'completas?')
 PLAYLIST_JUST_VIDEOS = 'Solo los videos'
 PLAYLIST_WHOLES = 'Listas completas'
 PLAYLIST_EACH = 'Preguntar por cada uno'
@@ -149,7 +138,7 @@ YTDLP_SAYS = 'yt-dlp: {message}'
 # ----- links that were not finished, offered at the next start -----
 LEFT_OVER = Plural('{count} enlace no se terminó la última vez.', '{count} enlaces no se terminaron la última vez.')
 LEFT_OVER_CONTINUE = 'Continuar'
-LEFT_OVER_CONTINUE_TIP = 'Descarga lo que falta, tal como se pidió al principio. Las canciones que ya se guardaron se dejan fuera.'
+LEFT_OVER_CONTINUE_TIP = 'Descarga lo que falta.'
 LEFT_OVER_FORGET = 'Olvidarlos'
 LEFT_OVER_FORGET_TIP = 'Descarta estos enlaces. Las canciones que se guardaron se quedan.'
 LEFT_OVER_FORGET_TITLE = 'Olvidar los enlaces sin terminar'
@@ -163,7 +152,7 @@ LINKS_NOT_KEPT = 'Descargas: no se pudieron escribir los enlaces sin terminar en
 # ----- an old yt-dlp, mentioned after a failed download -----
 OLD_YTDLP = 'yt-dlp, el programa que descarga, es {age}. Actualizarlo puede resolver lo que acaba de fallar.'
 NOT_NOW = 'Ahora no'
-OLD_YTDLP_NOT_NOW_TIP = 'No lo menciona otra vez hasta la próxima vez que se abra la app.'
+OLD_YTDLP_NOT_NOW_TIP = 'Pregunta otra vez cuando se vuelva a abrir la app.'
 
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Descargar {count} enlace', 'Descargar {count} enlaces')
@@ -235,10 +224,10 @@ SUMMARY_NOTHING_SAVED = 'No se guardó nada: {parts}'
 # ----- Download as album window -----
 ALBUM_TITLE = 'Descargar como álbum'
 ALBUM_NAME = 'Nombre del álbum'
-ALBUM_NAME_PLACEHOLDER = 'Nombre del álbum (también el de su carpeta)'
+ALBUM_NAME_PLACEHOLDER = 'Nombre del álbum'
 TRACKS = 'Canciones'
 TRACKS_NAME = 'Canciones que van en el álbum'
-TRACKS_TIP = 'Las canciones marcadas van en el álbum, en este orden (arrastra para reordenar).'
+TRACKS_TIP = 'Arrastra para reordenar.'
 SELECT_ALL = 'Marcar todas'
 SELECT_NONE = 'Desmarcar todas'
 MOVE_UP = 'Subir'
@@ -263,7 +252,7 @@ PROBLEMS_DETAILS_NAME = 'Detalles de los problemas al leer los enlaces'
 PROBLEMS_SUMMARY = Plural('{count} problema al leer los enlaces', '{count} problemas al leer los enlaces')
 PROBLEMS_WINDOW = 'Enlaces del álbum: detalles'
 COVER_TITLE = 'Portada del álbum (opcional)'
-COVER_TIP = 'Se incrusta en todas las canciones del álbum. Sin portada, cada canción conserva la suya del sitio.'
+COVER_TIP = 'Sin portada, cada canción conserva la suya.'
 AUDIO_FORMAT_LINE = 'Formato de audio: {rule}'
 DOWNLOAD_ALBUM = 'Descargar álbum'
 TRACKS_SELECTED = Plural('Seleccionadas: {count} de {total}', 'Seleccionadas: {count} de {total}')
@@ -271,15 +260,14 @@ SAVED_IN = 'Se guarda en {path}'
 TRACK_UNNAMED = 'Canción {number}'
 TRACK_NAME_LOADING = '{title} (leyendo su nombre…)'
 READING_NAMES_JOB = 'Leer nombres de canciones'
-ALBUM_FOLDER_EXISTS = '  ·  Esta carpeta de álbum ya existe: las canciones nuevas se agregan, no se reemplaza nada.'
+ALBUM_FOLDER_EXISTS = '  ·  Ya existe: se agregan las canciones nuevas.'
 EACH_ALBUM_FOLDER = 'Cada álbum tiene su propia carpeta en {path}'
 
 # ----- SoundCloud artwork window -----
 ARTWORK_WINDOW = 'Portadas de SoundCloud'
 ARTWORK_LINK_NAME = 'Enlace para las portadas de SoundCloud'
 ARTWORK_LINK_PLACEHOLDER = 'Enlace de una canción, un set o un perfil'
-ARTWORK_NOTE = ('Guarda solo la portada en tamaño completo (sin audio) en la carpeta “Artwork”. De un set se guarda '
-                'la de cada canción; las idénticas, una sola vez.')
+ARTWORK_NOTE = 'Guarda las portadas en tamaño completo en la carpeta “Artwork”, sin audio.'
 ARTWORK_OPEN_FOLDER = 'Abrir carpeta'
 ARTWORK_OPEN_FOLDER_TIP = 'Abre la carpeta “Artwork”.'
 ARTWORK_GET = 'Obtener portadas'

@@ -60,36 +60,35 @@ FIND_SETTING_NONE = 'Ningún ajuste tiene “{text}”. Prueba con otra palabra,
 FIND_WORDS = {
     'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar automática segundo plano descargar buscar',
     'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
-    'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium',
+    'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium yt-dlp edad',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
-    'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras'}
+    'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras',
+    'cover_place': 'carátula imagen centro lado izquierda derecha posición', 'folder_rows': 'portada tamaño grandes chicas compactas amplias carpetas',
+    'reopen_list': 'recordar canciones continuar cola inicio', 'media_keys': 'reproducir pausa siguiente anterior atajos',
+    'status_bar': 'mensajes actividad', 'animations': 'movimiento efectos',
+    'originals': 'biblioteca copias sobrescribir papelera', 'start_menu': 'acceso directo', 'start': 'arranque iniciar sesión',
+    'bring_forward': 'doble clic explorador finder minimizada', 'downloads_at_once': 'paralelo simultáneas enlaces velocidad',
+    'files_at_once': 'paralelo simultáneos velocidad etiquetar exportar convertir analizar hilos procesador'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
-OUTPUT_FOLDER_NOTE = ('Todo lo que crea la app va a esta carpeta. Tus originales no cambian, a menos que elijas “Guardar en el '
-                      'original”, “Convertir junto a los originales” o el interruptor de abajo.')
 SAVE_ORIGINALS = 'Guardar los cambios de etiquetas en mis archivos originales'
-SAVE_ORIGINALS_NOTE = ('El botón principal de Biblioteca y etiquetas es entonces “Guardar todo en los originales”, y las versiones '
-                       'anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: “Guardar todos los cambios” crea '
-                       'copias en la carpeta Tagged.')
+SAVE_ORIGINALS_NOTE = 'Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: se guardan copias.'
 ASK_ORIGINALS = 'Preguntar antes de cambiar mis archivos originales'
-ASK_ORIGINALS_NOTE = ('Biblioteca y etiquetas pregunta cada vez que va a guardar en tus propios archivos. Apagado: guarda de '
-                      'inmediato.')
 BUTTON_OPEN = 'Abrir'
 OPEN_NAME = 'Abrir la carpeta de salida'
 BUTTON_CHOOSE = 'Elegir…'
 CHOOSE_NAME = 'Elegir la carpeta de salida'
 OUTPUT_PROBLEM = '{problem} La carpeta de salida sigue siendo {folder}.'
-OUTPUT_CHANGED = ('Los trabajos nuevos usarán esta carpeta. Los archivos ya creados se quedan donde están (no se mueve '
-                  'nada), y los trabajos en curso terminan en la carpeta anterior.')
+OUTPUT_CHANGED = 'Los archivos nuevos van aquí. Los que ya existen se quedan donde están.'
 LOG_OUTPUT_SET = 'Carpeta de salida cambiada a {folder}'
 CREATED = 'Archivos creados en esta carpeta de salida'
 CREATED_COLUMNS = ('Fecha y hora', 'Tipo', 'Archivo (dentro de la carpeta de salida)', 'Origen')
 CREATED_TIP = 'Haz doble clic en un archivo para mostrarlo en {manager}.'
-CREATED_EMPTY = 'Nada todavía. Aquí aparecerán los archivos que descargues, guardes, conviertas o exportes.'
+CREATED_EMPTY = 'Nada todavía.'
 CREATED_NONE = 'Ninguno todavía'
-CREATED_COUNT = Plural('{count} archivo creado por la app, el más nuevo primero',
-                       '{count} archivos creados por la app, los más nuevos primero')
+CREATED_COUNT = Plural('{count} archivo',
+                       '{count} archivos')
 BUTTON_REFRESH = 'Recargar'
 REFRESH_NAME = 'Recargar la lista de archivos creados'
 
@@ -101,7 +100,7 @@ PATH_NAME = 'Ruta del programa {name}'
 PATH_PLACEHOLDER = 'Se encuentra solo'
 NOT_FOUND_INSTALL = 'No se encontró. Haz clic en {install} o elige su archivo con {browse}'
 NOT_FOUND_BROWSE = 'No se encontró. Instálalo y luego elige su archivo con {browse}'
-PATH_TIP = 'Déjalo vacío para usar la copia instalada. Pon una ruta solo para usar otra copia.'
+PATH_TIP = 'Déjalo vacío para usar la copia instalada.'
 BUTTON_BROWSE = 'Buscar…'
 BROWSE_NAME = 'Buscar {name}'
 LOCATE = 'Ubicar {name}'
@@ -122,94 +121,64 @@ VERSION_AGE_ELSEWHERE = '{version} · {age}. Actualízalo en la página Descarga
 
 # ----- Downloads -----
 SIGN_IN = 'Usar la sesión del navegador'
-SIGN_IN_NOTE = ('La app deja que yt-dlp lea la sesión de este navegador solo mientras descarga, y no guarda nada más que '
-                'el nombre del navegador.')
-SIGN_IN_TIP = ('Para sitios que solo funcionan con la sesión iniciada, por ejemplo videos de YouTube con restricción de '
-               'edad. Primero inicia sesión en el sitio con ese navegador.')
+SIGN_IN_TIP = 'Para videos que piden una cuenta. Primero inicia sesión en el sitio con ese navegador.'
 SIGN_IN_NONE = 'Ninguno'
-DOWNLOADS_AT_ONCE = 'Descargas a la vez'
-DOWNLOADS_AT_ONCE_NOTE = 'Bájale si un sitio empieza a rechazar las descargas.'
+DOWNLOADS_AT_ONCE = 'Descargas al mismo tiempo'
 DOWNLOADS_AT_ONCE_TIP = 'Cuántos enlaces se descargan al mismo tiempo (cada uno en orden).'
 
 # ----- App -----
 LANGUAGE = 'Idioma'
-LANGUAGE_NOTE = 'Un idioma nuevo se ve después de reiniciar Audio Multitool.'
+LANGUAGE_NOTE = 'Requiere reiniciar.'
 LANGUAGE_RESTART = 'Reinicia Audio Multitool para usar {language}.'
-FILES_AT_ONCE = 'Archivos a la vez'
-FILES_AT_ONCE_NOTE = 'Cuántos archivos se etiquetan, exportan, convierten o leen al mismo tiempo.'
+FILES_AT_ONCE = 'Archivos procesados al mismo tiempo'
 FILES_AT_ONCE_TIP = 'Automático usa la mitad de los hilos del procesador de esta computadora (de 2 a 8).'
 AUTOMATIC = 'Automático ({count})'
-STATUS_BAR = 'Barra de estado'
-STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apagada, los mensajes aparecen un momento en '
-                   'la esquina; Actividad se abre con {keys}')
+STATUS_BAR = 'Barra de estado abajo'
 SKIN = 'Tema'
-SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura. Se aplica al instante.'
 GROUP_LAYOUT = 'Distribución de los botones'
 LAYOUT_PAGES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
                 'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
-LAYOUT_ALL_SAME = 'Dónde van los botones. Todas las páginas tienen esta distribución; abre la fila para elegir en cada una.'
-LAYOUT_ALL_DIFFERENT = 'Dónde van los botones. Las páginas tienen distribuciones distintas; elige una aquí para usarla en todas.'
-LAYOUT_ALL_WITHOUT = 'Todas las páginas, pero Clásica en {pages}: tiene demasiados botones para una barra.'
+LAYOUT_ALL_SAME = 'La misma en todas las páginas'
+LAYOUT_ALL_DIFFERENT = 'Distinta en algunas páginas'
+LAYOUT_ALL_WITHOUT = '{pages} conserva la Clásica: tiene demasiados botones para una barra.'
 LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'bottom': 'Barra inferior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
 LAYOUT_NOTES = {
-    'classic': 'Los botones para agregar arriba de la lista; las demás acciones y el botón principal, abajo.',
-    'top': 'Todos los botones en una barra arriba de la lista.',
-    'side': 'Los botones en una columna junto a la lista. En una ventana angosta la página usa la Clásica.',
-    'minimal': 'Solo Agregar y el botón principal. Lo demás está en el menú “…” y en el menú de clic derecho de la lista.'}
+    'classic': 'Botones arriba y abajo de la lista.',
+    'top': 'Todos los botones en una barra arriba.',
+    'side': 'Botones en una columna junto a la lista.',
+    'minimal': 'Solo los botones principales. Lo demás está en el menú “…”.'}
 LAYOUT_NOTES_OWN = {
-    'downloader.classic': 'Descargar junto a sus opciones, arriba de la lista; las demás acciones, abajo.',
-    'downloader.minimal': 'Solo las opciones y Descargar. Lo demás está en el menú “…” y en el menú de clic derecho de la lista.',
-    'player.classic': 'La portada, los botones de reproducción y el ecualizador arriba de la lista.',
-    'player.top': 'El ecualizador pasa a la barra de arriba y la portada es más pequeña: más espacio para la lista.',
-    'player.bottom': 'La portada arriba; el nombre de la canción, los botones de reproducción, el ecualizador y el volumen, abajo.',
-    'player.side': 'La portada, los botones de reproducción y el ecualizador en una columna junto a la lista. En una ventana angosta la página usa la Clásica.',
+    'downloader.classic': 'Opciones arriba de la lista, botones abajo.',
+    'downloader.minimal': 'Solo las opciones y Descargar. Lo demás está en el menú “…”.',
+    'player.classic': 'Portada, botones de reproducción y ecualizador arriba de la lista.',
+    'player.top': 'Ecualizador en la barra de arriba, portada más pequeña, más espacio para la lista.',
+    'player.bottom': 'Portada arriba, botones de reproducción abajo.',
+    'player.side': 'Portada, botones de reproducción y ecualizador junto a la lista.',
     'player.minimal': 'Solo la portada, los botones de reproducción y Agregar archivos. Lo demás está en el menú “…”.'}
 COVER_PLACE = 'Portada en la página Reproductor'
-COVER_PLACE_NOTE = ('Al centro queda encima del nombre de la canción y de los botones de reproducción; a un lado, la lista tiene más '
-                    'espacio. También puedes arrastrar la portada en esa página.')
 COVER_PLACE_CHOICES = {'left': 'Izquierda', 'centre': 'Centro', 'right': 'Derecha'}
-FOLDER_ROWS = 'Filas en la lista del Reproductor'
-FOLDER_ROWS_NOTE = ('Compactas: caben más canciones y carpetas en la pantalla. Amplias: filas más altas con portadas más grandes. '
-                    'Para cualquier otro tamaño, arrastra el pequeño control sobre las portadas; con doble clic ahí vuelve este.')
+FOLDER_ROWS = 'Altura de las filas en la lista del Reproductor'
 FOLDER_ROWS_CHOICES = {'compact': 'Compactas', 'roomy': 'Amplias'}
 APPEARANCE = 'Apariencia'
-APPEARANCE_NOTE = 'Aspecto claro u oscuro. Sistema sigue a tu computadora y cambia con ella. Se aplica al instante.'
 APPEARANCE_CHOICES = {'system': 'Sistema', 'light': 'Claro', 'dark': 'Oscuro'}
 ANIMATIONS = 'Animaciones'
 ANIMATIONS_NAME = 'Usar animaciones'
-ANIMATIONS_NOTE = ('Movimientos cortos y suaves cuando algo aparece o se mueve, por ejemplo al abrir Actividad. '
-                   'Apagadas: todo cambia de golpe.')
 REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
-BRING_FORWARD = 'Traer la ventana al frente cuando abro canciones'
-BRING_FORWARD_NOTE = ('Haz doble clic en una canción en el Explorador o en Finder y la app pasa al frente, aunque esté '
-                      'minimizada o en la bandeja. Apagado: la canción suena igual, pero la ventana se queda donde está.')
-VISUALIZER = 'Visualizador'
-VISUALIZER_NOTE = ('Barras junto a la portada en el Reproductor que se mueven con la música. Necesitan espacio ahí y '
-                   '“Animaciones” encendido.')
+BRING_FORWARD = 'Traer la ventana al frente cuando abro una canción'
+VISUALIZER = 'Visualizador junto a la portada'
+VISUALIZER_NOTE = 'Necesita “Animaciones”.'
 REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
-REOPEN_LIST_NOTE = ('Tus canciones regresan con la última donde la dejaste, en pausa. Las que abras desde el Explorador o '
-                    'Finder siguen sonando de inmediato. Apagado: el Reproductor empieza vacío y su lista no se guarda.')
 MEDIA_KEYS = 'Usar las teclas multimedia del teclado para el Reproductor'
-MEDIA_KEYS_NOTE = ('Reproducir/Pausa, Siguiente y Anterior controlan el Reproductor mientras tiene una canción sonando o en '
-                   'pausa, también cuando otro programa está al frente. Mientras tanto, otros programas de música no '
-                   'reciben esas teclas.')
-TRAY = 'El botón Cerrar deja la app abierta en la bandeja'
-TRAY_NOTE = ('La ventana se oculta en vez de cerrarse, así que las canciones que abras después suenan de inmediato. Haz '
-             'clic en el ícono de la bandeja para mostrarla; elige Salir en su menú para cerrar la app.')
+TRAY = 'Seguir en la bandeja cuando cierro la ventana'
+TRAY_NOTE = 'Para salir, usa el menú del ícono de la bandeja.'
 NO_TRAY = 'Esta computadora no muestra una bandeja, así que la app no puede ocultarse ahí.'
 START_MENU = 'Mostrar en el menú Inicio y en la búsqueda de Windows'
-START_MENU_NOTE = ('Escribe "audio multitool" en el menú Inicio para abrir la app. Agrega un solo acceso directo, solo para ti; al '
-                   'apagarlo se quita.')
 START_MENU_MOVED = 'El acceso directo del menú Inicio abre la app desde otro lugar. Enciende esto para que abra esta.'
 START_MENU_FAILED = 'No se pudo cambiar el menú Inicio: {error}'
-START_WITH_WINDOWS = 'Iniciar con Windows'
-START_WITH_WINDOWS_NOTE = ('Se abre oculta en la bandeja cuando inicias sesión en Windows, así que la primera canción '
-                           'que abras suena de inmediato.')
+START_WITH_WINDOWS = 'Iniciar con Windows, oculta en la bandeja'
 START_READ_FAILED = 'No se pudo leer la lista de inicio de Windows: {error}'
-START_MOVED = ('Iniciar con Windows se configuró para otra copia de la app o de Python. Apágalo y vuelve a encenderlo '
-               'para usar esta.')
-START_SWITCHED_OFF = ('Está desactivado en el Administrador de tareas → Aplicaciones de arranque, así que Windows no lo '
-                      'inicia. Actívalo ahí para usarlo.')
+START_MOVED = 'Configurado para otra copia de la app. Apágalo y vuelve a encenderlo.'
+START_SWITCHED_OFF = 'Desactivado en el Administrador de tareas → Aplicaciones de arranque. Actívalo ahí.'
 START_CHANGE_FAILED = 'No se pudo cambiar la lista de inicio de Windows: {error}'
 OPEN_WITH = 'Abrir archivos de audio con Audio Multitool'
 BUTTON_REMOVE = 'Quitar'
@@ -218,19 +187,15 @@ REMOVE_NAME = 'Quitar Audio Multitool de Abrir con'
 BUTTON_SET_UP = 'Configurar'
 SET_UP_TIP = 'Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos).'
 SET_UP_NAME = 'Configurar que los archivos de audio se abran con Audio Multitool'
-OPEN_WITH_WINDOWS_ABOUT = ('Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos). Luego Windows te '
-                           'deja elegirla; nada cambia hasta que lo hagas.')
-OPEN_WITH_WINDOWS_DONE = ('Listo. Para usarlo: haz clic derecho en un archivo de audio → Abrir con → Elegir otra '
-                          'aplicación → Audio Multitool → Siempre. Vuelve a configurarlo si mueves esta carpeta.')
+OPEN_WITH_WINDOWS_ABOUT = 'La agrega a "Abrir con". Luego la eliges en Windows.'
+OPEN_WITH_WINDOWS_DONE = ('Listo. Ahora haz clic derecho en un archivo de audio → Abrir con → Elegir otra aplicación → Audio Multitool '
+                          '→ Siempre.')
 OPEN_WITH_MOVED = 'Está configurado para otra carpeta u otro Python. Presiona Configurar de nuevo.'
-OPEN_WITH_MAC_ABOUT = ('Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos). Nada cambia hasta que '
-                       'la elijas.')
-OPEN_WITH_MAC_DONE = ('Listo. Para usarlo: selecciona un archivo de audio en Finder, presiona ⌘I, elige Audio Multitool '
-                      'en "Abrir con" y luego Cambiar todo…. Vuelve a configurarlo si mueves esta carpeta.')
+OPEN_WITH_MAC_ABOUT = 'La agrega a "Abrir con". Luego la eliges en Finder.'
+OPEN_WITH_MAC_DONE = ('Listo. Ahora selecciona un archivo de audio en Finder, presiona ⌘I, elige Audio Multitool en "Abrir con" y luego '
+                      'Cambiar todo….')
 RIGHT_CLICK = 'Agregar a la cola desde el menú del clic derecho'
-RIGHT_CLICK_NOTE = ('Haz clic derecho en archivos de audio o carpetas en el Explorador → Mostrar más opciones → '
-                    '"Agregar a la cola de Audio Multitool". Se suman al final de la cola del Reproductor sin '
-                    'interrumpir la canción que suena.')
+RIGHT_CLICK_NOTE = 'En el Explorador, en Mostrar más opciones.'
 RIGHT_CLICK_LABEL = 'Agregar a la cola de Audio Multitool'
 RIGHT_CLICK_MOVED = 'Configurado para otra copia de la app o de Python. Apágalo y vuelve a encenderlo.'
 RIGHT_CLICK_FAILED = 'No se pudo cambiar el menú del clic derecho: {error}'
@@ -241,18 +206,13 @@ OPEN_WITH_REMOVED = 'Listo. Audio Multitool ya no aparece en "Abrir con". Las ot
 
 # ----- Advanced → Run tests -----
 RUN_TESTS = 'Ejecutar pruebas'
-RUN_TESTS_NOTE = ('Ejecuta las pruebas automáticas de la app para revisar que las herramientas funcionan en esta '
-                  'computadora. Usan sonidos de prueba en una carpeta temporal: tu configuración, tu música y tu '
-                  'carpeta de salida nunca se tocan.')
+RUN_TESTS_NOTE = 'Tus archivos y tu configuración no se tocan.'
 TEST = 'Prueba'
-TEST_NOTE = ('Qué herramienta probar. "App y partes compartidas" cubre la ventana, las etiquetas, la seguridad y la '
-             'codificación que usan todas las herramientas.')
 TEST_NAME = 'Qué pruebas ejecutar'
 SUITES = {'All tools': 'Todas las herramientas', 'Download': 'Descargar', 'Library & Tags': 'Biblioteca y etiquetas',
           'Convert': 'Convertir', 'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor',
           'App and shared parts': 'App y partes compartidas'}
 ONLINE = 'Incluir pruebas en línea'
-ONLINE_NOTE = 'También descarga un clip corto de internet para probar la herramienta Descargar.'
 BUTTON_DETAILS = 'Detalles…'
 DETAILS_TIP = 'Qué pruebas fallaron y por qué, como texto que puedes copiar.'
 DETAILS_NAME = 'Detalles de los resultados de las pruebas'
@@ -283,7 +243,7 @@ FULLSCREEN = 'Activar o quitar la pantalla completa'
 
 # ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
 SHORTCUTS = 'Atajos de teclado'
-SHORTCUTS_SETTING_NOTE = 'Todas las teclas que puedes usar, página por página. {key} abre la lista desde cualquier lugar.'
+SHORTCUTS_SETTING_NOTE = '{key} los abre desde cualquier lugar.'
 SHORTCUTS_SHOW = 'Mostrar atajos'
 SHORTCUTS_NOTE = 'Los atajos de una página funcionan mientras esa página está abierta.'
 SHORTCUTS_COLUMNS = ('Qué hace', 'Teclas')
@@ -308,8 +268,7 @@ LOG_COPY_TIP = 'Copia todo el registro, para pegarlo en otro lugar.'
 LOG_COPY_NAME = 'Copiar el registro'
 LOG_COPIED = 'Copiado'
 LOG_OPEN = 'Abrir archivo'
-LOG_OPEN_TIP = ('Abre el archivo del registro. También tiene las líneas de las veces anteriores, con su fecha, y se queda en '
-                'esta computadora ({path}).')
+LOG_OPEN_TIP = 'Abre el archivo del registro ({path}).'
 LOG_OPEN_NAME = 'Abrir el archivo del registro'
 LOG_NO_FILE = 'Todavía no hay archivo de registro.'
 JOB_TOOLS = {'Download': 'Descargar', 'Library': 'Biblioteca y etiquetas', 'Convert': 'Convertir',

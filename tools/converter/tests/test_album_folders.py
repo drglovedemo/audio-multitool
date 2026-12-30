@@ -104,7 +104,7 @@ def test_car_or_phone_is_mp3_320_whatever_the_hidden_fields_say(engine, sources,
     choice = logic.Choice(preset=logic.CAR, rate='96000', channels='1', mode=logic.BITRATE_MODE, amount='nonsense')
     settings = logic.build_settings(choice)
     assert settings == logic.build_settings(logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount='320'))
-    assert '320 kbps' in logic.note_for(choice)
+    assert '2.4 MB' in logic.note_for(choice)
     [out] = logic.convert_many([logic.inspect(sources / 'tone.wav')], settings, guard, engine=engine)
     stream = media.first_audio(media.probe(out))
     assert (out.suffix, stream['codec_name'], stream['bit_rate']) == ('.mp3', 'mp3', '320000')

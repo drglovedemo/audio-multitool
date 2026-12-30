@@ -111,7 +111,7 @@ def test_convert_again_skips_only_files_made_with_the_same_settings(qtbot, tab, 
     tab.start()
     wait(qtbot, tab)
     tab.start()                                                   # everything is done with these settings
-    assert runs == [['tone.wav', 'tone.flac']] and 'already converted with these settings' in tab.status.text()
+    assert runs == [['tone.wav', 'tone.flac']] and 'already converted' in tab.status.text()
     tab.table.setCurrentItem(tab.table.songs()[1])                # a selected file is converted again on request
     tab.start()
     wait(qtbot, tab)

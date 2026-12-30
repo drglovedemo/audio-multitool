@@ -283,13 +283,13 @@ def test_settings_controls_have_names_and_their_labels_point_at_them(qtbot, wind
     browse = {button.accessibleName() for button in page.findChildren(QAbstractButton)}
     assert {'Browse for ffmpeg', 'Browse for ffprobe', 'Browse for yt-dlp', 'Choose the output folder',
             'Open the output folder', 'Check the programs again', 'Refresh the list of created files'} <= browse
-    assert page.parallel_files.accessibleName() == 'Files at once'
-    assert page.parallel_downloads.accessibleName() == 'Downloads at once'
+    assert page.parallel_files.accessibleName() == 'Files processed at the same time'
+    assert page.parallel_downloads.accessibleName() == 'Downloads at the same time'
     assert page.test_suite.accessibleName() == 'Which tests to run'
     assert page.cookies_browser.accessibleName() == 'Use sign-in from browser'
     assert page.table.accessibleName() == 'Files created in this output folder'
     buddies = {label.text(): label.buddy() for label in page.findChildren(QLabel) if label.buddy()}
-    assert buddies['ffmpeg'] is page.paths['ffmpeg'] and buddies['Files at once'] is page.parallel_files
+    assert buddies['ffmpeg'] is page.paths['ffmpeg'] and buddies['Files processed at the same time'] is page.parallel_files
     assert buddies['Test'] is page.test_suite and buddies['Use sign-in from browser'] is page.cookies_browser
 
 

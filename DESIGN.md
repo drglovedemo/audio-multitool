@@ -76,6 +76,9 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   menu items); 1 px lines; no focus outline on anything (v.8.35.3). Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
   `LINE`, `RING`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
+- **Words** (v.8.36.0): a setting says what it does in its title; a line under it only for what the title cannot say (the person's own files, a
+  condition, where to find it). A tooltip or hint is one short line, never the button's name again. A question says what happens to the files,
+  then asks. What only helps the search in Settings goes into `FIND_WORDS` (`app/texts.py`), not on the page.
 - **Motion** (`core/motion.py`): 100 ms hover fades, 150-200 ms slides, ease-out, off with Reduce Motion. What changes as a
   whole (a page, the Player's big view, the side menu) goes over straight into the new look, never through an empty moment
   (v.8.13.1). What folds open is uncovered from the top (`core/unfold.py`), a folder's rows too (`core/rowfold.py`); nothing

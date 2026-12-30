@@ -85,7 +85,7 @@ def test_analyze_again_remove_and_clear(qtbot, tab, songs):
     tab.accept_files([songs])
     wait(qtbot, tab)
     tab.start()                                     # nothing left without a result
-    assert 'already has a result' in tab.status.text()
+    assert 'Everything is analyzed' in tab.status.text()
     tab.table.setCurrentItem(tab.table.songs()[0])
     tab.start()                                     # the selected song again
     wait(qtbot, tab)

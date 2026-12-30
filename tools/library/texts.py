@@ -52,32 +52,31 @@ FAILED_COUNT = Plural('{count} failed', '{count} failed')
 # ----- toolbar -----
 ADD_FILES = 'Add files…'
 ADD_FOLDER = 'Add folder…'
-ADD_FOLDER_TIP = 'Adds every audio file in the folder and its subfolders.'
+ADD_FOLDER_TIP = 'Subfolders too.'
 REMOVE = 'Remove'
 REMOVE_TIP = 'Take the selected songs off the list (Delete key). Nothing is deleted.'
 CLEAR = 'Clear'
 CLEAR_TIP = 'Empty the list. Nothing is deleted.'
 SORT_BY_ALBUM = 'Sort by album'
-SORT_BY_ALBUM_TIP = ('Album artist, album, disc, then track number (or the number at the start '
-                     'of the filename).')
+SORT_BY_ALBUM_TIP = 'By album artist, album, disc and track number.'
 REORDER = 'Reorder'
-REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track numbers follow: the album of the songs '
-               'you move is numbered 1, 2, 3… in the order shown. Other albums and folders stay as they are.')
+REORDER_TIP = 'Drag rows, or press {key}+Up/Down. The album’s track numbers follow.'
 COLUMNS_BUTTON = 'Columns…'
-COLUMNS_TIP = 'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.'
-EMPTY_HINT = 'Add files or a folder — or drop them anywhere on this window.'
+COLUMNS_TIP = 'Show or hide columns.'
+EMPTY_HINT = 'Add files or a folder, or drop them here.'
 
 # ----- finding (find.py) -----
 FIND = 'Find in the list'
 FIND_PLACEHOLDER = 'Find'
-FIND_TIP = 'Title, artist, album or file name. Every word must be there; accents and capitals do not matter.'
+FIND_TIP = 'Title, artist, album or file name'
 FIND_CLOSE = 'Close Find and show every song'
 FIND_TO_LIST = 'Find: go to the songs found'
 FIND_KIND = 'Which songs to show'
 FIND_KINDS = {'all': 'All songs', 'unsaved': 'Unsaved', 'failed': 'Failed', 'no_cover': 'No cover',
               'no_artist': 'No artist', 'no_album': 'No album', 'same_title': 'Same title'}
-FIND_KIND_TIPS = {'failed': 'Songs whose last save did not work.',
-                  'same_title': 'Several songs with the same title: maybe the same one twice.'}
+FIND_KIND_TIPS = {
+    'failed': 'The last save did not work.',
+    'same_title': 'Maybe the same song twice.'}
 FIND_NOTHING = 'No song matches. Esc shows every song again.'
 WITH_COUNT = '{words} ({count})'                # a button's words while some songs are hidden: "Export for (4)"
 HIDDEN_UNSAVED = Plural('{count} of them is not shown now.', '{count} of them are not shown now.')
@@ -88,23 +87,21 @@ SELECT_SONGS = 'Select songs to edit'
 NOT_SAVED_YET = '· {count} not saved yet'
 CHANGES_KEPT = '· changes are kept until you save'
 NAMES = 'Names'                                 # the menu with Tidy names… and Rename files…
-NAMES_TIP = 'Tidy the names of the selected songs (or all), or name their files.'
+NAMES_TIP = 'Tidy names or rename files.'
 TIDY_NAMES = 'Tidy names…'
-TIDY_NAMES_TIP = ('Takes “(Official Video)” and the like out of titles, fills empty tags from the file’s name, finds and '
-                  'replaces words, fills in Album artist and numbers albums. You see every change first.')
+TIDY_NAMES_TIP = 'Clean up titles, fill empty tags, find and replace, number albums. Shows every change first.'
 RENAME_FILES = 'Rename files…'
-RENAME_FILES_TIP = 'Gives the files this app made names from their tags. You see every new name first.'
+RENAME_FILES_TIP = 'Name the app’s own files from their tags. Shows every name first.'
 NUMBER_TRACKS = 'Number tracks'
-NUMBER_TRACKS_TIP = 'The selected rows, top to bottom, become track 1, 2, 3…'
+NUMBER_TRACKS_TIP = 'Number the selected songs 1, 2, 3… from top to bottom.'
 REVERT = 'Revert selected edits'
-REVERT_TIP = ('Forget every unsaved edit on the selected songs: all fields, the cover and '
-              'Clear all metadata. Files already saved are not changed.')
+REVERT_TIP = 'Forget all unsaved edits of the selected songs.'
 CLEAR_META = 'Clear all metadata…'
 GENRE_PRESETS_NAME = 'Genre presets'
 GENRE_PRESETS_TIP = 'Presets…: pick a common genre.'
-EXPLICIT_TIP = 'Explicit / Clean flag. Apple Music shows it for M4A files.'
-EXPLICIT_GREYED = 'Explicit is greyed out for {formats}: Apple Music only reads this mark from M4A files.'
-EXPLICIT_ONLY_M4A = 'Explicit only changes the selected M4A files: Apple Music does not read this mark from {formats}.'
+EXPLICIT_TIP = 'Apple Music shows it for M4A files.'
+EXPLICIT_GREYED = 'Explicit only works in M4A files, not in {formats}.'
+EXPLICIT_ONLY_M4A = 'Explicit only changes the M4A files, not {formats}.'
 EDITED_TIP = 'Edited, not saved yet'
 EDITED_NAME = ', edited, not saved'             # screen readers, after the field's name
 MULTIPLE_NAME = ', multiple values'
@@ -116,9 +113,9 @@ KEY_MOVE_DOWN = 'Move the selected songs down (Reorder)'
 LAST_SONG = 'This is the last song in the list.'
 FIRST_SONG = 'This is the first song in the list.'
 UNDO = 'Undo'
-UNDO_TIP = 'Undo the last edit that is not saved yet (typing in one box counts as one edit).'
+UNDO_TIP = 'Undo the last unsaved edit.'
 REDO = 'Redo'
-REDO_TIP = 'Do the edit again that was undone.'
+REDO_TIP = 'Do it again.'
 UNDONE = Plural('Undone: {what} on {count} song.', 'Undone: {what} on {count} songs.')      # {what}: "Genre"
 REDONE = Plural('Done again: {what} on {count} song.', 'Done again: {what} on {count} songs.')
 NOTHING_TO_UNDO = 'Nothing to undo: every edit is saved or already undone.'
@@ -131,21 +128,21 @@ CLEAR_FIELD = 'Remove this field'
 CLEAR_FIELD_TIP = 'Remove this field from all the selected songs.'
 CLEAR_FIELD_MENU = Plural('Remove {field} from {count} song', 'Remove {field} from {count} songs')
 KEEP_INDIVIDUAL = 'Keep individual values'
-KEEP_INDIVIDUAL_TIP = 'Keep individual values: put back each song’s own value for this field.'
+KEEP_INDIVIDUAL_TIP = 'Put back each song’s own value.'
 
 # ----- the cover beside the editor -----
 COVER = 'Cover'
 NO_TRACK_SELECTED = 'No song selected'
 SET_COVER = 'Set…'
-SET_COVER_TIP = 'Choose a picture for the selected songs (JPEG and PNG go in as they are, others become JPEG).'
+SET_COVER_TIP = 'Choose a picture for the selected songs.'
 REMOVE_COVER = 'Remove'
 REMOVE_COVER_TIP = 'Remove the cover from the selected songs.'
 COVER_MORE = 'Paste or crop the cover'
 PASTE_COVER = 'Paste picture'
-PASTE_COVER_TIP = 'A picture you copied becomes the cover of the selected songs. In the list: {keys}.'
+PASTE_COVER_TIP = 'Use a copied picture as the cover. In the list: {keys}.'
 KEY_PASTE_COVER = 'Paste a copied picture as the cover'
 CROP_COVER = 'Crop to square'
-CROP_COVER_TIP = 'Cuts the left and right (or top and bottom) off a cover that is not square.'
+CROP_COVER_TIP = 'Cut off what is not square.'
 READING_COVER = 'Reading the cover…'
 COVER_REMOVED_CAPTION = 'Cover will be removed'
 COVER_NEW_CAPTION = 'New cover (unsaved)'
@@ -160,38 +157,30 @@ FIRST_TRACK = 'First selected song: {caption}'
 
 # ----- the bottom row -----
 PLAY = 'Play'
-PLAY_TIP = ('Play the selected songs in the Player (right-click for Add to queue). '
-            'Plays the file as it is saved on disk, without unsaved edits.')
+PLAY_TIP = 'Play the selected songs as saved on disk (right-click for Add to queue).'
 SEND_TO_CONVERT = 'Send to Convert'
 SEND_TO_CONVERT_TIP = 'Open the selected songs (or all) in Convert.'
 EXPORT_FOR = 'Export for'
 EXPORT_FOR_TIP = 'Export the selected songs (or all) for Apple Music or Spotify.'
-EXPORT_APPLE_TIP = ('Saves your changes, then asks for a folder name, cover and Explicit.\n'
-                    'AAC 256 kbps .m4a (AAC files are copied without re-encoding) into a new folder in “Apple Export”. '
-                    'Uses the selected songs (or all).')
-EXPORT_SPOTIFY_TIP = ('Saves your changes, then asks for a folder name, cover and Explicit.\n'
-                      'MP3 320 kbps (MP3 files are copied without re-encoding), ID3v2.3 tags and one square JPEG '
-                      'cover, into a new folder in “Spotify Export”.\nUses the selected songs (or all).')
+EXPORT_APPLE_TIP = 'AAC 256 kbps in a new folder. Saves your changes first.'
+EXPORT_SPOTIFY_TIP = 'MP3 320 kbps in a new folder. Saves your changes first.'
 CANCEL = 'Cancel'
 SAVE_SELECTED = 'Save selected'
 SAVE_ALL = 'Save all changes'
 SAVE_SELECTED_SHORT = 'Selected'
 SAVE_ALL_ORIGINALS = 'Save all changes to originals'      # the main button when Settings says so (v.8.22.0) ...
 SAVE_ALL_ORIGINALS_SHORT = 'All to originals'
-SAVE_ALL_ORIGINALS_TIP = ('Writes every edit into the files themselves, instead of copies in “Tagged”. The old versions go to the '
-                          'Recycle Bin (Trash on a Mac). Settings → Files changes what this button does.')
+SAVE_ALL_ORIGINALS_TIP = ('Write into the files themselves. Old versions go to the Recycle Bin (Trash on a Mac). Change this in '
+                          'Settings → Files.')
 SAVE_SELECTED_TAGGED = 'Save selected to Tagged'          # ... and its neighbour then
 SAVE_SELECTED_TAGGED_SHORT = 'To Tagged'
 SAVE_ALL_SHORT = 'Save all'                    # in a narrow window (narrow.py)
-SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
+SAVE_TIP = 'Saved as copies in “Tagged”. Your originals do not change.'
 KEEP_FOLDERS = 'Keep folders in Tagged'
-KEEP_FOLDERS_TIP = ('Copies saved in Tagged keep the folder you added and the folders inside it, so albums stay apart. '
-                    'Off: they all go directly into Tagged. Songs saved before stay where they are.')
+KEEP_FOLDERS_TIP = 'Copies in Tagged keep their folders, so albums stay apart.'
 SAVE_ORIGINAL = 'Save to original'
 SAVE_ORIGINAL_SHORT = 'To original'
-SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
-                     'The old versions go to the Recycle Bin (Trash on a Mac). A song already saved as a copy is '
-                     'updated in that copy; its original stays as it is.')
+SAVE_ORIGINAL_TIP = 'Write the selected songs’ edits into the files themselves. Old versions go to the Recycle Bin (Trash on a Mac).'
 
 # ----- the list's right-click menu -----
 MENU_PLAY = 'Play'
@@ -220,12 +209,10 @@ REMOVE_TITLE = 'Remove from list'
 REMOVE_CONFIRM = Plural('{count} song you are removing has unsaved changes. Remove anyway? Files on disk are not deleted.',
                         '{count} songs you are removing have unsaved changes. Remove anyway? Files on disk are not deleted.')
 CLEAR_TITLE = 'Clear list'
-CLEAR_CONFIRM = ('Some songs have unsaved tag or cover changes. Save them before clearing the list? '
-                 'Files on disk are not deleted.')
+CLEAR_CONFIRM = 'Some songs have unsaved changes. Save them before clearing the list?'
 CLEAR_ANYWAY = 'Clear without saving'
 CLEARED = 'Cleared the list. No files were deleted.'
-REORDER_ON = ('Reorder mode: drag the selected rows, or press {key}+Up/Down. '
-              'Songs move inside their folder. Track numbers follow.')
+REORDER_ON = 'Reorder mode: drag rows, or press {key}+Up/Down.'
 REORDER_OFF = 'Reorder mode off.'
 MOVED = Plural('Moved {count} song.', 'Moved {count} songs.')
 NUMBERS_CHANGED = Plural('{count} track number changed. Save to write it.',
@@ -243,9 +230,7 @@ FIELD_REMOVED = Plural('{field} will be removed from {count} song when you save.
                        '{field} will be removed from {count} songs when you save.')
 NUMBERED = Plural('Numbered {count} song. Save to write it.', 'Numbered {count} songs. Save to write them.')
 CLEAR_META_TITLE = 'Clear all metadata'
-_CLEAR_META_REST = ('\n\nTitles, artists, Explicit flags, artwork and every other tag are removed. The audio is '
-                    'kept.\n\nNothing is written until you save. “Save selected” and “Save all changes” write a copy; “Save to '
-                    'original” and “Save all changes to originals” change the original, and its old version goes to the Recycle Bin (Trash on a Mac).')
+_CLEAR_META_REST = '\n\nEvery tag and the cover are removed when you save. The audio is kept.'
 CLEAR_META_CONFIRM = Plural('Clear ALL metadata from {count} selected song?' + _CLEAR_META_REST,
                             'Clear ALL metadata from {count} selected songs?' + _CLEAR_META_REST)
 CLEAR_META_QUEUED = Plural('All metadata will be removed from {count} song when you save.',
@@ -290,11 +275,10 @@ EXPORT_SAVE_FAILED = 'Not saved, so it will not be exported:\n\n{errors}\n\nExpo
 SAVE_ERRORS_TITLE = 'Save errors'
 SAVE_ERRORS = 'Not saved:\n\n{errors}'
 SAVE_ORIGINAL_TITLE = 'Change your original files?'
-SAVE_ORIGINAL_CONFIRM = Plural(
-    'The edits will be written into your own file, not into a copy. The old version goes to the Recycle Bin '
-    '(Trash on a Mac), so you can get it back from there.\n\nChange this file?',
-    'The edits will be written into {count} of your own files, not into copies. The old versions go to the Recycle Bin '
-    '(Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
+SAVE_ORIGINAL_CONFIRM = Plural(('The edits are written into your own file. The old version goes to the Recycle Bin (Trash on a '
+                                'Mac).\n\nChange this file?'),
+                               ('The edits are written into {count} of your own files. The old versions go to the Recycle Bin (Trash on '
+                                'a Mac).\n\nChange these {count} files?'))
 SAVE_ORIGINAL_OWN_TITLE = 'Update files the app made?'          # none of the selected songs is an original
 SAVE_ORIGINAL_OWN = Plural(
     '{count} selected song is a file the app made, such as a copy in “{folder}”. The edits go into that file; any original '
@@ -377,9 +361,9 @@ LEFT_BEHIND = Plural('{count} song had unsaved edits when the app closed unexpec
                      '{count} songs had unsaved edits when the app closed unexpectedly.')
 LEFT_BEHIND_COVERS = 'New cover pictures were not kept.'
 BRING_BACK = 'Bring them back'
-BRING_BACK_TIP = 'Add these songs to the list again with their edits, still unsaved.'
+BRING_BACK_TIP = 'Add these songs again with their edits, still unsaved.'
 FORGET_EDITS = 'Forget them'
-FORGET_EDITS_TIP = 'Drop these edits. The songs themselves stay as they are.'
+FORGET_EDITS_TIP = 'Drop these edits. The songs stay as they are.'
 FORGET_EDITS_TITLE = 'Forget the unsaved edits'
 FORGET_EDITS_CONFIRM = Plural('Forget the edits of {count} song? They cannot be brought back afterwards. The file on disk '
                               'stays as it is.',
@@ -408,15 +392,13 @@ TIDY_SWITCHES = {'extras': 'Remove extras', 'split': 'Split “Artist - Title”
                  'capitals': 'Fix capitals', 'album_artist': 'Artist into empty Album artist',
                  'number': 'Number each album', 'totals': 'With totals (3/12)'}
 TIDY_SWITCH_TIPS = {
-    'extras': '“(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” and double spaces go. Live, remix, remaster and feat. stay.',
-    'split': 'When the title says “Artist - Title”, each part goes into its own field.',
-    'fill': 'Songs without a title, artist or track number get what their file name says. Tags that say something stay.',
-    'capitals': 'NAMES IN CAPITALS and names in small letters become Names Like This.',
-    'album_artist': ('Songs without an Album artist get their Artist there too. Not for a compilation: each of its songs '
-                     'would seem to be from another album.'),
-    'number': ('The songs of every album and disc become track 1, 2, 3… in the order of the list. Songs without an album '
-               'keep their number.'),
-    'totals': 'Also write how many songs of the album or disc are in this window: 3/12.'}
+    'extras': '“(Official Video)”, “[HD]” and the like go. Live, remix and feat. stay.',
+    'split': 'Each part goes into its own field.',
+    'fill': 'Only tags that are empty.',
+    'capitals': 'NAMES IN CAPITALS become Names Like This.',
+    'album_artist': 'Not for compilations.',
+    'number': '1, 2, 3… in the order of the list.',
+    'totals': 'Only counts the songs in this window.'}
 TIDY_NUMBER_FINDING = 'Not while Find hides songs: they would be left out of the count.'
 FIND_WORDS = 'Find'
 REPLACE_WORDS = 'Replace with'
@@ -429,7 +411,7 @@ TIDY_NOTHING = 'Nothing to tidy with these choices.'
 TIDY_COUNT = Plural('{count} of {total} songs would change.', '{count} of {total} songs would change.')
 TIDY_GUESSES = Plural('{count} is a guess and starts without a tick.', '{count} are guesses and start without a tick.')
 TIDY_GUESS = 'A guess: the Artist tag says “{artist}”. Tick the song if the title is right.'
-TIDY_NOTE = 'Only the tags in the list change. Nothing is written to a file until you save.'
+TIDY_NOTE = 'Nothing is written until you save.'
 TIDY_APPLY = Plural('Change {count} song', 'Change {count} songs')
 TIDY_NONE_TICKED = 'No song ticked'
 TIDIED = Plural('Tidied {count} song. Save to write it.', 'Tidied {count} songs. Save to write them.')
@@ -443,8 +425,7 @@ RENAME_NO_LOOK = 'The files could not be looked at: {reason}'
 RENAME_LIST_NAME = 'Files and their new names'
 RENAME_COLUMNS = ('File now', 'New name')
 RENAME_COUNT = Plural('{count} of {total} files gets a new name.', '{count} of {total} files get a new name.')
-RENAME_NOTE = ('Only files this app made are renamed; your own files never change. Playlists and the Player’s list still '
-               'look for the old names.')
+RENAME_NOTE = 'Only files the app made. Playlists still look for the old names.'
 RENAME_APPLY = Plural('Rename {count} file', 'Rename {count} files')
 RENAME_NONE = 'Nothing to rename'
 STAYS_ORIGINAL = 'Stays: not made by this app. Save a copy first.'
@@ -465,14 +446,14 @@ RENAME_BOTH = Plural('{count} is still there under its old name too: another pro
                      '{count} are still there under their old names too: another program has them open.')
 RENAME_NOT = Plural('{count} file could not be renamed.', '{count} files could not be renamed.')
 SQUARE_COVERS = 'Crop covers to a square'
-SQUARE_COVERS_TIP = 'Wide pictures, as videos have them, are cut to the square in their middle. Only in the exported files.'
+SQUARE_COVERS_TIP = 'Only in the exported files.'
 NAME_FROM_TAGS = 'Name files from tags'
-NAME_FROM_TAGS_TIP = 'A song without the tags it needs keeps its own file’s name.'
+NAME_FROM_TAGS_TIP = 'Songs with missing tags keep their name.'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'
 NAME_HEADING = 'Album or folder name'
-NAME_PLACEHOLDER = 'Name of the new folder for this export'
+NAME_PLACEHOLDER = 'Name of the new folder'
 TRACKS_HEADING = 'Songs'
 TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} selected')
 SELECT_ALL = 'Select all'
@@ -480,7 +461,7 @@ SELECT_ALL_NAME = 'Select all songs to export'
 SELECT_NONE = 'Select none'
 SELECT_NONE_NAME = 'Select no songs to export'
 TRACKS_TO_EXPORT_NAME = 'Songs to export'
-TRACKS_TO_EXPORT_TIP = 'Ticked songs are exported, in this order (change the order in the list behind).'
+TRACKS_TO_EXPORT_TIP = 'Exported in this order.'
 COVER_OPTIONAL = 'Cover (optional)'
 MARK_EXPLICIT = 'Mark as Explicit'
 CHECKING_FILES = 'Checking the files…'
@@ -493,11 +474,10 @@ SAVED_IN_EXISTS = '  (“{name}” already exists)'
 EVERY_EXPORT = 'Every export gets its own new folder in {path}'
 NO_ALBUM_TAG = Plural('{count} song has no Album tag: it gets this name as its album.',
                       '{count} songs have no Album tag: they get this name as their album.')
-_TICKED_REST = ('(into “{folder}”, or the app’s own copy) when you export; unticked songs are not saved. Cancel '
-                'saves nothing.')
+_TICKED_REST = '(into “{folder}”, or the app’s own copy) when you export.'
 TICKED_UNSAVED = Plural('{count} ticked song has unsaved edits. It is saved ' + _TICKED_REST,
                         '{count} ticked songs have unsaved edits. They are saved ' + _TICKED_REST)
-_TICKED_ORIGINALS = ('into your own file, not a copy, when you export; unticked songs are not saved. Cancel saves nothing.')
+_TICKED_ORIGINALS = 'into your own file, not a copy, when you export.'
 TICKED_UNSAVED_ORIGINALS = Plural('{count} ticked song has unsaved edits. It is saved ' + _TICKED_ORIGINALS,
                                   '{count} ticked songs have unsaved edits. Each is saved ' + _TICKED_ORIGINALS)
 FORMATS = {
@@ -507,24 +487,19 @@ FORMATS = {
 FORMATS_SHORT = {'apple': 'AAC 256 kbps (.m4a)', 'spotify': 'MP3 320 kbps'}
 TYPE_A_NAME = 'Type a folder name to export.'
 TICK_A_SONG = 'Tick at least one song to export.'
-EXPLICIT_NOTES = {'apple': 'Explicit: unticked, each song keeps its own. Apple Music shows the E badge.',
-                  'spotify': 'Explicit: unticked, each song keeps its own. Spotify shows no E badge for local files.'}
+EXPLICIT_NOTES = {
+    'apple': 'Explicit unticked: each song keeps its own.',
+    'spotify': 'Explicit unticked: each song keeps its own. Spotify shows no E badge for local files.'}
 COVER_NOTES = {
-    'apple': 'Embedded in every exported song. Without one, each song keeps its own cover.',
-    'spotify': 'Embedded in every exported song, cropped to a centred square of at most 1000 px. '
-               'Without one, each song keeps its own cover.',
-}
+    'apple': 'Without one, each song keeps its own.',
+    'spotify': 'Without one, each song keeps its own. Cropped to a square of at most 1000 px.'}
 EXPLICIT_TIPS = {
-    'apple': 'Unticked: each song keeps its own Explicit setting. Apple Music shows the E badge.',
-    'spotify': 'Unticked: each song keeps its own Explicit setting. The tag is written for other players, but '
-               'Spotify never shows an E badge for local files.',
-}
+    'apple': 'Unticked: each song keeps its own.',
+    'spotify': 'Unticked: each song keeps its own. Spotify shows no E badge for local files.'}
 
 # ----- the export preview (before anything is written) -----
-PREVIEW_ALL_COPIED = Plural('All {count} are already {kind}: they are copied as they are and keep their current '
-                            'quality ({bitrate} kbps is not applied).',
-                            'All {count} are already {kind}: they are copied as they are and keep their current '
-                            'quality ({bitrate} kbps is not applied).')
+PREVIEW_ALL_COPIED = Plural('All {count} are already {kind}: copied as they are, not at {bitrate} kbps.',
+                            'All {count} are already {kind}: copied as they are, not at {bitrate} kbps.')
 PREVIEW_SOME_COPIED = Plural('{copied} of {total} are already {kind}: they are copied as they are and keep their '
                              'current quality. The other {count} becomes {kind} {bitrate} kbps.',
                              '{copied} of {total} are already {kind}: they are copied as they are and keep their '

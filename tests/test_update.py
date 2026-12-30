@@ -1011,7 +1011,7 @@ def test_restart_now_starts_the_finishing_step_and_quits(qtbot, isolated_setting
                                                          window, monkeypatch):
     updates = ready_window(qtbot, window)
     question = window.update_question
-    assert question.text().startswith(f'Version {NEWER} is downloaded and tested')
+    assert question.text().startswith(f'Version {NEWER} is ready')
     quit_calls, helper = [], FakeHelper()
     monkeypatch.setattr(updates, 'finish', lambda: helper)
     monkeypatch.setattr(window, '_quit_application', lambda: quit_calls.append(True))

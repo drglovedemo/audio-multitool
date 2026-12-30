@@ -96,13 +96,6 @@ def test_library_says_why_nothing_was_added_like_the_other_pages(qtbot, window, 
     assert library.status.text() == core_texts.INTAKE_CANCELLED == intake.not_added(library.job)
 
 
-def test_the_promise_about_originals_names_the_buttons_that_change_them(in_language):
-    for button in (library_texts.SAVE_ORIGINAL, convert_texts.CONVERT_BESIDE):
-        assert button in texts.OUTPUT_FOLDER_NOTE
-    for button in (library_texts.SAVE_SELECTED, library_texts.SAVE_ALL, library_texts.SAVE_ORIGINAL):
-        assert button in library_texts.CLEAR_META_CONFIRM.format(count=1)
-
-
 # ---------- one word per thing, and right for one ----------
 
 def _strings(value):

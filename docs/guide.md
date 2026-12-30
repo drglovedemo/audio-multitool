@@ -156,7 +156,7 @@ Later: Settings → Advanced → **Install**, or Settings → General → **Run 
 
 **Updating by itself (version 8.34 and later):** the app looks for a new version every day, a few seconds after it starts, downloads and tests it
 in the background and then shows a strip at the bottom: **Restart now** or **Later**. It never restarts by itself. Settings → General:
-**Look for updates** says how often (every start, every day, every 7 days, every month, never), **When there is an update** whether it gets it
+**Look for updates automatically** says how often (every start, every day, every 7 days, every month, never), **When the app finds an update** whether it gets it
 ready or just tells you.
 
 **Updating by hand:** Settings → General → **Updates** → **Check for updates**. When a newer version is

@@ -50,12 +50,13 @@ def test_settings_are_grouped_rows_with_switches_not_boxes(qtbot, window):
         assert isinstance(switch, Switch) and switch.accessibleName()
     # each row: a title, a note in dim text, the control on the right; a thin line between rows (not the first)
     look, = page.overview.sections['look'].groups
-    assert [row.title.text() for row in look.rows] == ['Appearance', 'Button layout', 'Animations', 'Status bar', 'Skin']
+    assert [row.title.text() for row in look.rows] == ['Appearance', 'Button layout', 'Animations', 'Status bar at the bottom', 'Skin']
     shown = [row for row in look.rows if not row.isHidden()]
     assert shown[0].property('place') == 'first' and shown[-1].property('place') == 'last'
     assert {row.property('place') for row in shown[1:-1]} == {'mid'}
     assert page.appearance.parentWidget() is look.rows[0] and page.status_bar.parentWidget() is look.rows[3]
-    assert look.rows[3].note_labels[0].property('role') == 'dim'
+    assert look.rows[1].note_labels[0].property('role') == 'dim'
+    assert not look.rows[3].note_labels              # nothing under a title that says it all (v.8.36.0)
     window.show_tool('settings')
     column = page.overview.parentWidget()
     assert column.maximumWidth() == 860
@@ -100,7 +101,7 @@ def test_created_files_row_counts_them(qtbot, window, guard, fixture_dir):
         shutil.copyfile(fixture_dir / 'tone.mp3', work / 'tone.mp3')
         guard.finalize(work / 'tone.mp3', guard.folder('Converted'), 'tone.mp3', source='test', kind='convert')
     page.refresh()
-    assert page.created_count.text() == '1 file made by the app, newest first' and page.table.rowCount() == 0
+    assert page.created_count.text() == '1 file' and page.table.rowCount() == 0
     page.created_row.set_open(True)                         # (folded, the list is not filled: slow with thousands of files)
     assert page.table.rowCount() == 1
     shown = page.table.item(0, 2)
@@ -130,7 +131,6 @@ def test_status_bar_is_on_by_default_and_messages_stay_in_it(qtbot, window):
     assert window.bottom_bar.isVisible()
     window.bottom_bar.show_message('Saved 2 songs')
     assert window.bottom_bar.currentMessage() == 'Saved 2 songs' and window.popup.isHidden()
-    assert shortcut_text(ACTIVITY_KEYS) in page.status_bar.parentWidget().note_labels[0].text()
 
 
 def test_status_bar_off_hides_the_bar_and_messages_pop_up_for_four_seconds(qtbot, window):
@@ -169,7 +169,7 @@ def test_status_bar_off_is_remembered(qtbot, monkeypatch):
     qtbot.addWidget(window)
     window.show()
     assert window.bottom_bar.isHidden() and not window.settings_page.status_bar.isChecked()
-    assert window.findChild(SettingsPage).status_bar.accessibleName() == 'Status bar'
+    assert window.findChild(SettingsPage).status_bar.accessibleName() == 'Status bar at the bottom'
 
 
 @pytest.mark.parametrize('bar_on', [True, False])

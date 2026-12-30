@@ -23,16 +23,13 @@ CLEAR = 'Clear'
 CLEAR_TIP = 'Empty the list. Nothing is deleted.'
 RANGE_LABEL = 'BPM range'
 RANGE_NAMES = {'Automatic': 'Automatic'}        # the shown name of a range; "70–140" and the like are the same
-RANGE_TIP = ('Automatic shows each song at the speed it most likely feels like.\n'
-             'A range halves or doubles every BPM to fit (85 or 170 becomes 85 in 70–140),\n'
-             'like the BPM range setting in DJ software.')
+RANGE_TIP = 'A range halves or doubles every BPM to fit, as in DJ software.'
 
 # ----- the list -----
 COLUMNS = ('File', 'BPM', 'Key', 'Camelot', 'Notes')
 LIST_NAME = 'BPM and key results'
-CAMELOT_TIP = ('DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number (8A–8B), mix '
-               'well. Right-click a song to show only the songs that mix with it.')
-EMPTY_HINT = 'Add songs to analyze them automatically — or drop them on this window.'
+CAMELOT_TIP = 'Same code, one step apart (8A–9A) or same number (8A–8B): they mix well.'
+EMPTY_HINT = 'Add songs, or drop them here.'
 STATUS_WAITING = 'Waiting'
 STATUS_NOT_DONE = 'Not analyzed'
 FROM_TAGS = 'values from its tags'          # beside the state, when the values shown are the tags' own
@@ -56,39 +53,38 @@ CHANGE_WORDS = {'good': 'Good', 'possible': 'Possible', 'hard': 'Hard', 'unknown
 # ----- the DJ set (setview.py, setrows.py, swappanel.py) -----
 MAKE_SET = 'Make a DJ set…'
 MAKE_SET_COUNT = 'Make a DJ set ({count})…'
-MAKE_SET_TIP = ('Put the selected songs, or all with a result, in a good order for mixing: keys that fit, small steps in '
-                'tempo, slow to fast.\nThen change it by hand and play it. Your files stay as they are.')
+MAKE_SET_TIP = 'Put the selected songs, or all, in a good order for mixing.'
 OPEN_SET = 'Open the DJ set'
-OPEN_SET_TIP = 'Go on with your set. For another one: New set, on its page.'
+OPEN_SET_TIP = 'Go on with your set.'
 SET_SHORT = 'DJ set'
-SET_NEEDS = 'First add songs. Once they have a BPM and key, you can make a DJ set of them.'
+SET_NEEDS = 'Add songs first.'
 SET_INVITE = ' Next: “Make a DJ set…” puts them in a good order for mixing.'
-SET_PICK = 'Select the songs for the new set (or none, for all of them), then press “Make a DJ set…”.'
+SET_PICK = 'Select songs for the new set (or none, for all), then press “Make a DJ set…”.'
 SET_MENU_NEW = 'Make a new DJ set of these'
 SET_MENU_ADD = 'Add to the DJ set'
 SET_ADDED = Plural('Added {count} song to the DJ set, where it fits best.', 'Added {count} songs to the DJ set, each where it fits best.')
 SET_HAS_THEM = 'These songs are in the DJ set already.'
 
 SET_BACK = 'Back to the songs'
-SET_BACK_TIP = 'The list with every song. The set stays as it is, also after a restart.'
+SET_BACK_TIP = 'The set is kept.'
 SET_NEW = 'New set'
-SET_NEW_TIP = 'Choose songs for another set. Undo brings this one back.'
+SET_NEW_TIP = 'Undo brings this one back.'
 SET_UNDO = 'Undo'
 SET_UNDO_TIP = 'Undo: {what}'
 SET_UNDO_NONE = 'Nothing to undo yet.'
 SET_UNDO_WHAT = {'new': 'the new set', 'order': 'the new order', 'move': 'moving songs', 'pin': 'pinning', 'out': 'taking songs out',
                  'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs'}
 SET_ORDER = 'Order again'
-SET_ORDER_TIP = 'Look for the best order again. Pinned songs stay where they are.'
+SET_ORDER_TIP = 'Find the best order again. Pinned songs stay.'
 SET_PIN = 'Pin'
 SET_UNPIN = 'Unpin'
 SET_PIN_TIP = '“Order again” leaves pinned songs where they are.'
 SET_SWAP = 'Swap…'
-SET_SWAP_TIP = 'Show songs that fit better in the place of the selected one.'
+SET_SWAP_TIP = 'Show songs that fit better here.'
 SET_OUT = 'Take out'
 SET_OUT_TIP = 'Take the selected songs out of the set. No file is deleted.'
 SET_PLAY = 'Play the set'
-SET_PLAY_TIP = 'Play the set in the Player, in this order. Double-click a song to begin there.'
+SET_PLAY_TIP = 'Double-click a song to begin there.'
 SET_PLAY_HERE = 'Play the set from here'
 SET_UP = 'Move up'
 SET_DOWN = 'Move down'
@@ -104,24 +100,24 @@ SET_LENGTH_HOURS = '{hours} h {minutes} min'
 SET_LENGTH = '{minutes} min'
 SET_COUNTS = {'good': '{count} good', 'possible': '{count} possible', 'hard': '{count} hard', 'unknown': '{count} can’t tell'}
 SET_CHANGES = 'Changes: {counts}'
-SET_BPM_TIP = 'The app is not sure of this BPM. Click the speed that is right; it counts only in this set.'
-SET_KEY_TIP = 'The app is not sure of this key; it could also be {key}. Listen to the changes before and after it.'
-SET_KEY_TIP_PLAIN = 'The app is not sure of this key. Listen to the changes before and after it.'
+SET_BPM_TIP = 'Unsure BPM. Click the right speed.'
+SET_KEY_TIP = 'Unsure key; could also be {key}.'
+SET_KEY_TIP_PLAIN = 'Unsure key.'
 SET_PINNED_TIP = 'Pinned: “Order again” leaves it here.'
 SET_GONE = 'file not found'
 SET_GONE_TIP = 'The file was moved, renamed or deleted: {path}'
 
 # the one line above the list that says what to do next
-HINT_BPM = Plural('{count} song has an unsure BPM. Click the right speed in its row, then press Order again.',
-                  '{count} songs have an unsure BPM. Click the right speed in each row, then press Order again.')
+HINT_BPM = Plural('{count} song has an unsure BPM. Click the right speed, then Order again.',
+                  '{count} songs have an unsure BPM. Click the right speeds, then Order again.')
 HINT_BPM_SHOW = 'Show the next one'
-HINT_ORDER = 'A speed was changed. Press Order again to find the song’s new place.'
-HINT_CLASH = 'These songs hardly fit together: {hard} of {all} changes are hard. Add songs with closer keys and speeds.'
-HINT_HARD = Plural('{count} change is hard. Click a song beside it, then Swap, to see songs that fit better.',
-                   '{count} changes are hard. Click a song beside one, then Swap, to see songs that fit better.')
-HINT_KEY = Plural('{count} song has an unsure key (marked “?”). Listen to its changes before you play it for others.',
-                  '{count} songs have an unsure key (marked “?”). Listen to their changes before you play them for others.')
-HINT_READY = 'Every change fits. Drag songs to move them, pin the ones that must stay, and play the set.'
+HINT_ORDER = 'A speed was changed. Press Order again.'
+HINT_CLASH = '{hard} of {all} changes are hard. Add songs with closer keys and speeds.'
+HINT_HARD = Plural('{count} change is hard. Click a song beside it, then Swap.',
+                   '{count} changes are hard. Click a song beside one, then Swap.')
+HINT_KEY = Plural('{count} song has an unsure key (“?”). Listen to its changes.',
+                  '{count} songs have an unsure key (“?”). Listen to their changes.')
+HINT_READY = 'Every change fits.'
 
 ASIDE_TITLE = 'Not placed ({count})'
 ASIDE_ROW = 'Not placed: drag a song into the set to use it'
@@ -131,7 +127,8 @@ ASIDE_WHY = {'both': 'no BPM or key found', 'bpm': 'no BPM found', 'key': 'no ke
 
 SET_ORDERING = Plural('Putting {count} song in order…', 'Putting {count} songs in order…')
 JOB_SET = Plural('Put {count} song in order', 'Put {count} songs in order')
-SET_MADE = Plural('{count} song is in the set.', '{count} songs are in order. Drag to move them; pinned songs stay when you order again.')
+SET_MADE = Plural('{count} song is in the set.',
+                  '{count} songs are in order. Drag to move them.')
 SET_MADE_ASIDE = Plural(' {count} could not be placed: it is at the end of the list.', ' {count} could not be placed: they are at the end of the list.')
 SET_ORDERED = 'Ordered again.'
 SET_ORDERED_SAME = 'This is already the best order the app finds.'
@@ -154,17 +151,16 @@ SETSAVE_SHORT = 'The MP3 did not come out as long as the song.'
 
 SAVE_SET = 'Save set…'
 SAVE_SET_SHORT = 'Save…'
-SAVE_SET_TIP = 'Copy the songs into a folder in this order, with a playlist and a track list, for any DJ program or a USB stick.'
+SAVE_SET_TIP = 'Copy the songs into a folder in this order, for a USB stick or any DJ program.'
 SAVESET_TITLE = 'Save DJ set'
 SAVESET_SUMMARY = Plural('{count} song, {size}, in a new folder', '{count} songs, {size}, in a new folder')
-SAVESET_WHAT = ('Copies numbered in this order (01 - 8A - 128 - Artist - Title), with BPM, key and track number in their tags, a playlist '
-                'and a track list to print. Your own files stay as they are.')
+SAVESET_WHAT = 'Numbered copies with BPM and key in their tags, a playlist and a track list.'
 SAVESET_NAME = 'Name'
 SAVESET_KEYS = 'Key in the tags'
-SAVESET_KEYS_TIP = 'Most DJ programs read Am. The file names always have the Camelot code.'
+SAVESET_KEYS_TIP = 'Most DJ programs read Am.'
 SAVESET_MP3 = Plural('Make an MP3 of {count} song that DJ players may not open', 'Make MP3s of {count} songs that DJ players may not open')
-SAVESET_MP3_TIP = 'Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC. The other songs become MP3s with 320 kbps.'
-SAVESET_WHERE = 'The folder goes into “{folder}”. For a USB stick, copy the whole folder there.'
+SAVESET_MP3_TIP = 'DJ players open MP3, AAC, WAV, AIFF, FLAC and ALAC.'
+SAVESET_WHERE = 'Saved in “{folder}”'
 SAVESET_MISSING = Plural('{count} song is left out because its file is gone: {name}.', '{count} songs are left out because their files are gone: {name}…')
 SAVESET_ASIDE = Plural('{count} song that is not placed is left out.', '{count} songs that are not placed are left out.')
 SAVESET_FULL = 'There is not enough room on the drive: {size} needed, {free} free.'
@@ -188,9 +184,8 @@ SET_NOT_KEPT = 'The set could not be remembered for the next start: {reason}'
 
 SHAPE_NAME = 'Order'
 SHAPES = {'tempo': 'Slow to fast', 'rising': 'Energy rises', 'peak': 'Peak near the end'}
-SHAPE_TIP = ('What the whole set does. Slow to fast goes by BPM. The other two go by energy: always up, or up to a peak and calmer at the '
-             'end. Keys and tempo still have to fit.')
-ENERGY_TIP = 'Energy {energy} of 10: the app’s own estimate from how loud, busy and bright the song is.'
+SHAPE_TIP = 'Slow to fast goes by BPM, the other two by energy.'
+ENERGY_TIP = 'Energy {energy} of 10, the app’s own estimate'
 ENERGY_NONE = 'Energy not known yet'
 ENERGY_FINDING = Plural('Listening for the energy of {count} song…', 'Listening for the energy of {count} songs…')
 ENERGY_FOUND = 'The energy of the songs is there now.'
@@ -198,7 +193,7 @@ ENERGY_FOUND = 'The energy of the songs is there now.'
 LISTEN = 'Listen'
 LISTEN_MENU = 'Listen to the change after this song'
 LISTEN_STOP = 'Stop'
-LISTEN_TIP = 'Hear how the selected song goes into the next: its end, both together with the beats matched, then the next one’s beginning.'
+LISTEN_TIP = 'Hear how this song goes into the next.'
 LISTEN_NEEDS = 'Click a song that has another one after it.'
 LISTEN_JOB = 'Prepare a change to listen to'
 LISTEN_PREPARING = 'Preparing the change…'
@@ -221,25 +216,23 @@ SWAP_CLOSE_WHAT = 'Close the songs offered by Swap'
 
 # ----- the buttons under the list -----
 PLAY = 'Play'
-PLAY_TIP = 'Play the selected songs in the Player (right-click for Add to queue).'
+PLAY_TIP = 'Play the selected songs (right-click for Add to queue).'
 OPEN_FOLDER = 'Open folder'
-OPEN_FOLDER_TIP = 'Open the folder of what was last saved here (songs or a list), or the “Reports” folder.'
+OPEN_FOLDER_TIP = 'Open the folder of what was saved last.'
 COPY = 'Copy results'
 COPY_COUNT = 'Copy results ({count})'
-COPY_TIP = 'Copy the list (in its current order) to paste into Excel, Numbers or a document.'
+COPY_TIP = 'Copy the list, to paste into a spreadsheet.'
 SAVE = 'Save as CSV'
 SAVE_COUNT = 'Save as CSV ({count})'
-SAVE_TIP = 'Save the list as a spreadsheet file in the “Reports” folder.'
+SAVE_TIP = 'Save the list for a spreadsheet, in “Reports”.'
 SAVE_PLAYLIST = 'Save playlist…'
-SAVE_PLAYLIST_TIP = ('Save the songs shown, in this order, as a playlist file (.m3u8) in the “Playlists” folder, for the '
-                     'Player here and for other programs.')
+SAVE_PLAYLIST_TIP = 'Save the songs shown as a playlist file, in “Playlists”.'
 PLAYLIST_TITLE = 'Save as playlist'
 PLAYLIST_LABEL = 'Name of the playlist file:'
 PLAYLIST_SAVE = 'Save'
 SAVE_TAGS = 'Save to tags'
 SAVE_TAGS_COUNT = 'Save to tags ({count})'
-SAVE_TAGS_TIP = ('Write the BPM and key into the songs’ tags, where DJ programs and Library & Tags read them: the selected '
-                 'songs, or all with a result. Shows first what will be written.')
+SAVE_TAGS_TIP = 'Write BPM and key into the songs’ tags. Shows first what will be written.'
 # The same in a narrow "Top bar" (Settings → Look → Button layout), beside an icon; the full words are then in the tooltip
 COPY_SHORT, SAVE_SHORT, SAVE_PLAYLIST_SHORT, SAVE_TAGS_SHORT = 'Copy', 'CSV', 'Playlist…', 'Tags'
 COUNT_SUFFIX = ' ({count})'
@@ -247,8 +240,7 @@ CANCEL = 'Cancel'
 ANALYZE = 'Analyze'
 ANALYZE_SELECTED = Plural('Analyze {count} selected song', 'Analyze {count} selected songs')
 ANALYZE_COUNT = Plural('Analyze {count} song', 'Analyze {count} songs')
-ANALYZE_TIP = ('Analyzes the selected songs, or every song that has no result yet.\n'
-               'Songs you add are analyzed automatically. Results are remembered: select songs to analyze them again.')
+ANALYZE_TIP = 'Analyze the selected songs, or all without a result.'
 PLAY_MENU = 'Play'
 ADD_TO_QUEUE = 'Add to queue'
 
@@ -257,11 +249,10 @@ MIX_MENU = 'Show songs that mix with this'
 MIX_BAR = Plural('{count} song mixes with “{name}” ({code}, {bpm} BPM)',
                  '{count} songs mix with “{name}” ({code}, {bpm} BPM)')
 MIX_NONE = 'No other song in the list mixes with “{name}” ({code}, {bpm} BPM).'
-MIX_TIP = ('Shown: songs with the same Camelot code, one step apart or on the same number, whose speed is within 6%\n'
-           '(also at half or double speed). Unsure results are included.')
+MIX_TIP = 'Close in key, and in speed within 6% (also half or double).'
 MIX_ALL = 'Show all'
 MIX_ALL_TIP = 'Show every song of the list again.'
-MIX_NEEDS = 'First click a song that has a BPM and a key, to see the songs that mix with it.'
+MIX_NEEDS = 'First click a song with a BPM and a key.'
 
 # ----- the note above the buttons (what Copy and CSV leave out) -----
 SONGS = Plural('{count} song', '{count} songs')
@@ -281,16 +272,15 @@ JOB_FIND = Plural('Find songs in {count} item', 'Find songs in {count} items')
 READING_OF = 'Reading {number} of {total}'
 
 # ----- analyzing -----
-ALL_HAVE_RESULT = 'Every song already has a result. Select songs to analyze them again.'
+ALL_HAVE_RESULT = 'Everything is analyzed. Select songs to analyze them again.'
 JOB_PROGRESS = '{done} of {total}: {name}'
 JOB_ANALYZE = Plural('Find BPM and key of {count} song', 'Find BPM and key of {count} songs')
 ANALYZING = Plural('Analyzing {count} song…', 'Analyzing {count} songs…')
 STOPPED = 'Analysis stopped. Click Analyze to finish the remaining songs.'
 ANALYZED = Plural('Analyzed {count} song.', 'Analyzed {count} songs.')
 ANALYZED_KNOWN = Plural(' {count} was known from before.', ' {count} were known from before.')
-ALL_KNOWN = Plural('This song was analyzed before; its result is shown again. Select it and click Analyze to redo it.',
-                   'These {count} songs were analyzed before; their results are shown again. Select songs and click '
-                   'Analyze to redo them.')
+ALL_KNOWN = Plural('This song was analyzed before. Select it to analyze it again.',
+                   'These {count} songs were analyzed before. Select songs to analyze them again.')
 NOT_REMEMBERED = 'The results are shown but could not be remembered for next time: {reason}'
 ANALYZED_FAILED = ' {count} could not be read — see Notes.'
 
@@ -324,28 +314,24 @@ TAGS_WRITES = Plural('The BPM and key are written into the tags of {count} song.
 TAGS_NOTHING = 'With these choices there is nothing to write.'
 TAGS_KEY_STYLE = 'Write keys as'
 TAGS_UNSURE = Plural('Include unsure results ({count} song)', 'Include unsure results ({count} songs)')
-TAGS_UNSURE_TIP = 'Off: a BPM or key marked as unsure in the list is not written. The sure one of the two still is.'
+TAGS_UNSURE_TIP = 'Off: values marked as unsure are not written.'
 TAGS_REPLACE = Plural('Replace a different BPM or key already in the tags ({count} song)',
                       'Replace a different BPM or key already in the tags ({count} songs)')
-TAGS_REPLACE_TIP = 'Off: the BPM or key a song already has stays; only what is missing is added.'
+TAGS_REPLACE_TIP = 'Off: only what is missing is added.'
 TAGS_DIFFER_NAME = 'Different in the tags now'
 TAGS_DIFFER = {'bpm': 'BPM {old} → {new}', 'key': 'key {old} → {new}'}
 TAGS_SAME = Plural('{count} song already has exactly this in its tags.', '{count} songs already have exactly this in their tags.')
-TAGS_ROUNDED = 'M4A files hold whole BPM only, so 127.5 becomes 128 in them.'
+TAGS_ROUNDED = 'M4A files hold whole BPM only: 127.5 becomes 128.'
 TAGS_PROBLEMS = Plural('{count} song cannot be saved: {first}', '{count} songs cannot be saved. The first: {first}')
-TAGS_WHERE = ('Tagged copies go to “{folder}”, and files the app made are updated in place. Your originals are not changed, '
-              'unless you choose “Save to original”.')
+TAGS_WHERE = 'Copies go to “{folder}”. Originals change only with “Save to original”.'
 TAGS_SAVE = Plural('Save {count} song', 'Save {count} songs')
 TAGS_ORIGINAL = 'Save to original'
-TAGS_ORIGINAL_TIP = ('Writes into the files themselves, instead of a copy in “Tagged”. Asks first; the old versions go to the '
-                     'Recycle Bin (Trash on a Mac). A song already saved as a copy is updated in that copy; its original '
-                     'stays as it is.')
+TAGS_ORIGINAL_TIP = 'Write into the files themselves. Asks first; old versions go to the Recycle Bin (Trash on a Mac).'
 TAGS_ORIGINAL_TITLE = 'Change your original files?'
-TAGS_ORIGINAL_CONFIRM = Plural(
-    'The BPM and key will be written into {count} of your own files, not into a copy. The old version goes to the Recycle '
-    'Bin (Trash on a Mac), so you can get it back from there.\n\nChange this file?',
-    'The BPM and key will be written into {count} of your own files, not into copies. The old versions go to the Recycle '
-    'Bin (Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
+TAGS_ORIGINAL_CONFIRM = Plural(('BPM and key are written into {count} of your own files. The old version goes to the Recycle Bin (Trash '
+                                'on a Mac).\n\nChange this file?'),
+                               ('BPM and key are written into {count} of your own files. The old versions go to the Recycle Bin (Trash '
+                                'on a Mac).\n\nChange these {count} files?'))
 TAGS_OWN_TITLE = 'Update files the app made?'           # none of the songs is an original
 TAGS_OWN = Plural(
     '{count} of these is a file the app made, such as a copy in “{folder}”. The BPM and key go into that file; any original '

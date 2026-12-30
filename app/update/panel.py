@@ -141,7 +141,7 @@ def setting_rows(updates: runner.Updates) -> list[SettingRow]:
     settings = updates.ctx.settings
     every = choice(settings, runner.EVERY_KEY, texts.EVERY_CHOICES, updates.every, texts.EVERY)
     then = choice(settings, runner.THEN_KEY, texts.THEN_CHOICES, updates.then, texts.THEN)
-    return [SettingRow(texts.EVERY, texts.EVERY_NOTE, every, buddy=every), SettingRow(texts.THEN, texts.THEN_NOTE, then, buddy=then)]
+    return [SettingRow(texts.EVERY, '', every, buddy=every), SettingRow(texts.THEN, '', then, buddy=then)]
 
 
 class RestartStrip(QWidget):
