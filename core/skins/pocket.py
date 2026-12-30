@@ -61,7 +61,7 @@ QHeaderView, QHeaderView::section {{ background: {p['panel']}; color: {p['muted'
 QHeaderView::section {{ border-right: none; }}
 QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; border-radius: 9px; }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover,
-QFrame#BottomBar QPushButton:pressed, QFrame#BottomBar QPushButton:focus {{ font-size: 10pt; }}
+QFrame#BottomBar QPushButton:pressed {{ font-size: 10pt; }}
 QFrame#StatusDot {{ background: #ff5a2b; border-radius: 3px; }}
 QFrame#NowPlayingDock {{ border-radius: 12px; }}
 QFrame#NowPlayingDock QLabel[role="time"] {{ font-size: 17pt; color: #ff8a5c; }}

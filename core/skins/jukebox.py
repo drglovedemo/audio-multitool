@@ -67,7 +67,6 @@ QStackedWidget#Pages, QStackedWidget#Pages QWidget#Page {{ background: transpare
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {edge}; }}
 QPushButton[nav="true"] {{ font-weight: {weight(400)}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {ink}; font-weight: 600; }}
-QPushButton[nav="true"]:checked:focus {{ border-color: {ink}; }}
 QLabel[role="version"][open="true"] {{ color: {ink}; }}
 QFrame#NavMarker {{ {glass(*main)} border: 1px solid {rim}; }}
 QPushButton {{ {glass(*key)} border-color: {edge}; }}
@@ -101,7 +100,7 @@ QScrollBar::handle:horizontal {{ background: qlineargradient(x1:0, y1:0, x2:0, y
     stop:0.45 #a9ccf7, stop:1 #4a86dc); }}
 QFrame#BottomBar {{ {glass('#2c3222', '#22271a') if dark else glass('#cdd3b0', '#e2e7ca')} }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover,
-QFrame#BottomBar QPushButton:pressed, QFrame#BottomBar QPushButton:focus {{ font-size: 9.5pt; }}
+QFrame#BottomBar QPushButton:pressed {{ font-size: 9.5pt; }}
 QFrame#NowPlayingDock {{ {glass('#2c3222', '#22271a') if dark else glass('#cdd3b0', '#e2e7ca')}
     border: 1px solid {p['vfd_edge']}; border-radius: 12px; }}
 """

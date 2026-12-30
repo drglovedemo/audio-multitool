@@ -7,7 +7,7 @@ the person had them afterwards. Its look (a pill in every skin) is in ``look.pag
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QItemSelectionModel, Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit
 
 from core import icons, theme
@@ -59,7 +59,6 @@ class FindBox(QFrame):
         self.box.setToolTip(texts.FIND_TIP.format(keys=shortcut_text(KEYS)))
         self.box.textChanged.connect(self._typed)
         self.box.returnPressed.connect(self.play_first)
-        self.box.installEventFilter(self)
         row.addWidget(self.box, 1)
         self.count = label('', 'clock')
         row.addWidget(self.count)
@@ -89,14 +88,6 @@ class FindBox(QFrame):
 
     def retheme(self):
         self.glass.setPixmap(icons.line_icon('search', theme.PALETTE['muted'], ICON))
-
-    def eventFilter(self, box, event):     # noqa: N802 (Qt's name)
-        """The bar shows the focus ring for the box inside it."""
-        if event.type() in (QEvent.Type.FocusIn, QEvent.Type.FocusOut):
-            self.setProperty('typing', event.type() == QEvent.Type.FocusIn)
-            self.style().unpolish(self)
-            self.style().polish(self)
-        return False
 
     def mousePressEvent(self, _event):     # noqa: N802 (Qt's name)
         self.box.setFocus(Qt.FocusReason.MouseFocusReason)

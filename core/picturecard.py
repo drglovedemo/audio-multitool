@@ -100,8 +100,8 @@ class PictureCard(QAbstractButton):
         chosen = self.isChecked()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        thick = 2 if chosen or self.hasFocus() else 1
-        edge = p['teal'] if self.hasFocus() else p['primary'] if chosen else theme.mix(p['border'], p['text'], self._hover)
+        thick = 2 if chosen else 1
+        edge = p['primary'] if chosen else theme.mix(p['border'], p['text'], self._hover)
         inset = thick / 2
         painter.setPen(QPen(QColor(edge), thick))
         painter.setBrush(QColor(p['pressed'] if self.isDown() else theme.mix(p['panel'], p['panel_hover'], self._hover)))

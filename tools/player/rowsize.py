@@ -144,7 +144,7 @@ class RowSize(QWidget):
         return False
 
     def event(self, event):
-        if event.type() in (QEvent.Type.Enter, QEvent.Type.Leave, QEvent.Type.FocusIn, QEvent.Type.FocusOut):
+        if event.type() in (QEvent.Type.Enter, QEvent.Type.Leave):
             self.update()
         elif event.type() == QEvent.Type.ShortcutOverride and (event.key() in KEYS or event.key() in RESET_KEYS):
             event.accept()                      # here the arrows change the size, not the place in the song
@@ -161,10 +161,6 @@ class RowSize(QWidget):
             painter.setBrush(QColor(theme.PALETTE['panel']))
             painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS_SMALL, theme.RADIUS_SMALL)
             colour = QColor(theme.PALETTE['text'])
-        if self.hasFocus():
-            painter.setPen(QPen(QColor(theme.PALETTE['teal']), theme.RING))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), theme.RADIUS_SMALL, theme.RADIUS_SMALL)
         pen = QPen(colour, 1.5)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)

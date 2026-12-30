@@ -38,7 +38,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Palette roles:** background `#e3e4e0` (ground), surface `#cfd1cc` (faceplate: sidebar, headers), panel
   `#f1f1ee` (lists, groups, normal buttons, menus), field `#f9f9f7` (text boxes), line `#d3d5d0`, border `#b8bab4`,
   control_border `#6d6f6a`, text `#1b1d1e`, muted `#464a4d`, faint `#5d6165` (disabled words), primary `#1b1d1e`
-  (the black key), teal `#0b6e58` (focus ring, playing, saved), selection `#cbeadf`, changed
+  (the black key), teal `#0b6e58` (playing, saved), selection `#cbeadf`, changed
   `#efe2c2` (unsaved, always with a word), danger `#b3330e`, warning `#7a4b00`, bar_fill `#9fd8c4` (progress with
   its words inside), display strips: vfd_glass `#0e1714`, vfd_text `#78f0cc`, vfd_dim `#4fae92`, vfd_track
   `#28423a`, vfd_alert (problems on the status bar, with a warning sign).
@@ -73,7 +73,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
   corners 7 px). `SEARCH_*` and `LIST_COVER*` in `core/theme.py`.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,
-  menu items); 1 px lines; focus ring 2 px teal. Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
+  menu items); 1 px lines; no focus outline on anything (v.8.35.3). Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
   `LINE`, `RING`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
 - **Motion** (`core/motion.py`): 100 ms hover fades, 150-200 ms slides, ease-out, off with Reduce Motion. What changes as a

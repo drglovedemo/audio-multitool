@@ -102,7 +102,7 @@ research links were retrieved; the Impeccable, TechRadar and Spotify URLs below 
   (now the dim colour) 5.8:1 (they were `faint`, 3.2:1); text-box outlines 3.2:1 (were 1.4:1); progress number on its fill
   4.6:1 (was 1.5:1). In a *selected* row Qt draws all text in the selection colour (9.7:1), whatever colour the item has,
   so a selected row loses its error/warning colour but never its readability (checked on a rendered tree).
-- **Keyboard focus ring (V4.0):** buttons get a 2 px outline in the text colour (teal on the sidebar), with the padding
+- **Keyboard focus ring (V4.0; removed everywhere in v.8.35.3, `theme.py` has no `:focus` rule):** buttons get a 2 px outline in the text colour (teal on the sidebar), with the padding
   reduced by 1 px so nothing moves; check boxes a 1 px outline; text boxes, drop-downs, spin boxes, tables and lists a teal
   border (as text boxes already had). Qt style sheets cannot tell a mouse click from the keyboard, so buttons use the `TabFocus`
   policy (`widgets.tab_focus`) and only ever get focus from Tab. Verified on rendered pictures (`tests/test_access.py`).

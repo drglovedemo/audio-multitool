@@ -1,6 +1,6 @@
 """Readability, keyboard focus and screen-reader names shared by every page (UX-06, UX-07, UX-08 of the V3.85 UI audit).
 
-Contrast is measured from the palette. Focus rings and colours are checked on pictures of real widgets drawn with the
+Contrast is measured from the palette. Focus and colours are checked on pictures of real widgets drawn with the
 app's style sheet (hidden windows). Keys are sent to the widget that has the focus, never to the real keyboard.
 The Player's own keys are tested in tools/player/tests/test_ui.py.
 """
@@ -8,10 +8,10 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QPushButton,
-                               QSlider, QTabBar, QTreeWidget, QTreeWidgetItem)
+                               QSlider, QTabBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from app.window import MainWindow
-from core import theme, widgets
+from core import skins, theme, widgets
 from core.widgets import EmptyHint, keeps_key
 
 pytestmark = pytest.mark.gui
@@ -118,12 +118,6 @@ def test_a_warning_label_is_drawn_in_the_warning_colour(qtbot, styled):
     assert close(strongest_pixel(picture(warning), P['background']), P['warning'])
 
 
-def ring_colour(widget, x=1):
-    """The colour of the widget's frame, read on the middle of its left edge (x=1: inside a 2 px ring, x=0: a 1 px one)."""
-    image = picture(widget)
-    return QColor(image.pixel(x, image.height() // 2))
-
-
 def focused_picture(qtbot, widget):
     window = widget.window()
     window.show()
@@ -134,54 +128,38 @@ def focused_picture(qtbot, widget):
     return widget
 
 
-@pytest.mark.parametrize('role', [None, 'primary', 'ghost', 'danger', 'icon'])
-def test_a_button_has_a_visible_ring_with_keyboard_focus_and_does_not_change_size(qtbot, styled, role):
-    box = QPushButton()                 # a window of its own so the button can take the focus
-    qtbot.addWidget(box)
-    button = widgets.button('Open folder', None, role)
-    button.setParent(box)
-    box.resize(200, 80)
-    button.move(20, 20)
-    box.show()
-    qtbot.waitExposed(box)
-    before_size, before_ring = button.sizeHint(), ring_colour(button)
-    focused_picture(qtbot, button)
-    assert close(ring_colour(button), P['teal']) and not close(before_ring, P['teal'])
-    assert button.sizeHint() == before_size           # the ring uses space the border and padding already had
-
-
-def test_segmented_buttons_and_sidebar_buttons_show_the_ring_too(qtbot, styled):
-    switch = widgets.Segmented([('a', 'Audio'), ('b', 'Video')])
-    qtbot.addWidget(switch)
-    switch.show()
-    qtbot.waitExposed(switch)
-    for key in ('a', 'b'):                              # the last one has no left border of its own
-        item = switch.buttons[key]
-        focused_picture(qtbot, item)
-        assert close(ring_colour(item), P['teal']), key
-    sidebar = QPushButton('Convert', switch)
-    sidebar.setProperty('nav', True)
-    sidebar.setCheckable(True)
-    widgets.tab_focus(sidebar)
-    sidebar.move(0, 60)
-    sidebar.show()
-    focused_picture(qtbot, sidebar)
-    assert close(ring_colour(sidebar), P['teal'])        # one teal focus ring everywhere (v.8.5.0)
-
-
-def test_check_boxes_text_boxes_and_lists_show_where_the_focus_is(qtbot, styled):
-    box = QCheckBox('Include online tests')
-    qtbot.addWidget(box)
-    before = ring_colour(box, 0)
-    focused_picture(qtbot, box)
-    assert close(ring_colour(box, 0), P['teal']) and not close(before, P['teal'])
+@pytest.mark.parametrize('mode', ['light', 'dark'])
+@pytest.mark.parametrize('skin', skins.NAMES)
+def test_nothing_draws_an_outline_when_it_gets_the_focus(qtbot, qapp, skin, mode):
+    """v.8.35.3: opening a page hands the focus to its first button, and an outline showed that nobody asked for. A
+    picture with the focus is the same as one without it, for every kind of control in every skin."""
+    theme.apply(mode, skin=skin)
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    column = QVBoxLayout(holder)
+    segments = widgets.Segmented([('a', 'Audio'), ('b', 'Video')])
+    column.addWidget(segments)
+    nav = QPushButton('Convert')
+    nav.setProperty('nav', True)
+    arrow = QToolButton()
+    arrow.setProperty('navmenu', True)
     tree = QTreeWidget()
     widgets.style_table(tree)
-    qtbot.addWidget(tree)
-    tree.resize(300, 150)
-    before = ring_colour(tree, 0)
-    focused_picture(qtbot, tree)
-    assert close(ring_colour(tree, 0), P['teal']) and not close(before, P['teal'])
+    slider = QSlider(Qt.Orientation.Horizontal)
+    items = [*(widgets.button('Open folder', None, role) for role in (None, 'primary', 'ghost', 'danger', 'icon')),
+             nav, arrow, QCheckBox('Online tests'), widgets.Switch('On'), slider, QComboBox(), tree]
+    for item in items:
+        column.addWidget(item)
+    holder.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    for item in [*items, *segments.buttons.values()]:
+        holder.show()
+        holder.activateWindow()
+        holder.setFocus()
+        QApplication.processEvents()
+        assert not item.hasFocus()
+        size, before = item.sizeHint(), picture(item)
+        focused_picture(qtbot, item)
+        assert picture(item) == before and item.sizeHint() == size, (item, item.property('role'))
 
 
 def test_buttons_take_focus_from_the_tab_key_only(qtbot, window):

@@ -7,7 +7,7 @@ that folds out a framed panel: the bands on the left, then Limiter, Reset, Add b
 on the right. Look (Player direction in docs/design.md; "Hi-fi silver" since v.8.5.0): a faint line at 0 dB runs
 across all the sliders; the track is filled in the black key's colour from that line to the handle, so a boost reads as
 a bar going up and a cut as a bar going down. The handle is a mixing desk's fader cap: a light square-cornered cap
-with an outline and a dark index line, like the app's other sliders' handles, ringed in teal with the keyboard focus.
+with an outline and a dark index line, like the app's other sliders' handles.
 The dB value sits above each slider (Red Hat Mono, so the numbers line up) and the frequency below it. Off dims the
 sliders but they stay usable. No new colours: everything comes from ``theme.PALETTE``.
 
@@ -108,7 +108,7 @@ class BandSlider(QSlider):
 
     # ----- geometry -----
     def _top(self) -> float:
-        return HANDLE + 4                  # room for the focus ring round the cap
+        return HANDLE + 4                  # a little room round the cap
 
     def _bottom(self) -> float:
         return self.height() - HANDLE - 4
@@ -168,12 +168,6 @@ class BandSlider(QSlider):
         painter.drawRoundedRect(cap, theme.RADIUS_SMALL, theme.RADIUS_SMALL)
         painter.setPen(QPen(QColor(palette['faint' if quiet else 'text']), 2))
         painter.drawLine(QPointF(cap.left() + 4, at), QPointF(cap.right() - 4, at))
-        if self.hasFocus():
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(palette['teal']), 2))
-            painter.drawRoundedRect(cap.adjusted(-2.5, -2.5, 2.5, 2.5), theme.RADIUS, theme.RADIUS)
-
-
 
 
 class BandColumn(QWidget):

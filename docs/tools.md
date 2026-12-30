@@ -909,7 +909,7 @@ remembered between runs) are in a block at most 900 px wide: the dB value above 
 (`31 … 500, 1k … 16k`). A `BandSlider` is a `QSlider` drawn by hand (`paintEvent`, own mouse handling: a click jumps there, dragging
 follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
 across the whole column (the ten columns touch, so it reads as one line), a grey track, a teal bar from 0 dB to the handle, a white
-handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
+handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
 - **V5.0 bands and limiter.** The header is a `core.flow.FlowRow` (it wraps): Show equalizer, EQ off|on, preset, Reset, **Add band**,
   **Remove …**, **Standard bands** (these three show only while the sliders are shown: they act on them, and hiding them keeps the
   row on one line at 960×600), the **Limiter** check box (ticked = on; a check box because a two-part switch made the row wrap and

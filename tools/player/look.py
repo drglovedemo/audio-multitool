@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from core import system, theme
 from core.theme import (DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGHT, DISPLAY_SONG_HEIGHT,
-                        HANDLE_OVERHANG, LINE, PALETTE as P, RING,
+                        HANDLE_OVERHANG, LINE, PALETTE as P,
                         SEARCH_CLEAR, SEARCH_HEIGHT, SEEK_HANDLE, SEEK_TRACK, SEEK_TRACK_HOVER, SIZE_BODY, SIZE_DISPLAY, SIZE_NUMBER, SIZE_SECTION,
                         SIZE_SMALL, TIP_PAD_H, TIP_PAD_V, TRANSPORT_PAD, VOLUME_HANDLE, mix, scale_points)
 
@@ -40,25 +40,18 @@ def page_sheet() -> str:
     on = P['selection']
     return scale_points(f"""
 QPushButton[transport="true"] {{ padding: {TRANSPORT_PAD}px 0px; }}
-QPushButton[transport="true"]:focus {{ border: {RING}px solid {P['teal']};
-    padding: {TRANSPORT_PAD - (RING - LINE)}px 0px; }}
 QPushButton[transport="true"][on="true"] {{ background: {on}; border: {LINE}px solid {on}; }}
 QPushButton[transport="true"][on="true"]:hover {{ background: {mix(on, P['teal'], 0.12)}; }}
-QPushButton[transport="true"][on="true"]:focus {{ border: {RING}px solid {P['teal']}; }}
 QPushButton[inline="true"] {{ padding: 0px {TIP_PAD_H}px; color: {P['text']}; font-weight: 600; }}
-QPushButton[inline="true"]:focus {{ border: {RING}px solid {P['teal']}; padding: 0px {TIP_PAD_H - (RING - LINE)}px;
-    min-height: {INLINE_HEIGHT - 2 * RING}px; }}
-QFrame#SearchBar {{ background: {P['panel']}; border: {LINE}px solid {P['border']}; padding: {RING - LINE}px;
+QFrame#SearchBar {{ background: {P['panel']}; border: {LINE}px solid {P['border']}; padding: {LINE}px;
     border-radius: {SEARCH_HEIGHT // 2}px; }}
 QFrame#SearchBar:hover {{ border-color: {P['line_strong']}; }}
-QFrame#SearchBar[typing="true"] {{ border: {RING}px solid {P['teal']}; padding: 0px; }}
-QLineEdit[role="search"], QLineEdit[role="search"]:hover, QLineEdit[role="search"]:focus {{ background: transparent;
+QLineEdit[role="search"], QLineEdit[role="search"]:hover {{ background: transparent;
     border: none; padding: 0px; color: {P['text']}; placeholder-text-color: {P['muted']}; }}
 QPushButton#SearchClear {{ background: transparent; border: {LINE}px solid transparent; padding: 0px; min-height: 0px;
     border-radius: {SEARCH_CLEAR // 2}px; }}
 QPushButton#SearchClear:hover {{ background: {P['hover']}; }}
 QPushButton#SearchClear:pressed {{ background: {P['pressed']}; }}
-QPushButton#SearchClear:focus {{ border: {RING}px solid {P['teal']}; }}
 QFrame#RowButtons {{ background: {P['panel']}; border: {LINE}px solid {P['border']}; border-radius: {theme.RADIUS}px; }}
 QFrame#RowButtons QPushButton {{ background: transparent; border: none; padding: 0px; min-height: 0px;
     border-radius: {theme.RADIUS_SMALL}px; }}
@@ -87,13 +80,10 @@ QPushButton:hover, QPushButton[role="icon"]:hover, QPushButton[role="ghost"]:hov
     border: {LINE}px solid {hover}; }}
 QPushButton:pressed, QPushButton[role="icon"]:pressed {{ background: {glass};
     border: {LINE}px solid {dim}; }}
-QPushButton:focus, QPushButton[role="icon"]:focus, QPushButton[role="ghost"]:focus {{
-    border: {LINE}px solid {text}; }}
 QPushButton:disabled, QPushButton[role="icon"]:disabled {{ background: transparent;
     border: {LINE}px solid transparent; }}
 QPushButton[role="primary"] {{ background: transparent; border: {LINE}px solid {dim}; }}
 QPushButton[role="primary"]:hover {{ background: {hover}; border: {LINE}px solid {dim}; }}
-QPushButton[role="primary"]:focus {{ border: {LINE}px solid {text}; }}
 QPushButton[role="primary"]:disabled {{ background: transparent; border: {LINE}px solid {track}; }}
 QSlider {{ background: transparent; border: none; }}
 QSlider::groove:horizontal {{ background: {track}; height: {SEEK_TRACK}px; border: none; border-radius: 0px; }}
@@ -101,9 +91,8 @@ QSlider::sub-page:horizontal {{ background: {text}; height: {SEEK_TRACK}px; bord
 QSlider::handle:horizontal {{ background: transparent; border: none; width: {SEEK_HANDLE}px;
     margin: -{HANDLE_OVERHANG}px 0; }}
 QSlider::groove:horizontal:hover, QSlider::sub-page:horizontal:hover {{ height: {SEEK_TRACK_HOVER}px; }}
-QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus {{ background: {text};
+QSlider::handle:horizontal:hover {{ background: {text};
     border-radius: {theme.RADIUS_SMALL}px; }}
-QSlider:focus {{ border: {LINE}px solid {dim}; border-radius: {theme.RADIUS_SMALL}px; }}
 QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {track}; }}
 QSlider[role="volume"]::sub-page:horizontal {{ background: {dim}; }}
 QSlider[role="volume"]::handle:horizontal {{ background: {text}; width: {VOLUME_HANDLE}px;

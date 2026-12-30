@@ -72,7 +72,7 @@ QScrollBar:horizontal {{ background: {p['background']}; height: 14px; margin: 0p
 QScrollBar::handle {{ background: {'#4a5a7d' if dark else '#c1d2ee'}; border: 1px solid {picked}; border-radius: 2px; }}
 QScrollBar::handle:hover {{ background: {'#5d71a0' if dark else '#a9c0e8'}; }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover,
-QFrame#BottomBar QPushButton:pressed, QFrame#BottomBar QPushButton:focus {{ font-size: 9.5pt; }}
+QFrame#BottomBar QPushButton:pressed {{ font-size: 9.5pt; }}
 QFrame#StatusDot {{ background: {'#6fce6a' if dark else '#2c8a2a'}; }}
 QFrame#NowPlayingDock {{ background: {p['panel']}; border: 1px solid {p['border']}; }}
 """

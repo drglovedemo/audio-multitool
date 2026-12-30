@@ -293,8 +293,8 @@ class _HoverFade(QObject):
         if isinstance(widget, QAbstractButton):
             return widget.isChecked() or widget.isDown()
         if isinstance(widget, QComboBox) and widget.view().isVisible():
-            return True                                 # its list is open: the amber outline
-        return widget.hasFocus()
+            return True                                 # its list is open: the open list's outline
+        return False
 
     def fade(self, button, name: str):
         self.finish(button)

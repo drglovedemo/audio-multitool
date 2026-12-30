@@ -1098,8 +1098,7 @@ class LibraryTab(QWidget):
         for widget, share in ((self.cover_button, 1), (self.cover_more, 0), (self.remove_cover_button, 1),
                               (self.remove_cover_small, 0)):
             side = 8 if share else 4
-            widget.setStyleSheet(f'QPushButton {{ padding: 4px {side}px; }} '
-                                 f'QPushButton:focus {{ padding: 3px {side - 1}px; }}')
+            widget.setStyleSheet(f'QPushButton {{ padding: 4px {side}px; }}')
             cover_buttons.addWidget(widget, share)
         self.cover_preview.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.cover_preview.customContextMenuRequested.connect(
