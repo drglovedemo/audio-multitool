@@ -1,7 +1,7 @@
 """packager/mac_build.py and the part of release.py that takes its app. (Nothing here builds, uploads or asks GitHub.)"""
 import hashlib
 
-from packager import mac_build, release
+from packager import mac_build, release, run_tests
 
 
 def test_only_a_python_for_older_macs_too_may_build():
@@ -47,3 +47,26 @@ def test_the_windows_half_is_enough():
     jobs[0]['conclusion'] = 'failure'
     assert not release.windows_ready({'jobs': jobs})
     assert mac_build.draft_tag('9.1.0') == 'mac-build-9.1.0'
+
+
+def test_every_test_file_is_in_exactly_one_part():
+    names = run_tests.files()
+    parts = run_tests.split(names, 5)
+    assert len(parts) == 5 and sorted(name for part in parts for name in part) == names and len(names) > 100
+    assert next(part for part in parts if run_tests.FIRST in part)[0] == run_tests.FIRST
+    assert run_tests.split(['a', 'b'], 5) == [['a'], ['b']]
+
+
+def test_the_result_is_read_from_pytests_own_words():
+    said = """..F.
+FAILED tests/test_a.py::test_b[one - two] - assert 1 == 2
+ERROR tests/test_c.py::test_d
+1 failed, 12 passed, 1 error in 3.21s"""
+    assert run_tests.passed_in(said) == 12 and run_tests.passed_in('no tests ran') == 0
+    assert run_tests.failed_in(said) == ['tests/test_a.py::test_b[one - two]', 'tests/test_c.py::test_d']
+
+
+def test_github_tests_only_on_request_and_for_others():
+    text = (run_tests.ROOT / '.github' / 'workflows' / 'tests.yml').read_text('utf-8')
+    head = text[text.index('\non:'):text.index('permissions:')]
+    assert 'pull_request:' in head and 'workflow_dispatch:' in head and 'push:' not in head

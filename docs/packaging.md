@@ -281,15 +281,14 @@ these releases, so the names and the zip layout below must not change.
 
 The order is **merge, release, then test**: GitHub's full tests take too long to hold up every release.
 
-1. **Branch:** commit; run the affected tests on your own computer (fast).
-2. **Merge** with `--no-ff` once those pass, push `main`. GitHub's Tests (Windows and macOS) and Build apps run on the push; don't wait for
-   the Tests.
+1. **Test:** commit on a branch; all tests on the Windows PC with `python packager/run_tests.py`.
+2. **Merge** with `--no-ff` once they pass, push `main`. GitHub builds both apps on the push.
 3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
    (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
    merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
    **On the owner's MacBook (the usual way since 30 December 2026):** when `main` holds the release, on the Mac in the project folder:
    `git switch main && git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It
-   builds in `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`,
+   runs all tests, builds in `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`,
    which nobody else sees. Then here `python packager/release.py <build-run-id> --mac macbook`: only the run's Windows half has to be
    green; it checks that both apps come from the same files, publishes, and removes the draft. Never register the Mac as a GitHub
    runner: the project is public.
@@ -301,7 +300,9 @@ The order is **merge, release, then test**: GitHub's full tests take too long to
    `Audio Multitool/` at the top, takes the Mac zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the
    target commit (a `V<version>` tag that is already on that commit is fine; on another commit the script stops), publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
    version on both systems.
-4. **Test after the release:** read the result of GitHub's Tests run. What it finds is fixed in the next release.
+4. **The Mac's tests** run in `packager/mac_build.py`, before it builds. Without the MacBook: `gh workflow run Tests --ref main`, and read
+   the result before the release, or right after it when it is urgent. GitHub tests nothing by itself any more (30 December 2026: both
+   computers had passed the same tests each time, and its Macs keep one waiting).
 
 ### 5.2 The pictures in README.md
 

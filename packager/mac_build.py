@@ -1,9 +1,10 @@
 """Build the Mac app for a release on your own Mac and hand it to packager/release.py (docs/packaging.md, 5.1).
 
     git switch main && git pull
-    python packager/mac_build.py [--no-upload]
+    python packager/mac_build.py [--no-upload] [--no-tests]
 
-It builds exactly what is on GitHub's ``main`` in an environment of its own (build/mac-env), starts the app once with its
+It runs all tests, and only if they pass builds exactly what is on GitHub's ``main``, in an environment of its own
+(build/mac-env). It starts the app once with its
 start-up check, looks for names of this computer in it, and uploads it as a draft release ``mac-build-<version>`` that only
 the owner sees. ``python packager/release.py <build-run-id> --mac macbook`` then takes it from there, checks it, publishes
 it and removes the draft. Nothing is published here. Needs ``gh`` signed in. Not part of the app.
@@ -73,7 +74,8 @@ def label(version: str, tree: str, archive: Path, python: str) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--no-upload', action='store_true', help='only build and check')
+    parser.add_argument('--no-upload', action='store_true', help='only test, build and check')
+    parser.add_argument('--no-tests', action='store_true', help='they passed on this Mac with these files already')
     args = parser.parse_args()
     if sys.platform != 'darwin':
         sys.exit('This builds the Mac app: run it on a Mac.')
@@ -94,6 +96,8 @@ def main() -> int:
     if not own.exists():
         run(sys.executable, '-m', 'venv', ENV)
     run(own, '-m', 'pip', 'install', '-q', '-r', ROOT / 'packager' / 'requirements-build.txt', show=True)
+    if not args.no_tests:
+        run(own, ROOT / 'packager' / 'run_tests.py', show=True)
     run(own, ROOT / 'packager' / 'build.py', show=True)
     from packager import recipe
     app, archive = recipe.DIST / f'{recipe.NAME}.app', recipe.mac_archive()
