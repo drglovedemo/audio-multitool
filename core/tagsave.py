@@ -41,6 +41,25 @@ def _check_cover(after: tags.TagInfo, want_cover, before_count: int, had_front: 
         raise TagError(texts.TAGSAVE_COVER.format(name=label, found=after.cover_count, expected=expected))
 
 
+def edit_copy(temp: Path, changes: dict, guard: OutputGuard, name: str, *, cover=KEEP, clear_all: bool = False, cancel=None,
+              check=lambda before: None) -> tags.TagInfo:
+    """Write ``changes`` into ``temp``, a copy in one of the guard's work folders, and look at the result: the tags as asked,
+    every other tag and the cover still there, the sound untouched (TagError else). ``name``: the song's, for messages."""
+    before = tags.read_tags(temp)
+    check(before)
+    had_front = isinstance(cover, tags.FrontCover) and tags.has_front_cover(temp)
+    audio_before = media.audio_fingerprint(temp, cancel)
+    after = tags.write_tags(temp, guard, changes, cover=cover, clear_all=clear_all)
+    problems = tags.same_fields(tags.expected_fields(before.fields, changes, clear_all, before.can_explicit),
+                                after.fields)
+    if problems:
+        raise TagError(f'{name}: ' + '; '.join(problems))
+    _check_cover(after, cover, before.cover_count, had_front, clear_all, name)
+    if media.audio_fingerprint(temp, cancel) != audio_before:
+        raise TagError(texts.TAGSAVE_AUDIO.format(name=name))
+    return after
+
+
 def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all: bool = False, cancel=None,
               publish=nullcontext, log=lambda line: None, to_original: bool = False, parts=(),
               check=lambda before: None) -> Saved:
@@ -70,18 +89,7 @@ def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all:
             temp, stamp = guard.copy_original_in(source, workspace, cancel)
         else:
             temp = guard.copy_in(source, workspace, cancel)
-        before = tags.read_tags(temp)
-        check(before)
-        had_front = isinstance(cover, tags.FrontCover) and tags.has_front_cover(temp)
-        audio_before = media.audio_fingerprint(temp, cancel)
-        after = tags.write_tags(temp, guard, changes, cover=cover, clear_all=clear_all)
-        problems = tags.same_fields(tags.expected_fields(before.fields, changes, clear_all, before.can_explicit),
-                                    after.fields)
-        if problems:
-            raise TagError(f'{source.name}: ' + '; '.join(problems))
-        _check_cover(after, cover, before.cover_count, had_front, clear_all, source.name)
-        if media.audio_fingerprint(temp, cancel) != audio_before:
-            raise TagError(texts.TAGSAVE_AUDIO.format(name=source.name))
+        after = edit_copy(temp, changes, guard, source.name, cover=cover, clear_all=clear_all, cancel=cancel, check=check)
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
         replaced = target = None
