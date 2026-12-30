@@ -14,7 +14,9 @@
 - **Tests:** Mac `.venv/bin/python -m pytest -q`; Windows `.\.venv\Scripts\python.exe -m pytest -q`. How they work:
   `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
 - **Windows/Mac differences** live in `core/system.py` (`docs/platforms.md`); don't break one while changing the other.
-- **Git:** each change on its own branch; merge into `main` only when GitHub's Windows and macOS tests pass.
+- **Git:** each change on its own branch; merge into `main` once the affected tests pass on your own computer; don't wait for
+  GitHub's tests. **Merge, release, then test:** GitHub's full Windows and macOS tests are read after the release, and what they
+  find is fixed in the next one (`docs/packaging.md` section 5.1).
 - **Public repository:** never commit secrets or personal data (names, email or IP addresses, home paths, computer names),
   also not in commit messages or release notes. Look at every picture before committing it.
 - **Licence** GPL-3.0-or-later (`LICENSE`, `THIRD-PARTY-NOTICES.md`).

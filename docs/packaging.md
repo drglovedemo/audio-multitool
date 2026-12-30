@@ -26,7 +26,8 @@ versions are kept. User-facing download and start steps are in README.md ("Packa
 2. Install the wanted versions from requirements.txt (raise its minimums if needed) plus
    `pyinstaller pyinstaller-hooks-contrib`, then `python -m pip freeze`.
 3. Copy the versions into `requirements-lock.txt` and `packager/requirements-build.txt` (keep the markers on the
-   system-only packages), run the tests locally, push, and wait for GitHub's tests **and** builds on both systems.
+   system-only packages), run the tests locally, push, and wait for GitHub's builds on both systems (its tests are read after the
+   release, section 5.1).
 
 ## 2. Choosing the packaging tool
 
@@ -278,8 +279,11 @@ Merging into `main` makes no release: a GitHub release `V<version>` is published
 one. Between releases they share **one upcoming version** and one CHANGELOG entry. The self-update (section 3.2) reads
 these releases, so the names and the zip layout below must not change.
 
-1. **Branch:** commit, push. GitHub's Tests (Windows and macOS) and Build apps run on the push.
-2. **Merge** with `--no-ff` once both are green, push `main`.
+The order is **merge, release, then test**: GitHub's full tests take too long to hold up every release.
+
+1. **Branch:** commit; run the affected tests on your own computer (fast).
+2. **Merge** with `--no-ff` once those pass, push `main`. GitHub's Tests (Windows and macOS) and Build apps run on the push; don't wait for
+   the Tests.
 3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
    (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
    merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
@@ -288,6 +292,7 @@ these releases, so the names and the zip layout below must not change.
    `Audio Multitool/` at the top, takes the Mac zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the
    target commit (a `V<version>` tag that is already on that commit is fine; on another commit the script stops), publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
    version on both systems.
+4. **Test after the release:** read the result of GitHub's Tests run. What it finds is fixed in the next release.
 
 **Building on your own computer** (not needed; GitHub does it): from the project folder,
 `.\.venv\Scripts\python.exe -m pip install -r packager\requirements-build.txt` then
