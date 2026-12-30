@@ -15,7 +15,7 @@ LIGHT = {
     'caption_close': '#a32412',
     'vfd_glass': '#000000', 'vfd_edge': '#5f657b', 'vfd_hover': '#17301a', 'vfd_text': '#00f000', 'vfd_dim': '#00b400',
     'vfd_track': '#14501a', 'vfd_alert': '#ffa03c',
-    'key_ink': '#14152a', 'nav_ink': '#ffdf7a', 'nav_arrow': '#ffdf7a', 'stripe': '#e0e3eb', 'key_face': '#dfe2ea', 'fader': '#7a5c00',
+    'key_ink': '#14152a', 'nav_ink': '#ffdf7a', 'nav_spot': '#5a808080', 'nav_arrow': '#ffdf7a', 'stripe': '#e0e3eb', 'key_face': '#dfe2ea', 'fader': '#7a5c00',
 }
 DARK = {
     'background': '#32334f', 'surface': '#262740', 'panel': '#2a2b45', 'raised': '#2a2b45', 'field': '#000000',

@@ -6,9 +6,9 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QMenu,
-                               QVBoxLayout, QWidget)
+                               QStackedLayout, QVBoxLayout, QWidget)
 
-from core import media, playlist, safety, theme
+from core import media, motion, playlist, safety, theme
 from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.buttonlayout import ButtonLayout, Groups
@@ -24,8 +24,9 @@ from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, fade_new_rows,
                           footer, label, open_folder, page, show_file)
 
-from . import logic, memory, tagging, texts
+from . import logic, memory, setlist, tagging, texts
 from .mixbar import MixBar
+from .setview import SetView
 from .tag_window import TagSaver
 
 MIX_KEYS = 'Ctrl+Shift+M'
@@ -115,7 +116,10 @@ class AnalyzerTab(QWidget):
         self._refresh.setInterval(250)
         self._refresh.timeout.connect(self._show_late)
 
-        across = QHBoxLayout(self)          # the page, and beside it the column of the "Side column" button layout
+        self.pages = QStackedLayout(self)   # the list of songs, or the DJ set made of them (setview.py, v.8.26.0)
+        self.list_page = QWidget()
+        self.pages.addWidget(self.list_page)
+        across = QHBoxLayout(self.list_page)        # the page, and beside it the column of the "Side column" button layout
         across.setContentsMargins(0, 0, 0, 0)
         across.setSpacing(0)
         page_box = QVBoxLayout()            # the page, then the bottom strip behind a line (style tile, v.8.5.0)
@@ -187,6 +191,7 @@ class AnalyzerTab(QWidget):
         self.save_button = button(texts.SAVE, self.save_csv, None, texts.SAVE_TIP, icon='csv')
         self.playlist_button = button(texts.SAVE_PLAYLIST, self.ask_playlist_name, None, texts.SAVE_PLAYLIST_TIP,
                                       icon='list_view')
+        self.set_button = button(texts.MAKE_SET, self.open_set, None, texts.MAKE_SET_TIP, icon='list_music')
         self.tags_button = button(texts.SAVE_TAGS, self.save_tags, None, texts.SAVE_TAGS_TIP, icon='save')
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
@@ -195,12 +200,20 @@ class AnalyzerTab(QWidget):
         foot.addLayout(actions)
         foot.addWidget(self.status)
         page_box.addWidget(strip)
-        self.buttons = ButtonLayout(self, ctx.settings, 'analyzer', Groups(
+        self.set_view = SetView(ctx, self._for_a_set)
+        self.set_view.back.connect(self.show_list)
+        self.set_view.new_wanted.connect(self._choose_for_new_set)
+        self.set_view.changed.connect(self._set_enabled)
+        self._new_set = False               # New set was pressed: the button makes one, though there is a set
+        self.pages.addWidget(self.set_view)
+        self.buttons = ButtonLayout(self.list_page, ctx.settings, 'analyzer', Groups(
             add=[self.add_files_button, self.add_folder_button], edit=[self.remove_button, self.clear_button],
-            results=[self.play_button, self.open_button, self.copy_button, self.save_button, self.playlist_button,
+            results=[self.play_button, self.set_button, self.open_button, self.copy_button, self.save_button, self.playlist_button,
                      self.tags_button], plain=[self.play_button, self.open_button],
             short={self.copy_button: texts.COPY_SHORT, self.save_button: texts.SAVE_SHORT,
-                   self.playlist_button: texts.SAVE_PLAYLIST_SHORT, self.tags_button: texts.SAVE_TAGS_SHORT},
+                   self.playlist_button: texts.SAVE_PLAYLIST_SHORT, self.tags_button: texts.SAVE_TAGS_SHORT,
+                   self.set_button: texts.SET_SHORT},
+            narrow_foot=[[self.copy_button, self.save_button, self.playlist_button, self.tags_button], [self.set_button]],
             own=[range_pair], choices={range_pair: self.range_box}, finish=[self.cancel_button, self.start_button],
             needed=[self.cancel_button], longest=texts.ANALYZE_SELECTED.format(count=999)),
             across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
@@ -242,6 +255,11 @@ class AnalyzerTab(QWidget):
         say(self.tags_button, texts.SAVE_TAGS_COUNT.format(count=to_tag) if to_tag else texts.SAVE_TAGS,
             texts.SAVE_TAGS_SHORT + (texts.COUNT_SUFFIX.format(count=to_tag) if to_tag else ''))
         self.tags_button.setEnabled(bool(to_tag) and not self._busy)
+        in_set = sum(entry.result is not None for entry in self._chosen_for_set()) if not self._has_set() else 0
+        say(self.set_button, texts.OPEN_SET if self._has_set() else texts.MAKE_SET_COUNT.format(count=in_set) if in_set else texts.MAKE_SET,
+            texts.SET_SHORT + (texts.COUNT_SUFFIX.format(count=in_set) if in_set else ''),
+            texts.OPEN_SET_TIP if self._has_set() else texts.MAKE_SET_TIP if ready else texts.SET_NEEDS)
+        self.set_button.setEnabled(not self._busy and bool(ready or self._has_set()))
         note = (texts.SCOPE_SHOWN.format(count=shown) if filtered else
                 logic.scope_note(ready, failed, unfinished) if ready else '')
         self.scope.setText(note)
@@ -374,6 +392,7 @@ class AnalyzerTab(QWidget):
                     job.log(f'{path.name}: {error}')
             return fresh, skipped, folder_of, in_tags, len(files) - len(fresh)
 
+        self._show_page(self.list_page)         # (songs dropped on the DJ set: they are analyzed in the list first)
         self.job = self.ctx.jobs.submit(texts.JOB_FIND.format(count=len(paths)), 'BPM & Key',
                                         work, on_done=self._loaded)
         self._set_busy(True)
@@ -506,11 +525,16 @@ class AnalyzerTab(QWidget):
         count, known = counts
         failed = total - count - known
         if known == total:
-            self.status.setText(texts.ALL_KNOWN.format(count=known))
+            self.status.setText(texts.ALL_KNOWN.format(count=known) + self._invitation())
             return
         self.status.setText(texts.ANALYZED.format(count=count)
                            + (texts.ANALYZED_KNOWN.format(count=known) if known else '')
-                           + (texts.ANALYZED_FAILED.format(count=failed) if failed else ''))
+                           + (texts.ANALYZED_FAILED.format(count=failed) if failed else '') + self._invitation())
+
+    def _invitation(self) -> str:
+        """Until somebody made a first DJ set: the next step after an analysis."""
+        ready = sum(logic.can_mix(entry.result) for entry in self.entries.values() if entry.result is not None)
+        return texts.SET_INVITE if ready > 1 and not logic.options()['set_made'] else ''
 
     def _failed(self, message):
         self._failure = message
@@ -566,6 +590,10 @@ class AnalyzerTab(QWidget):
             queue.triggered.connect(lambda: self.play_selected(False))
             menu.addAction(queue)
             add_send_menu(menu, self.ctx.bus, 'analyzer', self.send_selected)
+            if self._has_set() and not self._busy:
+                menu.addSeparator()
+                menu.addAction(texts.SET_MENU_ADD, self.add_to_set)
+                menu.addAction(texts.SET_MENU_NEW, self.make_set)
         if hit is not None and not isinstance(hit, GroupItem):
             menu.addSeparator()
             menu.addAction(self._mix_action(hit.payload, menu))
@@ -683,6 +711,67 @@ class AnalyzerTab(QWidget):
             self.status.setText(texts.SAVED.format(count=self._saved_count, name=path.name, folder=safety.REPORTS)
                                 + self._saved_note)
             self.last_saved = path
+
+    # ----- the DJ set (setview.py) -----
+    def _has_set(self) -> bool:
+        return bool(self.set_view.set.everything()) and not self._new_set
+
+    def _chosen_for_set(self) -> list:
+        """The selected songs, else every one shown. Without a result they are in it too, and it says why they have no place."""
+        entries = [self.entries[i] for i in self._selected_ids()] or [
+            entry for entry in self.table.payloads() if not self.mix_bar.hides(entry)]
+        return entries if any(entry.result is not None for entry in entries) else []
+
+    def _set_song(self, entry) -> setlist.SetSong:
+        found = self.shown_result(entry)
+        if found is None:
+            return setlist.song(entry.path, logic.Result(entry.path), why='failed' if entry.error else 'not_done')
+        return setlist.song(entry.path, found)
+
+    def _for_a_set(self) -> list[setlist.SetSong]:
+        return [self._set_song(entry) for entry in self.table.payloads() if entry.result is not None]
+
+    def open_set(self):
+        """The button: the set there is, or a new one."""
+        if self._has_set():
+            self._show_page(self.set_view)
+            self.set_view.table.setFocus()
+        else:
+            self.make_set()
+
+    def make_set(self):
+        chosen = self._chosen_for_set()
+        if self._busy or not chosen:
+            self.status.setText(texts.SET_NEEDS)
+            return
+        self._new_set = False
+        logic.save_options(set_made=True)
+        self._show_page(self.set_view)
+        self.set_view.make([self._set_song(entry) for entry in chosen])
+
+    def add_to_set(self):
+        """The selected songs that are not in the set yet."""
+        inside = {one.path for one in self.set_view.set.everything()}
+        entries = [self.entries[i] for i in self._selected_ids()]
+        new = [self._set_song(entry) for entry in entries if entry.path not in inside]
+        if new and not self.set_view.busy:
+            self.set_view.add(new)
+        self.status.setText(texts.SET_ADDED.format(count=len(new)) if new else texts.SET_HAS_THEM)
+
+    def show_list(self):
+        self._show_page(self.list_page)
+        self.table.setFocus()
+
+    def _choose_for_new_set(self):
+        self._new_set = True
+        self._set_enabled()
+        self.show_list()
+        self.status.setText(texts.SET_PICK)
+
+    def _show_page(self, which: QWidget):
+        if self.pages.currentWidget() is not which:
+            with motion.blend(self):
+                self.pages.setCurrentWidget(which)
 
     # ----- Save playlist… -----
     def ask_playlist_name(self):

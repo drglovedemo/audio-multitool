@@ -4,7 +4,7 @@ How the app is organized, so anyone can pick up the work without re-reading all 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.10.0 (22 December 2026).
+Last updated: v.8.26.0 (30 December 2026).
 
 ---
 
@@ -32,7 +32,7 @@ Last updated: v.8.10.0 (22 December 2026).
 | **Download** | `tools/downloader` | Downloads audio/video with **yt-dlp** (YouTube, SoundCloud, 1,000+ sites); *Download as album*, *SoundCloud artwork*. |
 | **Library & Tags** | `tools/library` | Reads/edits tags with **mutagen**, sorts/renumbers, exports for **Apple Music** (AAC 256k) or **Spotify** (MP3 320k); *Save to original* (v.8.8.0) writes edits into the files themselves (ground rule 1). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container); *Convert next to originals* (v.8.8.0) writes into each source's folder (ground rule 1). |
-| **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
+| **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths); **DJ sets**: songs in a good mixing order, changed by hand, played in the Player (v.8.26.0). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
 | **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), Button layout (per page), *Advanced → Run tests*. |
 
@@ -89,7 +89,7 @@ audio-multitool/
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
 │                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
-│                            blocked (a click on a window behind a question), intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
+│                            blocked (a click on a window behind a question), net (web addresses: IPv6/IPv4 race, Cancel), rowdrag (dragging list rows), intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
 │                            skins/ (one file per skin) + skinpicker, picturecard, buttonlayout (where a page's buttons stand), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),

@@ -32,6 +32,130 @@ STATUS_NOT_DONE = 'Sin analizar'
 FROM_TAGS = 'datos de sus etiquetas'
 FROM_TAGS_TIP = 'Viene de las etiquetas de la canción; la app no la ha analizado.'
 KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
+NOTE_NAMES = {'C': 'Do', 'C#': 'Do#', 'Db': 'Reb', 'D': 'Re', 'Eb': 'Mib', 'E': 'Mi', 'F': 'Fa', 'F#': 'Fa#', 'G': 'Sol',
+              'G#': 'Sol#', 'Ab': 'Lab', 'A': 'La', 'Bb': 'Sib', 'B': 'Si'}     # (as chord sheets write them)
+
+# ----- a DJ set: how one song goes into the next -----
+CHANGE_KEYS = {'same': 'misma tonalidad', 'up': 'sube un paso de tonalidad', 'down': 'baja un paso de tonalidad',
+               'twin': 'mayor y menor del mismo número', 'lift': 'sube dos pasos de tonalidad', 'far': 'las tonalidades chocan'}
+CHANGE_SAME_BPM = 'mismo BPM'
+CHANGE_DOUBLE = 'al doble de velocidad'
+CHANGE_HALF = 'a la mitad de velocidad'
+CHANGE_UNKNOWN = 'falta el BPM o la tonalidad'
+CHANGE_KEYS_SHORT = {'same': 'misma tonalidad', 'up': 'tonalidad +1', 'down': 'tonalidad −1', 'twin': 'mayor/menor',
+                     'lift': 'tonalidad +2', 'far': 'chocan'}
+CHANGE_WORDS = {'good': 'Bien', 'possible': 'Posible', 'hard': 'Difícil', 'unknown': 'No se sabe'}
+
+# ----- the DJ set -----
+MAKE_SET = 'Hacer un set de DJ…'
+MAKE_SET_COUNT = 'Hacer un set de DJ ({count})…'
+MAKE_SET_TIP = ('Pone las canciones seleccionadas, o todas las que tienen resultado, en un buen orden para mezclar: tonalidades que '
+                'combinan, pasos pequeños de tempo, de lento a rápido.\nLuego puedes cambiarlo a mano y reproducirlo. Tus archivos '
+                'quedan como están.')
+OPEN_SET = 'Abrir el set de DJ'
+OPEN_SET_TIP = 'Sigue con tu set. Para hacer otro: Set nuevo, en su página.'
+SET_SHORT = 'Set de DJ'
+SET_NEEDS = 'Primero agrega canciones. Cuando tengan BPM y tonalidad, puedes hacer un set de DJ con ellas.'
+SET_INVITE = ' Sigue: “Hacer un set de DJ…” las pone en un buen orden para mezclar.'
+SET_PICK = 'Selecciona las canciones del set nuevo (o ninguna, para usarlas todas) y presiona “Hacer un set de DJ…”.'
+SET_MENU_NEW = 'Hacer un set de DJ nuevo con estas'
+SET_MENU_ADD = 'Agregar al set de DJ'
+SET_ADDED = Plural('Se agregó {count} canción al set de DJ, donde mejor queda.', 'Se agregaron {count} canciones al set de DJ, cada una donde mejor queda.')
+SET_HAS_THEM = 'Estas canciones ya están en el set de DJ.'
+
+SET_BACK = 'Volver a las canciones'
+SET_BACK_TIP = 'La lista con todas las canciones. El set se queda como está hasta que cierres la app.'
+SET_NEW = 'Set nuevo'
+SET_NEW_TIP = 'Elige canciones para otro set. Deshacer recupera este.'
+SET_UNDO = 'Deshacer'
+SET_UNDO_TIP = 'Deshacer: {what}'
+SET_UNDO_NONE = 'Todavía no hay nada que deshacer.'
+SET_UNDO_WHAT = {'new': 'el set nuevo', 'order': 'el orden nuevo', 'move': 'mover canciones', 'pin': 'fijar canciones', 'out': 'quitar canciones',
+                 'swap': 'el cambio de canción', 'speed': 'la otra velocidad', 'add': 'agregar canciones'}
+SET_ORDER = 'Ordenar otra vez'
+SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan en su lugar.'
+SET_PIN = 'Fijar'
+SET_UNPIN = 'Soltar'
+SET_PIN_TIP = '“Ordenar otra vez” deja las canciones fijadas en su lugar.'
+SET_SWAP = 'Cambiar…'
+SET_SWAP_TIP = 'Muestra canciones que quedan mejor en el lugar de la seleccionada.'
+SET_OUT = 'Quitar del set'
+SET_OUT_TIP = 'Quita del set las canciones seleccionadas. No se borra ningún archivo.'
+SET_PLAY = 'Reproducir el set'
+SET_PLAY_TIP = 'Reproduce el set en el Reproductor, en este orden. Haz doble clic en una canción para empezar desde ella.'
+SET_PLAY_HERE = 'Reproducir el set desde aquí'
+SET_UP = 'Subir'
+SET_DOWN = 'Bajar'
+SET_COUNT_AS = 'Contar como {bpm} BPM'
+
+SET_COLUMNS = ('#', 'Canción', 'BPM', 'Tonalidad', 'Cambio a la siguiente')
+SET_CHANGE_SHORT = 'Cambio'
+SET_LIST_NAME = 'Set de DJ, canciones en el orden en que suenan'
+SET_EMPTY = 'El set está vacío. Vuelve y elige canciones, o presiona Deshacer.'
+SET_ONE = 'Un set necesita al menos dos canciones. Vuelve a las canciones y elige más.'
+SET_SONGS = Plural('{count} canción', '{count} canciones')
+SET_LENGTH_HOURS = '{hours} h {minutes} min'
+SET_LENGTH = '{minutes} min'
+SET_COUNTS = {'good': '{count} bien', 'possible': '{count} posibles', 'hard': '{count} difíciles', 'unknown': '{count} sin saber'}
+SET_CHANGES = 'Cambios: {counts}'
+SET_BPM_TIP = 'La app no está segura de este BPM. Haz clic en la velocidad correcta; solo cuenta en este set.'
+SET_KEY_TIP = 'La app no está segura de esta tonalidad; también podría ser {key}. Escucha los cambios de antes y después.'
+SET_KEY_TIP_PLAIN = 'La app no está segura de esta tonalidad. Escucha los cambios de antes y después.'
+SET_PINNED_TIP = 'Fijada: “Ordenar otra vez” la deja aquí.'
+SET_GONE = 'no se encuentra el archivo'
+SET_GONE_TIP = 'El archivo se movió, cambió de nombre o se borró: {path}'
+
+HINT_BPM = Plural('{count} canción tiene un BPM dudoso. Haz clic en la velocidad correcta en su fila y presiona Ordenar otra vez.',
+                  '{count} canciones tienen un BPM dudoso. Haz clic en la velocidad correcta en cada fila y presiona Ordenar otra vez.')
+HINT_BPM_SHOW = 'Ver la siguiente'
+HINT_ORDER = 'Cambió una velocidad. Presiona Ordenar otra vez para darle su nuevo lugar a la canción.'
+HINT_CLASH = 'Estas canciones casi no combinan: {hard} de {all} cambios son difíciles. Agrega canciones con tonalidades y velocidades más cercanas.'
+HINT_HARD = Plural('{count} cambio es difícil. Haz clic en una canción de al lado y luego en Cambiar para ver canciones que quedan mejor.',
+                   '{count} cambios son difíciles. Haz clic en una canción de al lado y luego en Cambiar para ver canciones que quedan mejor.')
+HINT_KEY = Plural('{count} canción tiene una tonalidad dudosa (marcada “?”). Escucha sus cambios antes de tocarla para otros.',
+                  '{count} canciones tienen una tonalidad dudosa (marcadas “?”). Escucha sus cambios antes de tocarlas para otros.')
+HINT_READY = 'Todos los cambios quedan bien. Arrastra canciones para moverlas, fija las que deben quedarse y reproduce el set.'
+
+ASIDE_TITLE = 'Sin colocar ({count})'
+ASIDE_ROW = 'Sin colocar: arrastra una canción al set para usarla'
+ASIDE_SHOW_TIP = 'Verlas al final de la lista'
+ASIDE_WHY = {'both': 'sin BPM ni tonalidad', 'bpm': 'sin BPM', 'key': 'sin tonalidad', 'not_done': 'sin analizar todavía',
+             'failed': 'no se pudo leer'}
+
+SET_ORDERING = Plural('Ordenando {count} canción…', 'Ordenando {count} canciones…')
+JOB_SET = Plural('Ordenar {count} canción', 'Ordenar {count} canciones')
+SET_MADE = Plural('Hay {count} canción en el set.', '{count} canciones en orden. Arrástralas para moverlas; las fijadas se quedan al ordenar otra vez.')
+SET_MADE_ASIDE = Plural(' {count} no se pudo colocar: está al final de la lista.', ' {count} no se pudieron colocar: están al final de la lista.')
+SET_ORDERED = 'Ordenado otra vez.'
+SET_ORDERED_SAME = 'Este ya es el mejor orden que encuentra la app.'
+SET_UNDONE = 'Se deshizo: {what}.'
+SET_SWAPPED = '“{name}” ahora es la número {number}.'
+SET_LEFT_OUT = Plural(' Queda fuera {count} canción sin colocar.', ' Quedan fuera {count} canciones sin colocar.')
+SET_CHOOSE_FIRST = 'Primero haz clic en una canción del set.'
+
+# ----- saving the set as a folder -----
+SETSAVE_NAME = 'Set de DJ {date}'
+SETSAVE_TRACK_LIST = 'Lista de canciones'
+SETSAVE_LANG = 'es'
+SETSAVE_COLUMNS = ('#', 'Canción', 'Artista', 'BPM', 'Tonalidad', 'Duración', 'Hacia la siguiente')
+SETSAVE_NOTHING = 'No se pudo guardar ninguna canción. {reason}'
+SETSAVE_AS_MP3 = 'guardada como MP3'
+SETSAVE_NO_TAGS = 'este tipo de archivo no tiene lugar para el BPM y la tonalidad; se copió como está'
+SETSAVE_TAGS_FAILED = 'copiada sin las etiquetas nuevas ({reason})'
+SETSAVE_LOST = '(un MP3 no puede guardar: {names})'
+SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
+
+SWAP_TITLE = 'Mejor como número {number}'
+SWAP_NOW = 'Ahora: {name}'
+SWAP_FROM = 'Desde la {number}'
+SWAP_INTO = 'Hacia la {number}'
+SWAP_IN_SET = 'ahora es la número {number}; las dos cambian de lugar'
+SWAP_OUTSIDE = 'todavía no está en el set'
+SWAP_DO = 'Cambiar'
+SWAP_DO_NAME = 'Cambiar por {name}'
+SWAP_NONE = 'Ninguna otra canción queda mejor aquí. Puedes arrastrar esta a otro lugar o quitarla.'
+SWAP_CLOSE = 'Cerrar'
+SWAP_CLOSE_WHAT = 'Cerrar las canciones que ofrece Cambiar'
 
 # ----- the buttons under the list -----
 PLAY = 'Reproducir'

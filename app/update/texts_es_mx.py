@@ -37,6 +37,7 @@ MONTHS = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agost
 
 # ----- the update job -----
 JOB_TITLE = 'Actualizar a la versión {version}'
+STEP_CONNECTING = 'Conectando…'
 STEP_DOWNLOADING = 'Descargando… {done} de {total} MB'
 STEP_DOWNLOADING_SIZE_UNKNOWN = 'Descargando… {done} MB'
 STEP_CHECKING = 'Revisando la descarga…'

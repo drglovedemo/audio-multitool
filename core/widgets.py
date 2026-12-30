@@ -1159,7 +1159,64 @@ class Switch(QAbstractButton):
         painter.end()
 
 
-class FoldButton(QPushButton):
+class Turning:
+    """In front of a button class with a ›: it points right, and turns 90° (down) while what it opens is open, over
+    ``motion.NORMAL`` like a folder's arrow in the lists; turned round half-way, it goes on from there. It jumps with
+    Reduce Motion or the Animations setting off. The class draws it in ``_draw``."""
+
+    _open = False
+    _angle = 0.0
+
+    def is_open(self) -> bool:
+        return self._open
+
+    def angle(self) -> float:
+        return self._angle
+
+    def set_open(self, open_: bool):
+        from . import motion
+        self._open = bool(open_)
+        target = 90.0 if self._open else 0.0
+        if not self.isVisible():
+            motion.stop(self, 'chevron')
+            self._turn(target)
+            return
+        motion.tween(self, 'chevron', self._angle, target, self._turn, duration=motion.NORMAL)
+
+    def _turn(self, angle: float):
+        self._angle = angle
+        self._draw()
+
+
+class MenuArrow(Turning, QToolButton):
+    """A small › that turns down while its menu is open (the sidebar's, on the Player's button). ``colour()`` gives its
+    colour each time it is drawn."""
+
+    SIZE = 16                       # px, the arrow's square
+
+    def __init__(self, colour, parent: QWidget | None = None):
+        super().__init__(parent)
+        self._colour = colour
+        self.setProperty('navmenu', True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setIconSize(QSize(self.SIZE, self.SIZE))
+        tab_focus(self)
+        self.retheme = self._draw       # a theme switch redraws it
+        self._draw()
+
+    def follow(self, menu):
+        """Point down until ``menu``, which opens now, closes, however it does."""
+        menu.aboutToHide.connect(lambda: self.set_open(False))
+        self.set_open(True)
+
+    def redraw(self, *_):
+        self._draw()
+
+    def _draw(self):
+        self.setIcon(chevron_icon(self._angle, self._colour(), self.SIZE))
+
+
+class FoldButton(Turning, QPushButton):
     """A quiet button that opens and closes a fold-out ("Adjust bands ›"): the › on its right turns 90° (pointing
     down) while open, over ``motion.NORMAL`` (it jumps with Reduce Motion or the Animations setting off). The owner
     calls ``set_open`` when the fold-out opens or closes; the text stays the same, screen readers hear the state from
@@ -1179,31 +1236,12 @@ class FoldButton(QPushButton):
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the icon (the ›) after the words
         self.setIconSize(QSize(self.SIZE, self.SIZE))
         tab_focus(self)
-        self._open = False
-        self._angle = 0.0
         self.retheme = self._draw       # a theme switch redraws the chevron
         self._draw()
 
-    def is_open(self) -> bool:
-        return self._open
-
-    def angle(self) -> float:
-        return self._angle
-
     def set_open(self, open_: bool):
-        from . import motion
-        self._open = bool(open_)
+        super().set_open(open_)
         self.setAccessibleDescription(texts.OPEN if self._open else texts.CLOSED)
-        target = 90.0 if self._open else 0.0
-        if not self.isVisible():
-            motion.stop(self, 'chevron')
-            self._turn(target)
-            return
-        motion.tween(self, 'chevron', self._angle, target, self._turn, duration=motion.NORMAL)
-
-    def _turn(self, angle: float):
-        self._angle = angle
-        self._draw()
 
     def _draw(self):
         from . import theme

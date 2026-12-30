@@ -54,3 +54,15 @@ def test_the_window_survives_a_missing_player(qtbot, tmp_path):
     song = tmp_path / 'a.mp3'
     song.write_bytes(b'x')
     window.bus.play_files([song])                      # a plain message in the bottom bar, no crash
+
+
+def test_a_dj_set_goes_to_the_player_in_its_order(qtbot, tmp_path, monkeypatch):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    got = []
+    monkeypatch.setattr(window.tool_widgets['player'], 'play_set', got.append)
+    songs = [tmp_path / name for name in ('b.mp3', 'gone.mp3', 'a.mp3')]
+    for song in (songs[0], songs[2]):
+        song.write_bytes(b'x')
+    assert window.bus.play_in_order(songs) == [str(songs[1])]
+    assert got == [[str(songs[0]), str(songs[2])]]

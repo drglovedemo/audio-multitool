@@ -71,6 +71,7 @@ MANUAL_OTHER = 'Instálalo con el gestor de paquetes de esta computadora.'
 # ----- progress -----
 JOB_TITLE = 'Instalar {unit}'
 JOB_TITLE_UPDATE = 'Actualizar {unit}'
+STATUS_CONNECTING = 'Conectando…'
 STATUS_DOWNLOADING = 'Descargando… {done} de {total} MB'
 STATUS_DOWNLOADING_SIZE_UNKNOWN = 'Descargando… {done} MB'
 STATUS_CHECKING = 'Revisando la descarga…'

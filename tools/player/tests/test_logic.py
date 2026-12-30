@@ -425,3 +425,19 @@ def test_play_after_the_last_song_was_removed_starts_the_list_again():
     assert queue.resume() == 0
     queue.remove([0, 1])
     assert queue.resume() is None
+
+
+@pytest.mark.parametrize('shuffle', [False, True])
+def test_a_dj_set_plays_in_its_own_order_also_with_shuffle_on(shuffle):
+    queue = Queue(random.Random(4))
+    old, chosen = songs(12), songs(20)
+    queue.add(old)
+    queue.select(3)
+    queue.set_shuffle(shuffle)
+    queue.play_next(chosen)
+    queue.select(next(n for n, song in enumerate(queue.tracks) if song is chosen[0]))
+    queue.keep_in_order(chosen)
+    order = queue.play_order()
+    first = next(n for n, song in enumerate(order) if song is chosen[0])
+    assert all(a is b for a, b in zip(order[first:], chosen))
+    assert len(order) == 32 and queue.shuffle == shuffle

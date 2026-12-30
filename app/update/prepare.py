@@ -337,6 +337,7 @@ def prepare(release: releases.Release, copy: Copy, *, web, cancel, report=lambda
     try:
         archive = work / 'download.zip'                 # the app's own name, never one from the internet
         log(texts.LOG_SOURCE.format(file=release.file, url=release.url))
+        report(None, texts.STEP_CONNECTING)
         actual = web.save(release.url, archive, _progress(report), cancel)
         report(86, texts.STEP_CHECKING)
         if actual.lower() != release.sha256.lower():

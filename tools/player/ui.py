@@ -133,6 +133,7 @@ class PlayerTab(QWidget):
         self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
         self._open_requests = deque()
         self._opened: list = []             # the songs of the last selection opened from Explorer/Finder (V5.3)
+        self._set: list = []                # the songs of the DJ set that was sent last (BPM & Key)
         self._volume_timer = QTimer(self)
         self._volume_timer.setSingleShot(True)
         self._volume_timer.setInterval(400)
@@ -470,6 +471,11 @@ class PlayerTab(QWidget):
         music goes on with the others, then where it was (``Queue.play_next``); otherwise they join the end of the list."""
         self.load(paths, play_now=now)
 
+    def play_set(self, paths):
+        """A DJ set (BPM & Key): plays now, in exactly this order, then the music goes on where it was. It takes the place
+        of the set that was sent before, so a set that was changed and played again is not in the list twice."""
+        self.load(paths, play_now=True, as_set=True)
+
     def open_files(self, paths, more: bool = False):
         """Songs the computer asked the app to open (Explorer/Finder; through the window, V5.1). The first plays at once
         and the rest queue after it. ``more``: the rest of the same selection, arriving late (V5.3): they join that
@@ -491,7 +497,7 @@ class PlayerTab(QWidget):
             self._opened = []
             self.load(paths, play_now=True, opened='first')
 
-    def load(self, paths, play_now: bool = False, opened: str | None = None):
+    def load(self, paths, play_now: bool = False, opened: str | None = None, as_set: bool = False):
         """Read the songs in the background, then put them in the list (at the end, or, with
         ``play_now``, right after the playing song, and start the first of them)."""
         self._say(texts.READING)
@@ -499,7 +505,7 @@ class PlayerTab(QWidget):
         def finished(found):
             if opened and not self._open_requests:  # the window closed during the read
                 return
-            self._loaded(found, play_now, opened)
+            self._loaded(found, play_now, opened, as_set)
             next_open()
 
         def failed(error):
@@ -517,7 +523,7 @@ class PlayerTab(QWidget):
                              lambda job: logic.load_many(paths, job.token),
                              on_done=finished, on_failed=failed, ask_before_close=False)
 
-    def _loaded(self, found, play_now: bool = False, opened: str | None = None):
+    def _loaded(self, found, play_now: bool = False, opened: str | None = None, as_set: bool = False):
         if found is None:
             return
         tracks, notes = found
@@ -554,6 +560,10 @@ class PlayerTab(QWidget):
             # the play command goes out before the list is redrawn (v.8.6.1: at 2,000 songs the first sound of a song
             # opened from Explorer waited ~0.5 s for the list)
             self.play_row(next(i for i, t in enumerate(self.queue.tracks) if t is tracks[0]))
+            if as_set:
+                self.queue.keep_in_order(tracks)
+                old, self._set = {id(t) for t in self._set}, tracks
+                self.queue.remove([i for i, t in enumerate(self.queue.tracks) if id(t) in old])
         else:
             self.queue.add(tracks)
         self._show_added(before, tracks)

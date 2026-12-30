@@ -28,7 +28,8 @@ CANCELLED_RMS = 3e-3     # a mono mix this quiet: maybe the left and right sides
 AUTOMATIC = 'Automatic'
 RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
           '80–160': (80, 160), '90–180': (90, 180)}
-DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name'}      # key_style: how Save to tags writes a key (tagging.py)
+# key_style: how Save to tags writes a key (tagging.py); set_made: a DJ set was made once (no invitation any more)
+DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False}
 
 # Key names as DJ software writes them, and the Camelot wheel (1A–12A minor, 1B–12B major).
 MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -54,9 +55,15 @@ def save_options(**values):
 
 
 def shown_key(key: str) -> str:
-    """A key as the page shows it: "A minor" → "A menor" in Spanish (the key itself is kept in English)."""
+    """A key as the page shows it: "A minor" → "La menor" in Spanish (the key itself is kept in English)."""
     note, _, mode = key.partition(' ')
-    return f'{note} {texts.KEY_MODES.get(mode, mode)}' if mode else key
+    return f'{texts.NOTE_NAMES.get(note, note)} {texts.KEY_MODES.get(mode, mode)}' if mode else key
+
+
+def short_key(key: str) -> str:
+    """The same, short: "A minor" → "Am", in Spanish "Lam"."""
+    note, _, mode = key.partition(' ')
+    return texts.NOTE_NAMES.get(note, note) + ('m' if mode == 'minor' else '') if mode else key
 
 
 def key_name(tonic: int, minor: bool) -> str:

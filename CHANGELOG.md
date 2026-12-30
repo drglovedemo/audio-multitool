@@ -12,6 +12,26 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.26.0 — 30 December 2026
+
+- **New: DJ sets, in BPM & Key.** **Make a DJ set…** puts the selected songs, or all of them, in a good order for mixing: keys that fit,
+  small steps in tempo, slow to fast. Between every two songs it says how the change will be, good, possible or hard, and why
+  ("same key, +2 BPM").
+  - Drag songs to move them, **pin** the ones that must stay, take songs out, and **Order again** any time. **Undo** takes back every step.
+  - **Swap…** shows which songs fit better in one place, from the set and from the rest of your list.
+  - A song whose BPM the app is not sure of shows both speeds (87 or 174): click the right one. Songs without a BPM or key are not left
+    out silently: they wait at the end of the list, with the reason, and can be dragged in.
+  - **Play the set** plays it in the Player in exactly this order, also with shuffle on. Double-click a song to begin there.
+  - Your files stay as they are.
+- **The small arrow on the Player's button in the side menu turns like a folder's arrow:** it points right, and down while its menu is
+  open. Its color under the mouse no longer flickers through other shades (Monochrome, Jukebox and Tracker 87), and it stays easy to
+  see in Playlist 98 and Two-ink print.
+- **Fixed: installing ffmpeg could stand at 0% for minutes, and Cancel seemed to hang.** On a network whose IPv6 does not work, the app
+  waited half a minute for every address that never answers. Now it tries the next one after a moment and uses the first that answers.
+  It says "Connecting…" until the download begins, and Cancel works at once. The same for the app's own updates and cover pictures.
+- **In Spanish, keys have their Spanish names** in BPM & Key: La menor, Fa# menor, Sib mayor. The Camelot codes (8A) stay the same, and
+  so does what Save to tags writes, because DJ programs read those.
+
 ## v.8.25.3 — 30 December 2026
 
 - **Text is sharper and a little sturdier on Windows.** On usual screens some lines of the letters fell between two rows of pixels and

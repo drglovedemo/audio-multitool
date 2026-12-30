@@ -76,7 +76,7 @@ class UpdatesBox(SettingRow):
         running = state == runner.RUNNING
         job = updates.job
         if running and job is not None:
-            self.status.setText(job.message or texts.STEP_DOWNLOADING_SIZE_UNKNOWN.format(done=0))
+            self.status.setText(job.message or texts.STEP_CONNECTING)
             set_role(self.status, 'dim')
             if job.progress is None:
                 self.bar.setRange(0, 0)

@@ -322,8 +322,8 @@ class ButtonLayout(QObject):
     def fit(self):
         """After buttons got other words, appeared or went: the rows look again what has room."""
         for line in self.narrow:
-            if self.shown == LAYOUT_TOP:
-                self.top.spare = self._spare()
+            if self.shown == LAYOUT_TOP or line.row is self.foot:      # the row with the main button
+                line.row.spare = self._spare()
             line.fit()
 
     # ----- Minimal's menus -----

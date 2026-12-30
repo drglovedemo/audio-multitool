@@ -89,7 +89,7 @@ def test_only_the_songs_that_mix_are_shown(tab):
 
     # Copy, CSV, Play and Remove take what is shown, and say so; also after sorting.
     tab.table.sortByColumn(ui.BPM, Qt.SortOrder.DescendingOrder)
-    assert len(shown(tab)) == 4 and tab.copy_button.text() == texts.COPY_COUNT.format(count=4)
+    assert len(shown(tab)) == 4 and tab.copy_button.text() in (texts.COPY_COUNT.format(count=4), f'{texts.COPY_SHORT} (4)')
     assert tab.scope.text() == texts.SCOPE_SHOWN.format(count=4) and tab.scope.isVisible()
     tab.copy_results()
     assert len(QApplication.clipboard().text().splitlines()) == 5 and texts.COPIED_SHOWN in tab.status.text()
@@ -103,7 +103,7 @@ def test_only_the_songs_that_mix_are_shown(tab):
     assert len(shown(tab)) == 6 and not tab.mix_bar.isVisible()
     assert [folder.isExpanded() for folder in tab.table.groups()] == [False, False, True]     # as they were
     assert not any(folder.isHidden() for folder in tab.table.groups())
-    assert tab.copy_button.text() == texts.COPY_COUNT.format(count=6)
+    assert tab.copy_button.text() in (texts.COPY_COUNT.format(count=6), f'{texts.COPY_SHORT} (6)')
 
 
 @pytest.mark.gui

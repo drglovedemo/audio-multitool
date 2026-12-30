@@ -56,6 +56,8 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   font has no 500). In a skin's own rules write `{weight(400)}` / `{weight(500)}` (`core/skins/base.py`) for plain and slightly stronger words.
 - **Lists:** a cell's words start and end 8 px inside their column, exactly under the header's; numbers line up on the
   right and so does their header. An icon in a button stands 6 px before its words.
+- **A DJ set's changes** (v.8.26.0): they belong to two songs, so they stand between them: the last column is half a row lower, a small
+  bracket holds the two rows. Always sign + word + reason (✓ Good, ≈ Possible, ⚠ Hard; Lucide icons), a tint only for Hard.
 - **Moving rows by hand** (v.8.20.0): a 2 px teal line where they will go, starting at that folder's indent, and a small tag (panel,
   1 px border) beside the mouse with the song's name or "3 songs". The rows themselves stay put until let go.
 - **The Player's list** (v.8.21.0): playing = the panel 10 % towards the playing colour, always lighter than a selected row. Songs that
@@ -72,7 +74,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   whole (a page, the Player's big view, the side menu) goes over straight into the new look, never through an empty moment
   (v.8.13.1). What folds open is uncovered from the top (`core/unfold.py`), a folder's rows too (`core/rowfold.py`); nothing
   in it or around it is squeezed or moves back on the way (v.8.25.1). A folder's arrow: › closed, down open, a light ground
-  under the mouse.
+  under the mouse. The sidebar's small arrow too: down while its menu is open (`widgets.MenuArrow`, v.8.26.0).
 - **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
   `widgets.button(..., icon='add_file')`). No emoji, no unicode glyphs as icons.
 
@@ -83,6 +85,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 | Download | links in, files out | empty, links pasted, downloading, failed row, done |
 | Library & Tags | edit tags and covers | empty, rows, selection (1 / several), unsaved, saved, failed, long file name |
 | Convert / BPM & Key | batch work on files | empty, queued, running %, done, failed, missing ffmpeg |
+| DJ set (in BPM & Key) | order songs for mixing | empty, one song, all fine, unsure, not placed, clash, 200+, long names, file gone, Swap open |
 | Player | listen | nothing playing, playing, paused, big view, mini player, EQ folded/unfolded |
 | Settings, setup, dialogs | set up once | groups, fold-outs, program missing, error text |
 

@@ -206,21 +206,23 @@ def test_the_main_button_is_reckoned_to_the_pixel(mac_letters, tab):
 def test_a_narrow_top_bar_says_it_shorter_before_icons_stand_alone(tab):
     """Play and Open folder become icons first; the others, whose icons say less, get shorter words and only then none."""
     choose(tab, 'top')
-    short = [texts.COPY_SHORT + ' (2)', texts.SAVE_SHORT + ' (2)', texts.SAVE_PLAYLIST_SHORT, texts.SAVE_TAGS_SHORT + ' (2)']
-    full = [texts.COPY_COUNT.format(count=2), texts.SAVE_COUNT.format(count=2), texts.SAVE_PLAYLIST,
+    short = [texts.SET_SHORT + ' (2)', texts.COPY_SHORT + ' (2)', texts.SAVE_SHORT + ' (2)', texts.SAVE_PLAYLIST_SHORT,
+             texts.SAVE_TAGS_SHORT + ' (2)']
+    full = [texts.MAKE_SET_COUNT.format(count=2), texts.COPY_COUNT.format(count=2), texts.SAVE_COUNT.format(count=2), texts.SAVE_PLAYLIST,
             texts.SAVE_TAGS_COUNT.format(count=2)]
-    plain, others = tab.buttons.groups.results[:2], tab.buttons.groups.results[2:]
+    plain = tab.buttons.groups.plain
+    others = [b for b in tab.buttons.groups.results if b not in plain]
     seen = []
     for width in range(3000, 600, -50):
         tab.resize(width, 800)
         settle(tab)
         words = [b.text() for b in others]
-        assert words in (full, short, [''] * 4), width
+        assert words in (full, short, [''] * 5), width
         assert words == full or not any(b.text() for b in plain), width
         if words != full:
             assert [b.toolTip().split('\n')[0] for b in others] == full        # the full words are never lost
         seen.append(words)
-    assert full in seen and short in seen and [''] * 4 in seen
+    assert full in seen and short in seen and [''] * 5 in seen
 
 
 def test_the_side_column_needs_room(tab):

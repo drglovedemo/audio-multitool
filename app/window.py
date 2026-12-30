@@ -8,20 +8,20 @@ import traceback
 from contextlib import nullcontext
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QAccessible, QCursor, QFont, QFontMetrics, QGuiApplication
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
-                               QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 import core
-from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme, unfold
+from core import applog, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme, unfold
 from core.bus import Bus
 from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
 from core import texts as core_texts
-from core.widgets import add_shortcut, glyph_icon, label, opens_menu, page, tab_focus
+from core.widgets import MenuArrow, add_shortcut, glyph_icon, label, opens_menu, page, tab_focus
 
 from . import dialogbar, focus, keys_window, launch, lostsongs, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
@@ -137,7 +137,7 @@ class Navigator(QObject):
         self.buttons: list[QPushButton] = []
         self.titles: list[str] = []
         self.narrow = False                     # only the icons show (app/sidemenu.py)
-        self.menu_buttons: dict[int, QToolButton] = {}
+        self.menu_buttons: dict[int, MenuArrow] = {}
         self._menus: dict[int, object] = {}
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
         self.blend_with: list[QWidget] = []     # change together with the page (the page title)
@@ -196,16 +196,9 @@ class Navigator(QObject):
     def _add_menu_button(self, item: QPushButton, index: int, title: str, menu, menu_label: str):
         inside = QHBoxLayout(item)
         inside.setContentsMargins(0, 0, 6, 0)
-        arrow = QToolButton(item)
-        arrow.setProperty('navmenu', True)
-        arrow.setCursor(Qt.CursorShape.PointingHandCursor)
-        tab_focus(arrow)
-        def draw_arrow(_open=None):             # on the open page's own colour, a skin may need another one
-            colour = theme.PALETTE['nav_arrow'] if item.isChecked() else theme.PALETTE['nav_quiet']
-            arrow.setIcon(QIcon(icons.line_icon('chevron_down', colour, 16)))
-        theme.bind(arrow, draw_arrow)
-        item.toggled.connect(draw_arrow)
-        arrow.setIconSize(QSize(16, 16))
+        # on the open page's own colour, a skin may need another one
+        arrow = MenuArrow(lambda: theme.PALETTE['nav_arrow' if item.isChecked() else 'nav_quiet'], item)
+        item.toggled.connect(arrow.redraw)
         arrow.setToolTip(menu_label or texts.NAV_MORE)
         arrow.setAccessibleName(texts.NAV_MORE_NAME.format(title=title, what=(menu_label or texts.NAV_MORE).lower()))
         opens_menu(arrow, lambda: self.show_menu(index))
@@ -236,6 +229,7 @@ class Navigator(QObject):
             popup.deleteLater()
             return
         below = self.buttons[index] if self.narrow else arrow
+        arrow.follow(popup)
         popup.popup(below.mapToGlobal(below.rect().bottomLeft()))
 
     def _open_menu_entry(self, index, action):
@@ -492,6 +486,7 @@ class MainWindow(QMainWindow):
         self.bus.receiver = self.route_files
         self.bus.offers = self.takes_files
         self.bus.play.connect(self.route_play)
+        self.bus.play_set.connect(self.route_set)
         # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
         # tag reading started with the app and froze the window for 100-300 ms. The settings note follows "Ready".
         self._programs_missing: list | None = None      # the start-up check's answer, once it came
@@ -823,12 +818,19 @@ class MainWindow(QMainWindow):
 
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
-        handler = getattr(self.tool_widget('player'), 'play_files', None)
+        self._to_player('play_files', paths, now)
+
+    def route_set(self, paths: list):
+        """BPM & Key's "Play the set": the songs play in exactly this order."""
+        self._to_player('play_set', paths)
+
+    def _to_player(self, call: str, *given):
+        handler = getattr(self.tool_widget('player'), call, None)
         if handler is None:
             self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONG, error=True)
             return
         try:
-            handler(paths, now)
+            handler(*given)
         except Exception:
             self.sink.write(traceback.format_exc())
 

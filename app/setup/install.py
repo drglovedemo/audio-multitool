@@ -38,13 +38,13 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urljoin, urlparse
 
-from core import programs, proc, system
+from core import net, programs, proc, system
 from core.errors import MultitoolError, ProcessFailed, ToolMissing
 
 from . import sources, texts
 
 CHUNK = 256 * 1024
-TIMEOUT_S = 30                      # seconds without an answer before a connection counts as lost
+TIMEOUT_S = 30                      # seconds until a connection must stand, and without an answer before it counts as lost
 MAX_BYTES = 400 * 1024 * 1024       # far above any of these downloads (ffmpeg for Windows is ~115 MB)
 MAX_TEXT = 1024 * 1024              # checksum files are a few kB
 RUN_TIMEOUT_S = 120                 # a first start can be slow while a virus scanner looks at the new program
@@ -69,7 +69,7 @@ class SetupFailed(MultitoolError):
 
 # ---------- the internet ----------
 
-class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+class _HttpsOnlyRedirects(net.Redirects):
     """Follows redirects only to https addresses (a download must never continue over plain http)."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -119,24 +119,24 @@ def _refused(url: str, error: urllib.error.HTTPError) -> SetupFailed:
 
 
 class Web:
-    """The internet as the installer uses it: https only, certificates always checked. The tests use a fake with the
-    same three methods instead."""
+    """The internet as the installer uses it: https only, certificates always checked, no waiting for addresses that
+    lead nowhere (``core.net``). ``cancel`` (its ``check()``) is looked at all the while, also while connecting and
+    waiting for an answer. The tests use a fake with the same three methods instead."""
 
     def __init__(self):
-        https = urllib.request.HTTPSHandler(context=system.ssl_context())
-        self._follow = urllib.request.build_opener(https, _HttpsOnlyRedirects())
-        self._stay = urllib.request.build_opener(https, _NoRedirects())
+        context = system.ssl_context()
+        self._follow = net.opener(context, _HttpsOnlyRedirects())
+        self._stay = net.opener(context, _NoRedirects())
 
-    def _open(self, opener, url: str):
+    def _open(self, opener, url: str, cancel=None):
         if urlparse(url).scheme != 'https':
             raise SetupFailed(texts.NOT_HTTPS.format(host=_host(url)))
-        request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
-        return opener.open(request, timeout=TIMEOUT_S)
+        return opener.open(net.Request(url, agent=USER_AGENT, cancel=cancel), timeout=TIMEOUT_S)
 
-    def pin(self, url: str) -> str:
+    def pin(self, url: str, cancel=None) -> str:
         """Where a "latest" address leads (its first redirect: the exact version), or the address itself."""
         try:
-            response = self._open(self._stay, url)
+            response = self._open(self._stay, url, cancel)
         except urllib.error.HTTPError as error:
             location = error.headers.get('Location') if error.code in REDIRECTS else None
             error.close()
@@ -148,10 +148,10 @@ class Web:
         response.close()
         return url
 
-    def text(self, url: str) -> str:
+    def text(self, url: str, cancel=None) -> str:
         """A small text file, such as a checksum list."""
         try:
-            with self._open(self._follow, url) as response:
+            with self._open(self._follow, url, cancel) as response:
                 data = response.read(MAX_TEXT + 1)
         except urllib.error.HTTPError as error:
             error.close()
@@ -165,11 +165,11 @@ class Web:
 
     def save(self, url: str, path: Path, progress, cancel) -> str:
         """Download ``url`` into ``path`` and return its SHA-256 (hex). ``progress(done_bytes, total_bytes or None)``
-        after each piece; ``cancel.check()`` between pieces. Raises SetupFailed for anything that goes wrong."""
+        after each piece. Raises SetupFailed for anything that goes wrong."""
         digest = hashlib.sha256()
         done = 0
         try:
-            with self._open(self._follow, url) as response:
+            with self._open(self._follow, url, cancel) as response:
                 length = response.headers.get('Content-Length', '')
                 total = int(length) if length.isdigit() else None
                 if total is not None and total > MAX_BYTES:
@@ -432,11 +432,11 @@ class _Progress:
             self.report(percent, message)
 
 
-def _release_file(web, download, publisher: str) -> tuple[str, str, str | None]:
+def _release_file(web, download, publisher: str, cancel) -> tuple[str, str, str | None]:
     """A GitHub release (API address) → (download address, file name, the SHA-256 GitHub lists for it or None)."""
     problem = SetupFailed(texts.NO_RELEASE_FILE.format(publisher=publisher, pattern=download.asset))
     try:
-        release = json.loads(web.text(download.url))
+        release = json.loads(web.text(download.url, cancel))
     except ValueError as error:
         raise problem from error
     assets = release.get('assets') if isinstance(release, dict) else None
@@ -461,11 +461,12 @@ def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, ind
     """Steps 1-5 for one download; returns {program: checked file in the temporary folder}. ``have``: versions of the
     app's own copies; nothing is downloaded when they already are the one offered."""
     unit = texts.UNIT_NAMES[unit_key]
+    progress.report(None, texts.STATUS_CONNECTING)      # until the first piece of the download is here
     if download.asset:                              # a GitHub release: its file and checksum come from GitHub's list
-        pinned, file, expected = _release_file(web, download, publisher)
+        pinned, file, expected = _release_file(web, download, publisher, cancel)
         home = 'github.com'
     else:
-        pinned = web.pin(download.url)
+        pinned = web.pin(download.url, cancel)
         file, expected, home = posixpath.basename(urlparse(pinned).path), None, _host(download.url)
     if urlparse(pinned).scheme != 'https':
         raise SetupFailed(texts.NOT_HTTPS.format(host=_host(download.url)))
@@ -478,7 +479,7 @@ def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, ind
         return {}
     log(texts.LOG_SOURCE.format(file=file, url=pinned))
     if not download.asset:
-        expected = published_sha256(web.text(download.checksum_url(pinned)), file)
+        expected = published_sha256(web.text(download.checksum_url(pinned), cancel), file)
     if not expected:
         raise SetupFailed(texts.NO_CHECKSUM.format(publisher=publisher, file=file))
     cancel.check()

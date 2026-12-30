@@ -58,6 +58,9 @@ SAME_IN_SPANISH = {
     'tools.analyzer.texts.CSV_HEADER[1]',
     'tools.analyzer.texts.CSV_HEADER[3]',
     'tools.analyzer.texts.DETAILS_SUMMARY', # only the song's name and what happened to it
+    'tools.analyzer.texts.SET_LENGTH_HOURS', 'tools.analyzer.texts.SET_LENGTH',     # "1 h 14 min"
+    'tools.analyzer.texts.SETSAVE_COLUMNS[0]', 'tools.analyzer.texts.SETSAVE_COLUMNS[3]',
+    'tools.analyzer.texts.SET_COLUMNS[0]', 'tools.analyzer.texts.SET_COLUMNS[2]',        # "#", "BPM"
     'core.texts.ENCODE_CHANGED',            # only the field names and the numbers
 }
 

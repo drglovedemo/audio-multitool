@@ -20,7 +20,7 @@ LIGHT = {
     'caption_close': '#b3261e',
     'vfd_glass': '#6688bb', 'vfd_edge': '#6688bb', 'vfd_hover': '#5875a1', 'vfd_text': '#000000', 'vfd_dim': '#0a1a33',
     'vfd_track': '#4b658a', 'vfd_alert': '#3c0f0a',
-    'key_ink': '#000000', 'nav_ink': '#000000', 'nav_arrow': '#000000', 'stripe': '#b0b0b0', 'key_face': '#aaaaaa',
+    'nav_spot': '#9c9c9c', 'key_ink': '#000000', 'nav_ink': '#000000', 'nav_arrow': '#000000', 'stripe': '#b0b0b0', 'key_face': '#aaaaaa',
     'fader': '#405676',
 }
 DARK = {
@@ -36,7 +36,7 @@ DARK = {
     'vfd_glass': '#ffffff', 'vfd_edge': '#ffffff', 'vfd_hover': '#dde3ec', 'vfd_text': '#0a3a78', 'vfd_dim': '#1b5aa5',
     'vfd_track': '#bfccdc', 'vfd_alert': '#a82a14',
     'key_ink': '#ffffff', 'nav_ink': '#000022', 'nav_arrow': '#000022', 'nav_ground': '#ffffff', 'nav_text': '#0a3a78',
-    'nav_quiet': '#0a3a78', 'nav_hover': '#cfe0f5', 'stripe': '#0050a0', 'key_face': '#0055aa', 'fader': '#ff8e0d',
+    'nav_quiet': '#0a3a78', 'nav_hover': '#cfe0f5', 'nav_spot': '#cfe0f5', 'stripe': '#0050a0', 'key_face': '#0055aa', 'fader': '#ff8e0d',
 }
 
 
@@ -82,7 +82,6 @@ QFrame#NavMarker {{ {'border: none;' if dark else sunk(p['nav_active'])} }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {p['nav_ink']}; }}
 QPushButton[nav="true"]:focus {{ border: 2px solid {p['nav_text']}; }}
 QToolButton[navmenu="true"]:focus {{ border-color: {p['nav_text']}; }}
-QToolButton[navmenu="true"]:hover {{ background: {p['nav_hover']}; }}
 QLabel[role="version"] {{ color: {p['nav_text']}; }}
 QLabel[role="version"][open="true"] {{ color: {p['nav_ink']}; }}
 QLabel[role="title"], QLabel#SongTitle {{ font-size: 20pt; }}

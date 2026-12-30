@@ -478,6 +478,13 @@ class Queue:
             self._shuffled.insert(at, tracks[0])
             self._scatter(tracks[1:], after=tracks[0])
 
+    def keep_in_order(self, tracks) -> None:
+        """A DJ set, whose first song plays now: its songs come one after the other, also with shuffle on (the others
+        after them)."""
+        if self.shuffle:
+            inside = {id(t) for t in tracks}
+            self._shuffled = [*tracks, *(t for t in self._shuffled if id(t) not in inside)]
+
     def bring_next(self, tracks) -> None:
         """Songs already in the list play right after the current one, in this order. With shuffle on only the shuffled
         order changes; the list stays as it is."""

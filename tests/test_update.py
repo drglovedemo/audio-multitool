@@ -240,7 +240,7 @@ class ShakyWeb:
             raise self.error()
         return result
 
-    def text(self, url):
+    def text(self, url, cancel=None):
         return self._try('[]')
 
     def save(self, url, path, progress, cancel):

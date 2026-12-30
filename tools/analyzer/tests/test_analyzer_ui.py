@@ -18,6 +18,7 @@ pytestmark = pytest.mark.gui
 def tab(qtbot, isolated_settings, monkeypatch):
     monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
     ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    logic.save_options(set_made=True)           # (the invitation to a first DJ set: test_setview.py)
     widget = ui.AnalyzerTab(ctx)
     qtbot.addWidget(widget)
     return widget

@@ -1027,3 +1027,24 @@ def test_a_long_or_ampersand_output_name_fits_the_key(make_tab):
     tab._outputs = [(b'bo', 'Bang & Olufsen')]
     tab.choose_output(b'bo', 'Bang & Olufsen')
     assert tab.output_button.text() == 'Bang && Olufsen'            # shows as "Bang & Olufsen", "&" is no shortcut
+
+
+def test_a_dj_set_plays_in_order_and_takes_the_place_of_the_one_before(qtbot, make_tab, tmp_path):
+    folder = tmp_path / 'Music'
+    folder.mkdir()
+    names = ['old', 'c', 'a', 'b', 'd']
+    for name in names:
+        make_tone(folder / f'{name}.mp3', seconds=1.0)
+    files = {name: folder / f'{name}.mp3' for name in names}
+    tab = make_tab(seconds=5.0)
+    tab.play_files([files['old']], True)
+    qtbot.waitUntil(lambda: playing_title(tab) == 'old', timeout=20000)
+    tab.queue.set_shuffle(True)
+    tab.play_set([files[name] for name in 'cab'])
+    qtbot.waitUntil(lambda: playing_title(tab) == 'c', timeout=20000)
+    assert titles(tab) == ['old', 'c', 'a', 'b']
+    assert [track.title for track in tab.queue.play_order()] == ['c', 'a', 'b', 'old']
+    tab.play_set([files[name] for name in 'dbc'])                # changed, and sent again: not in the list twice
+    qtbot.waitUntil(lambda: playing_title(tab) == 'd', timeout=20000)
+    assert titles(tab) == ['old', 'd', 'b', 'c']
+    assert [track.title for track in tab.queue.play_order()] == ['d', 'b', 'c', 'old'] and tab.queue.shuffle

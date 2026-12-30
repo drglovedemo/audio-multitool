@@ -119,7 +119,8 @@ ffmpeg took 710 ms vs 55 ms. Next step if still slow: read `startup-times.log` a
   thread, all three programs at once (`program_report()`), showing "Checking…" meanwhile.
   Before this, start-up took 1.5 s warm and 4–5 s cold, mostly waiting for yt-dlp.
 - The Settings file list (`refresh()`) is also only filled when the page is shown.
-- `urllib.request` is imported inside `downloader.logic.fetch()`, not at the top (~30 ms).
+- `core.net` (it brings `urllib.request`, ~30 ms) is imported inside `downloader.logic.fetch()` and by the installer, never at the top
+  of a file that the start loads.
 - `theme.app_icon()` is `@functools.cache`d (it was drawn 3 times).
 - Building the other tool pages lazily was measured: only ~40 ms gain, not worth the risk.
   **Re-measured v.8.6.1 (Windows, offscreen, 7 runs each):** building only the first page before `show()`
@@ -813,6 +814,15 @@ after, then publishes it: a new file in Tagged, the app's own file in place, or 
 `Saved.own` says so, and both pages name it before (the question) and after (status, row). `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
 Library & Tags (`logic.save_track`) and BPM & Key (`tagging.save_one`).
 
+### `core/net.py` (v.8.26.0)
+`opener(context).open(Request(url, agent=, cancel=), timeout=)`: urllib with its own way to connect. Python tries a site's
+addresses one after another, each for the whole time limit (IPv6 that leads nowhere: a minute per connection, six connections
+for ffmpeg). Here they race as in RFC 8305: the next address starts 250 ms after the last, or at once when that one failed, the
+two kinds in turn, first one that connects wins. `timeout` is the limit for the look-up and all addresses together, then for a
+silence. `cancel.check()` is asked every 0.1 s in every phase; the name look-up cannot be stopped, so it runs on a thread that
+nobody waits for any more. The certificate is checked against the name, as always. Used by `app.setup.install.Web` (also the
+app's own updates) and the cover pictures of Download. yt-dlp and ffmpeg are programs of their own and connect their own way.
+
 ### `core/bus.py`
 `Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.
 **V4.2 (UX-20): a send can be refused.** `bus.receiver` (the window's `route_files`) hands the files over and returns None
@@ -825,7 +835,8 @@ V3.55: `Bus.play(paths, now)` signal and `play_files(paths, now=True)`: a tool's
 button. It drops paths that no longer exist and **returns them**, so the tool can say so; `play_note(paths, missing,
 now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
 (moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
-switching pages. Tools never import the Player; only the Bus connects them.
+switching pages. Tools never import the Player; only the Bus connects them. v.8.26.0: `play_in_order(paths)` / `Bus.play_set` for a DJ
+set (`window.route_set` → the Player's `play_set`): exactly this order, also with shuffle on.
 
 ### `core/sendto.py` (v.8.10.0): "Send to ▸" in the lists' right-click menus
 `add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`

@@ -47,8 +47,9 @@ REPORTS = 'Reports'
 ARTWORK = 'Artwork'
 ALBUMS = 'Albums'
 PLAYLISTS = 'Playlists'
+DJ_SETS = 'DJ Sets'
 ORIGINALS = 'Originals backup'      # old versions of changed originals that could not go to the Recycle Bin
-SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS, PLAYLISTS,
+SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS, PLAYLISTS, DJ_SETS,
               ORIGINALS)
 
 MANIFEST = '.multitool-manifest.json'

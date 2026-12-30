@@ -72,7 +72,7 @@ settings.json (no admin rights, no winget/Homebrew), not into the app's zip. Eng
 packaged check) and opens `SetupWindow` if `core.programs.missing()` lists anything. Installs are background jobs
 (`app/setup/runner.py`, tool "Setup" in Activity), one per group. `app/setup/install.py` (no Qt): pin the "latest"
 address to the exact version (first redirect, same site, https), read that version's published SHA-256, download into a
-hidden `.setup-…` folder inside `programs` (certificates checked with `system.ssl_context`, at most 400 MB), compare,
+hidden `.setup-…` folder inside `programs` (`core.net`: IPv6 and IPv4 race, certificates checked with `system.ssl_context`; at most 400 MB), compare,
 take only the needed program out of the zip under the app's own name, `chmod 755` (Mac), check the publisher's signature
 (Mac ffmpeg), start it with its version option, then move it in (`os.rename` on Windows, `os.link` on a Mac: both refuse
 to replace a file). A failure or Cancel deletes the temporary folder and anything this install already moved in.
