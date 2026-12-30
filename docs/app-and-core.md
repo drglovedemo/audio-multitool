@@ -295,7 +295,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
    `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Use the keyboard's media keys* (v.8.10.0,
    `MEDIA_KEYS`, default on; the row is hidden on a Mac). *Cover on the Player page*
-   (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does), Rows in the Player's list (v.8.23.0: compact, roomy; `folder_rows`).
+   (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does), Rows in the Player's list (v.8.23.0: compact, roomy; `folder_rows`, and `row_cover` back to None: `choose_rows`).
    *Animations* (V5.2,
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
    *Close button keeps the app running in the tray* (`close_to_tray`) and *Start with Windows* (Windows only; `start_note`
@@ -448,7 +448,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   `WHEN`/`MONTHS` for "checked 11 December, 14:02"); Spanish in `texts_es_mx.py` (v.8.4.0).
 - `releases.py` (no Qt): `RELEASES_API` (list, pre-releases included), `version_key`/`newer` (hundredths), `this_system()`
   ('windows', 'mac' on Apple silicon, else None), `asset_name`, `Release`, `parse`/`newest` (drafts, odd tags, missing
-  zip or `digest` skipped), `due(last, now)` (once a day; a check "in the future" counts as due).
+  zip or `digest` skipped), `due(last, now)` (a day unless told otherwise; a check "in the future" counts as due).
 - `prepare.py` (no Qt): `this_copy()` (the folder holding the .exe, or the .app; None for source), `cannot_write`,
   `GitHub` (list + downloads from the app's release addresses only, through `app.setup.install.Web`), `Folder` (testing:
   `AUDIO_MULTITOOL_UPDATE_SOURCE`), `check`, `prepare` (temporary `.Audio Multitool-update-…` next to the app, SHA-256,
@@ -459,8 +459,8 @@ Every control, attribute name and text of before is kept (tooltips that only exp
 - `runner.py`: `Updates` (QObject): `startup` (confirm + result, then `quiet_check` after 5 s), `check_now`,
   `start_update` (Job, tool "Updates"), `cancel`, `restart_now` → `restart_wanted`, `finish`/`abort_finish`; state
   `idle/checking/current/available/failed/running/ready`; `note` for the bottom bar. Settings keys `update_checked`,
-  `update_found`.
-- `panel.py`: `UpdatesBox`, `ask_restart` (a QMessageBox opened with `open()`: it does not wait).
+  `update_found`, `update_every`, `update_then`, `update_under_way` (v.8.34.0: `get_ready` in the background, `ready_quietly`).
+- `panel.py`: `UpdatesBox`, `setting_rows` (the two drop-downs under it), `RestartStrip`, `ask_restart` (a QMessageBox opened with `open()`: it does not wait).
 - `MainWindow`: `show_update_note` (BottomBar `show_note`/`note_clicked`), `show_updates`, `ask_restart_for_update`,
   `restart_for_update` (start the helper, close like Quit; if the close is refused, stop the helper). Flow and helper
   steps: `docs/packaging.md` section 3.2.

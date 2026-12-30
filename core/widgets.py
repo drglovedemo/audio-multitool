@@ -583,6 +583,8 @@ class ListHeader(QHeaderView):
     def __init__(self, view):
         super().__init__(Qt.Orientation.Horizontal, view)
         self.right: set[int] = set()
+        self.lead: dict[int, int] = {}      # section -> px its words start further right (something stands before them)
+        self._blank = False                 # drawing a section without its words
 
     def setModel(self, model):     # noqa: N802 (Qt's name)
         super().setModel(model)
@@ -607,12 +609,20 @@ class ListHeader(QHeaderView):
 
     def initStyleOptionForIndex(self, option, section):     # noqa: N802 (Qt's name)
         super().initStyleOptionForIndex(option, section)
+        if self._blank:
+            option.text = ''
         if section in self.right:
             option.textAlignment = ALIGN_RIGHT
             option.sortIndicator = option.SortIndicator.None_       # drawn by paintSection: Qt's lies over the words
 
     def paintSection(self, painter, rect, section):     # noqa: N802 (Qt's name)
         painter.save()
+        if lead := self.lead.get(section):
+            self._blank = True
+            super().paintSection(painter, rect, section)
+            self._blank = False
+            painter.setClipRect(rect.adjusted(lead + CELL_PAD, 0, 0, 0))    # (not the second one's own left edge)
+            rect = rect.adjusted(lead, 0, 0, 0)
         super().paintSection(painter, rect, section)
         painter.restore()
         if section not in self.right or not self.isSortIndicatorShown() or self.sortIndicatorSection() != section:

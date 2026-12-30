@@ -9,7 +9,18 @@ SOURCE_COPY = ('Esta copia se ejecuta desde la carpeta del proyecto y se actuali
                'no desde aquí.')
 NO_DOWNLOADS_HERE = 'No hay un Audio Multitool listo para esta computadora, así que aquí no puede actualizarse solo.'
 BUTTON_CHECK = 'Buscar actualizaciones'
-CHECK_TIP = 'Pregunta a GitHub si se publicó un Audio Multitool más nuevo. Todavía no se descarga nada.'
+CHECK_TIP = 'Pregunta a GitHub si se publicó un Audio Multitool más nuevo.'
+
+# ----- the two settings under it -----
+EVERY = 'Buscar actualizaciones por su cuenta'
+EVERY_NOTE = 'Cada cuánto busca la aplicación por su cuenta. “Buscar actualizaciones” siempre funciona.'
+EVERY_CHOICES = {'start': 'Cada vez que se abre', 'day': 'Todos los días', 'week': 'Cada 7 días', 'month': 'Cada mes',
+                 'never': 'Nunca'}
+THEN = 'Cuando hay una actualización'
+THEN_NOTE = ('“Prepararla” la descarga y la prueba en segundo plano, y luego te pide reiniciar. La aplicación nunca se reinicia '
+             'sola.')
+THEN_CHOICES = {'ready': 'Prepararla', 'tell': 'Solo avisarme'}
+
 BUTTON_UPDATE = 'Actualizar'
 UPDATE_TIP = ('Descarga la versión nueva, la revisa y prueba que arranque. Tu configuración, tus programas, tu música y '
               'tu carpeta de salida no se tocan.')
@@ -51,6 +62,8 @@ RESTART_QUESTION = ('La versión {version} está descargada y probada. ¿Reinici
                     'Audio Multitool se cierra y se vuelve a abrir en unos segundos. Si algo sale mal, se regresa la '
                     'versión {old}.')
 BUTTON_LATER = 'Más tarde'
+STRIP_READY = 'La versión {version} está lista. Reinicia cuando te convenga.'
+LATER_TIP = 'Reiniciar ahora se queda en Configuración → General → Actualizaciones.'
 
 # ----- the bottom bar -----
 NOTE_AVAILABLE = 'Nueva versión {version}'
@@ -105,6 +118,8 @@ RESULT_UNKNOWN = 'El paso final terminó de forma inesperada ({code}).'
 LOG_CHECKED = 'Actualizaciones: la versión publicada más nueva es {newest}; esta es {current}.'
 LOG_NOTHING_NEWER = 'Actualizaciones: no hay una versión más nueva para esta computadora (esta es {current}).'
 LOG_CHECK_FAILED = 'Actualizaciones: no se pudo buscar ({reason}).'
+LOG_LATER = 'Actualizaciones: no se pudo preparar la versión {version} en segundo plano ({reason}). La próxima búsqueda lo intenta de nuevo.'
+LOG_ONLY_TOLD = 'Actualizaciones: hay una versión {version}, pero no se puede instalar desde aquí: {reason}'
 LOG_SOURCE = 'Descargando {file} de {url}'
 LOG_RETRY = 'Actualizaciones: no se pudo conectar con GitHub ({reason}); se reintenta en {seconds} s.'
 LOG_GAVE_UP = 'Actualizaciones: no se pudo conectar con GitHub ({reason}); se dejó de intentar tras {tries} intentos.'

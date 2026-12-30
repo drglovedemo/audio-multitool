@@ -32,7 +32,7 @@ from .settings_overview import Overview
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
 from .setup import texts as setup_texts
-from .update.panel import UpdatesBox
+from .update.panel import UpdatesBox, setting_rows
 from .update.runner import Updates
 
 COLUMN_WIDTH = 860         # px: the page's one column (redesign step 4)
@@ -123,8 +123,10 @@ class SettingsPage(QWidget):
                                                   texts.GROUP_ADVANCED))
         for row, words in ((self.language_row, 'language'), (self.updates_box, 'updates'), (self.skin_row, 'skin'),
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
-                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs')):
+                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'), (self.visualizer_row, 'visualizer')):
             overview.also_found_by(row, texts.FIND_WORDS[words])
+        for row in self.update_rows:
+            overview.also_found_by(row, texts.FIND_WORDS['updates'])
         overview.finish()
         overview.refresh()
         ctx.settings.on_change(self._setting_changed)
@@ -158,6 +160,7 @@ class SettingsPage(QWidget):
         # Updates (V7.45): the packaged app updates itself; the source version is updated with git
         self.updates = Updates(ctx, self)
         self.updates_box = group.add(UpdatesBox(self.updates))
+        self.update_rows = [group.add(row) for row in setting_rows(self.updates)]
         self.shortcuts_button = button(texts.SHORTCUTS_SHOW, self.shortcuts_wanted.emit)
         group.add(SettingRow(texts.SHORTCUTS, texts.SHORTCUTS_SETTING_NOTE.format(key=shortcut_text(keys_window.KEY)),
                                  self.shortcuts_button))
@@ -202,6 +205,10 @@ class SettingsPage(QWidget):
         skin_row.outer.addLayout(skins_line)
         group.add(skin_row)
 
+    def choose_rows(self, rows: str):
+        """Compact or roomy rows, also when the grip in the list gave them another size (v.8.33.0)."""
+        self.ctx.settings.update_section('player', folder_rows=rows, row_cover=None)
+
     def _make_player(self, group):
         """What only concerns the Player."""
         ctx = self.ctx
@@ -221,9 +228,14 @@ class SettingsPage(QWidget):
             self.folder_rows.addItem(name, key)
         self.folder_rows.setAccessibleName(texts.FOLDER_ROWS)
         self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
-        self.folder_rows.currentIndexChanged.connect(
-            lambda: self.ctx.settings.update_section('player', folder_rows=self.folder_rows.currentData()))
+        for chosen in (self.folder_rows.currentIndexChanged, self.folder_rows.activated):    # (the one shown can be chosen again)
+            chosen.connect(lambda: self.choose_rows(self.folder_rows.currentData()))
         group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
+        # The bars beside the cover (v.8.35.0, tools/player/visualizer.py; on unless switched off)
+        self.visualizer = Switch(checked=ctx.settings.section('player').get('visualizer') is not False)
+        self.visualizer.setAccessibleName(texts.VISUALIZER)
+        self.visualizer.toggled.connect(lambda on: self.ctx.settings.update_section('player', visualizer=on))
+        self.visualizer_row = group.add(SettingRow(texts.VISUALIZER, texts.VISUALIZER_NOTE, self.visualizer))
         # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
         self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
         self.reopen_list.setAccessibleName(texts.REOPEN_LIST)

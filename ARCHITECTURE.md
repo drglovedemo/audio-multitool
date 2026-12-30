@@ -4,7 +4,7 @@ How the app is organized, so anyone can pick up the work without re-reading all 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.26.0 (30 December 2026).
+Last updated: v.8.35.0 (30 December 2026).
 
 ---
 
@@ -164,8 +164,8 @@ Deliberate design decisions. Don't break them.
   `QApplication`, claim the single copy (`single`), choose the language, build `MainWindow` (tools found by `registry`), show
   it. Only the page shown first is built before `show()`; the others are built one per event-loop turn right after, or at once
   when clicked or sent files (`tool_widget`); tests build every page at once (`build_all()`). After the window is up: check
-  programs (one whose file changed is also tried, 3 s later), the setup window if needed, sweep temp folders, warm up the Player's sound thread, the quiet once-a-day update
-  check. ~0.36 s on the Mac, ~0.7 s on Windows. Step by step and timings: `docs/app-and-core.md` 5.
+  programs (one whose file changed is also tried, 3 s later), the setup window if needed, sweep temp folders, warm up the Player's sound thread, the quiet update
+  check (as often as Settings says; what it finds is made ready in the background). ~0.36 s on the Mac, ~0.7 s on Windows. Step by step and timings: `docs/app-and-core.md` 5.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
 - **Between tools:** "Send to" / "Play" / "Edit tags" go through `core.bus.Bus`.
@@ -179,7 +179,7 @@ Deliberate design decisions. Don't break them.
   a gap. The sound thread ticks only while something plays; the output is closed 1 s after the last song. It plays on the
   system default output or the one chosen (a missing one falls back until it returns). `tools/player/remember.py` keeps the
   list for the next start. The list can be dragged into order, says what is next and follows the playing song (`dragging.py`,
-  `listhead.py`, `follow.py`); File info is `fileinfo.py`. Details: `docs/tools.md` 8.5.
+  `listhead.py`, `follow.py`), its size grip is `rowsize.py`, the bars beside the cover are `visualizer.py`; File info is `fileinfo.py`. Details: `docs/tools.md` 8.5.
 - **Closing:** `MainWindow.quit_app`/`close_again`: pages may refuse (unsaved edits: save, forget, stay), a song being swapped
   is waited for; ffmpeg and yt-dlp end with the app, also after a crash (`core/winjob.py`, Windows).
 

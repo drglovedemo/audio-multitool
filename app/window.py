@@ -485,6 +485,7 @@ class MainWindow(QMainWindow):
         self.bottom_bar.toggle.connect(self.toggle_drawer)
         self.bottom_bar.message_clicked.connect(self.show_message_in_activity)
         content.addWidget(self.bottom_bar)
+        self._content = content
         root.addLayout(content, 1)
         self.setCentralWidget(central)
         titlebar.install(self, self.title_bar, (brand_area,))
@@ -547,6 +548,7 @@ class MainWindow(QMainWindow):
         self.programs_tried.connect(self._programs_started)
         self.ctx.update_program = lambda *args, **more: self.settings_page.installs.update(*args, **more)
         self.update_question = None
+        self.restart_strip = None               # the same question for an update made ready in the background
         self.bottom_bar.note_clicked.connect(self.show_updates)
         QTimer.singleShot(1500, self.sweep_temp_folders)
         self.songs_lost.connect(self.tell_lost_songs)
@@ -686,6 +688,7 @@ class MainWindow(QMainWindow):
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
         made.updates.note_changed.connect(self.show_update_note)
         made.updates.ready.connect(self.ask_restart_for_update)
+        made.updates.ready_quietly.connect(self.show_restart_strip)
         made.updates.restart_wanted.connect(self.restart_for_update)
         self.show_update_note()
         if self._updates_wanted:
@@ -1186,6 +1189,14 @@ class MainWindow(QMainWindow):
         from .update.panel import ask_restart
         self.update_question = ask_restart(self, self.settings_page.updates)
         return self.update_question
+
+    def show_restart_strip(self):
+        from .update.panel import RestartStrip
+        if self.restart_strip is None:
+            self.restart_strip = RestartStrip(self.settings_page.updates)
+            self.restart_strip.hide()
+            self._content.insertWidget(self._content.indexOf(self.bottom_bar), self.restart_strip)
+        self.restart_strip.ask()
 
     def restart_for_update(self):
         """Restart now: start the finishing step (it waits for this copy to close), then close as Quit does (the usual

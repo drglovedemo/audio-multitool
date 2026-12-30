@@ -93,6 +93,7 @@ def minutes_text(seconds: float) -> str:
 
 
 COVER_SIZE, COVER_LEAST = 140, 96       # px: the page's cover, as high as the song's row and the play buttons; the smallest
+ROW_COVER_LEAST, ROW_COVER_MOST = 20, 96        # px: a cover in the list, dragged by the grip in its header (v.8.33.0)
 COVER_SIZES = {'cover_size': COVER_SIZE,        # two button layouts have a size of their own (v.8.17.0)
                'cover_size_top': COVER_LEAST, 'cover_size_side': 220}
 
@@ -100,6 +101,8 @@ DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': Fa
             'mini_pos': None,               # where the mini player was: [x, y] (V7.55)
             'cover_place': settings.COVER_CENTRE,     # the page's cover: left, centre or right (v.8.15.0)
             'folder_rows': settings.ROWS_COMPACT,     # the list's rows (all of them since v.8.23.1): compact or roomy
+            'visualizer': True,             # the bars beside the cover (v.8.35.0)
+            'row_cover': None,              # px: the covers in the list, once the grip was used; None: as folder_rows says
             **COVER_SIZES}                  # px: the page's cover, dragged by its corner (v.8.14.0)
 
 
@@ -115,6 +118,9 @@ def options() -> dict:
                             else settings.COVER_CENTRE),
             'folder_rows': (saved['folder_rows'] if saved['folder_rows'] in settings.PLAYER_ROWS
                             else settings.ROWS_COMPACT),
+            'visualizer': saved['visualizer'] is not False,
+            'row_cover': (int(max(ROW_COVER_LEAST, min(ROW_COVER_MOST, saved['row_cover']))) if _number(saved['row_cover'])
+                          else None),
             **{key: _cover_side(saved[key], usual) for key, usual in COVER_SIZES.items()}}
 
 

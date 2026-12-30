@@ -8,6 +8,7 @@ sound is played and no dialog opens. The mini player is built with ``WA_DontShow
 """
 from __future__ import annotations
 
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -120,6 +121,8 @@ def _play(tab, title, state='playing', at=72.0):
     tab._show_now_playing(tab.queue.current)
     tab._mark_all()
     tab.levels.set_playing(state == 'playing')
+    for bars in tab.visualizer.sides:           # a moment of music
+        bars.show_levels([0.55 + 0.4 * math.sin(n * 0.9) * math.cos(n * 0.37) for n in range(80)] if state == 'playing' else [])
     tab._position_changed(at)
     tab._update_buttons()
 

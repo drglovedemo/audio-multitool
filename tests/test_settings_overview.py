@@ -69,7 +69,7 @@ def test_a_section_opens_and_there_are_three_ways_back(qtbot, window, view):
                  window.tabs.buttons[-1].click):
         qtbot.mouseClick(row, Qt.MouseButton.LeftButton)
         assert view.open_key == 'player' and not view.box.isVisible() and view.back_line.isVisible()
-        shown = ['Cover on the Player page', 'Rows in the Player’s list', 'Reopen the Player’s last list when the app starts']
+        shown = ['Cover on the Player page', 'Rows in the Player’s list', 'Bars beside the cover that move with the music']
         assert seen(view)[:3] == shown
         back()
         assert view.open_key is None and view.box.isVisible() and seen(view) == []
@@ -134,7 +134,7 @@ def test_the_update_note_leads_to_the_updates(window, view):
 
 def test_every_setting_is_in_a_section_once(view):
     rows = [row for section in view.sections.values() for group in section.groups for row in group.rows]
-    assert len(rows) == len(set(map(id, rows))) == 28
+    assert len(rows) == len(set(map(id, rows))) == 29
     assert all(row.title.text() for row in rows)
     assert set(texts.FIND_WORDS) and len(view._words) == len(texts.FIND_WORDS)
 

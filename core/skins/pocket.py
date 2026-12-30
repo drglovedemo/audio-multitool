@@ -68,7 +68,7 @@ QFrame#NowPlayingDock QLabel[role="time"] {{ font-size: 17pt; color: #ff8a5c; }}
 """
 
 
-SKIN = Skin(key='pocket', light=LIGHT, dark=DARK, ui='Hanken Grotesk', display='Hanken Grotesk', mono='Hanken Grotesk',
+SKIN = Skin(key='pocket', header_ink='muted', light=LIGHT, dark=DARK, ui='Hanken Grotesk', display='Hanken Grotesk', mono='Hanken Grotesk',
             font_files=('HankenGrotesk-300.ttf', 'HankenGrotesk-400.ttf', 'HankenGrotesk-500.ttf',
                         'HankenGrotesk-600.ttf'),
             display_weight=300, radius=10, radius_panel=10, radius_small=5, radius_switch=9,

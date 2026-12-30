@@ -208,6 +208,26 @@ def update_running(window, temp):
     return page.updates_box.parentWidget()
 
 
+def restart_strip(window, temp):
+    """The quiet question above the bottom bar, for an update made ready in the background; Settings → Updates with its two settings."""
+    from types import SimpleNamespace
+    from app.update import panel, runner
+    page = _settings(window, ALL_FOUND)
+    updates = page.updates
+    updates.supported = True
+    if not page.update_rows:
+        page.update_rows = panel.setting_rows(updates)
+        layout = page.updates_box.parentWidget().layout()
+        for number, row in enumerate(page.update_rows):
+            layout.insertWidget(layout.indexOf(page.updates_box) + 1 + number, row)
+    updates.prepared = SimpleNamespace(release=SimpleNamespace(version=NEWER))
+    updates.state, updates.message, updates.message_role = runner.READY, f'Version {NEWER} is ready.', 'ok'
+    updates.changed.emit()
+    window.show_restart_strip()
+    page.overview.go_to(page.updates_box)
+    _settle()
+
+
 def restart_question(window, temp):
     """The "restart to finish the update?" question, built hidden and photographed."""
     from PySide6.QtWidgets import QMessageBox
@@ -516,6 +536,7 @@ SCENES = {
     'app-settings-advanced': settings_advanced,
     'app-update-running': update_running,
     'app-restart-question': restart_question,
+    'app-restart-strip': restart_strip,
     'app-drawer-jobs': drawer_jobs,
     'app-drawer-log': drawer_log,
     'app-bar-busy': bar_busy,

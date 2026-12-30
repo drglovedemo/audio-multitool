@@ -995,6 +995,19 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   the top that holds folders keeps its icon. `shown_playing` is the row that stands for the playing song: its own, or the closed folder it is in
   (tint and moving marks). Option `folder_rows` (compact, roomy; Settings writes it): every row is higher then (v.8.23.1; before, only
   folders, so a list of loose songs did not change); `LevelDelegate._two_lines` draws a folder's words. `Skin.plain_queue`: no stripes, faint lines (`draw_line`).
+- **The bars beside the cover (v.8.35.0; `visualizer.py`, `soundtap.py`):** while they are seen the Feeder has a `SoundTap`. In `_feed` it only gets a reference to each
+  piece after the equalizer, and how many frames are still to be heard (`_pending` + `sink.buffered()`); `latest()` then finds the 2,048 frames heard last on
+  the window's thread, so the bars fit what is heard, not what is written. (What a Bluetooth device holds back itself nobody tells us.) `Spectrum`: bands from
+  45 Hz to 13 kHz, evenly spaced in octaves, +3.2 dB an octave from 200 Hz; the volume is taken out again. `Visualizer._rooms` cuts the free room beside the
+  cover from what stands there; two `Bars` widgets lie exactly in it, so nothing else is redrawn but the page's ground. 30 pictures a second; after a late one
+  the next is left out. Hidden page, minimized, big view, switched off, no animations: no timer and no tap. Option `visualizer`.
+  Measured on the PC (30 December 2026, a hidden window, 8 s each, three times): about 11 % of one core more than without (0.5 % of the whole processor), no dropouts;
+  0.5 ms of it a picture is ours, the rest Qt drawing the page's ground again.
+- **The size grip (v.8.33.0; `rowsize.py`, `RowSize`):** a child of the list's header; `ListHeader.lead` moves the word "Title" aside for it. Option
+  `row_cover` (px, 20-96; None: `folder_rows` decides, which is what a double-click and choosing in Settings or the setup set it to). It sets `cover` on
+  both of the list's delegates (`rowlook.row_height`: one rule for all sizes; Qt gives every row the height of the first) and lays the list out again,
+  with the row that was at the top when the drag began back at the top. Pictures of the rows on their way (`rowfold`, `rowshift`) are ended first. While dragging,
+  `Thumbs.hold` keeps covers from being read again at every size: those at hand are stretched, and read once it is let go. About 6 ms a step with 5,000 songs.
 - **File info (v.8.25.0; `fileinfo.py`):** right-click → File info…, Ctrl+I (nothing selected: the playing song). `facts` words what ffprobe
   says (tested without a window), `FileInfo` reads on a helper thread. A bit rate the file does not state is the whole file's, as "about".
 - **Buttons on the row under the mouse (v.8.21.0; `rowbuttons.py`, `RowButtons`):** one pair for the whole list, over the end of the title.
@@ -1014,7 +1027,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   finding. ~25-50 ms per letter at 5,000 songs on a fast PC.
 - **Small covers (v.8.11.0; `covers.py`, `Thumbs`):** `LevelDelegate` draws a 24 px rounded cover before each title (20 px in
   the skins with low rows; 32 px in roomy rows) and asks `Thumbs.get` for it while drawing, so only songs on screen are read: one thread, the last
-  asked first, at most `WAITING` waiting; the thread ends when nothing is left. The last `KEPT` stay in memory, none on disk.
+  asked first, at most `WAITING` waiting; the thread ends when nothing is left. The last `KEPT_BYTES` (32 MB) stay in memory, none on disk
+  (a number of covers until v.8.33.0: at 96 px on a sharp screen 1,000 would be 150 MB).
   No cover, or one that cannot be read: a quiet rounded square with a note. The playing song's cover is darkened under white
   marks. A cover changed in the file afterwards shows once the song is added again or the app restarts.
 - **Playlist files (v.8.10.0; `core/playlist.py`):** `logic.load_many` takes `.m3u8` / `.m3u` like files (Add files, drop, Open

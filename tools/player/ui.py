@@ -26,7 +26,6 @@ from core.flow import FlowRow
 from core.foldertree import GroupItem, folder_icon
 from core.rowshift import shifts
 from core.sendto import send_files
-from core.settings import ROWS_ROOMY
 from core.toolkit import Context
 from core.widgets import (EmptyState, add_shortcut, button, divider, drop_menu, file_manager_name, label, opens_menu, page, set_icon,
                           set_role, shortcut_text, show_file)
@@ -51,7 +50,9 @@ from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
 from .rowbuttons import RowButtons
 from .rowlook import QueueTree, SongDelegate
+from .rowsize import RowSize
 from .sleep import SleepTimer
+from .visualizer import Visualizer
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
@@ -318,8 +319,7 @@ class PlayerTab(QWidget):
         self.levels = LevelClock(self.table, self._playing_cell)     # the playing song's moving level marks
         self.titles = LevelDelegate(self.table, self.levels, self.thumbs)
         self.table.setItemDelegateForColumn(TITLE, self.titles)
-        self._show_folder_rows()
-        self.ctx.settings.on_change(lambda key: self._show_folder_rows() if key == 'player' else None)
+        self.row_size = RowSize(self)                # the grip in the header, and compact or roomy rows
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
             add_shortcut(self.table, keys, self._play_current, what=texts.PLAY_SELECTED).setContext(
@@ -365,6 +365,7 @@ class PlayerTab(QWidget):
             if part.parentWidget() is None:         # none is a window of its own, also not for a moment
                 part.setParent(content)
         self.layouts = PlayerLayout(self, across, layout)
+        self.visualizer = Visualizer(self, content)     # the bars beside the cover
         self._update_output_tip()
 
         add_shortcut(self, 'Space', self.toggle_play, what=T.KEY_PLAY)
@@ -781,19 +782,6 @@ class PlayerTab(QWidget):
         row = self.table.shown_playing()
         return self.table.indexFromItem(row, TITLE) if row is not None else QModelIndex()
 
-    def _show_folder_rows(self):
-        """Compact or roomy rows (Settings, v.8.23.0; every row since v.8.23.1). The row at the top stays there."""
-        roomy = logic.options()['folder_rows'] == ROWS_ROOMY
-        try:
-            if roomy != self.titles.roomy:
-                self.titles.roomy = roomy
-                top = self.table.itemAt(1, 1)
-                self.table.doItemsLayout()
-                if top is not None:
-                    self.table.scrollToItem(top, QAbstractItemView.ScrollHint.PositionAtTop)
-        except RuntimeError:                        # the window is gone
-            pass
-
     def _mark_folders(self, every: bool = False):
         """A folder row shows the play mark while the playing song is inside it (it may be closed). Only the rows whose
         mark changes are touched; ``every``: all of them (a theme switch)."""
@@ -1071,6 +1059,7 @@ class PlayerTab(QWidget):
         self._asked = self._wanted = None
         self.state = 'paused'
         self.levels.set_playing(False)
+        self.visualizer.set_playing(False)
         self._show_now_playing(track)
         self._position_changed(self._held)
         self._mark_playing()
@@ -1208,6 +1197,7 @@ class PlayerTab(QWidget):
         elif state == 'paused':
             self.last_list.changed()            # the place in the song
         self.levels.set_playing(state == 'playing')
+        self.visualizer.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
             if self.status.text().startswith(texts.CONNECTING):
@@ -1376,6 +1366,7 @@ class PlayerTab(QWidget):
     # ----- what is shown -----
     def _show_now_playing(self, track):
         same = track is not None and track is getattr(self, '_shown_track', None)
+        self.visualizer.look_soon()             # a longer name takes more room
         self._shown_track = track
         if not same:                            # the same song again (repeat one, Previous) keeps its cover
             self._cover_image = QImage()
@@ -1646,6 +1637,7 @@ class PlayerTab(QWidget):
         self._save_eq()
         self.last_list.close()
         self.cover_size.closed = True
+        self.visualizer.close()
         self.thumbs.stop()
         self.sleep.close()
         if self.media_keys is not None:

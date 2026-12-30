@@ -45,6 +45,7 @@ class Skin:
     own_keys: bool = False              # the skin draws its keys itself (bevels, glass): no fading hover colours
     finish: bool = True                 # small repairs Hi-fi silver goes without (theme.finish)
     row_lines: bool = False             # a thin line under every list row
+    header_ink: str = 'text'            # the palette's colour of a list header's words (the grip in the Player's list has it too)
     plain_queue: bool = False           # the Player's list: one ground and thin faint lines, no stripes
     icons_light: dict = field(default_factory=dict)     # icon key -> its own colour (the others take the words' colour)
     icons_dark: dict = field(default_factory=dict)

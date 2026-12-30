@@ -58,11 +58,11 @@ FIND_SETTING_TIP = 'Escribe cualquier palabra de un ajuste, por ejemplo portada 
 FIND_SETTING_CLEAR = 'Borrar la búsqueda'
 FIND_SETTING_NONE = 'Ningún ajuste tiene “{text}”. Prueba con otra palabra, o con menos.'
 FIND_WORDS = {
-    'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar',
+    'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar automática segundo plano descargar buscar',
     'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
     'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
-    'programs': 'instalar actualizar descargar ruta'}
+    'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
@@ -169,7 +169,8 @@ COVER_PLACE_NOTE = ('Al centro queda encima del nombre de la canción y de los b
                     'espacio. También puedes arrastrar la portada en esa página.')
 COVER_PLACE_CHOICES = {'left': 'Izquierda', 'centre': 'Centro', 'right': 'Derecha'}
 FOLDER_ROWS = 'Filas en la lista del Reproductor'
-FOLDER_ROWS_NOTE = 'Compactas: caben más canciones y carpetas en la pantalla. Amplias: filas más altas con portadas más grandes.'
+FOLDER_ROWS_NOTE = ('Compactas: caben más canciones y carpetas en la pantalla. Amplias: filas más altas con portadas más grandes. '
+                    'Para cualquier otro tamaño, arrastra el pequeño control sobre las portadas; con doble clic ahí vuelve este.')
 FOLDER_ROWS_CHOICES = {'compact': 'Compactas', 'roomy': 'Amplias'}
 APPEARANCE = 'Apariencia'
 APPEARANCE_NOTE = 'Aspecto claro u oscuro. Sistema sigue a tu computadora y cambia con ella. Se aplica al instante.'
@@ -182,6 +183,9 @@ REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
 BRING_FORWARD = 'Traer la ventana al frente cuando abro canciones'
 BRING_FORWARD_NOTE = ('Haz doble clic en una canción en el Explorador o en Finder y la app pasa al frente, aunque esté '
                       'minimizada o en la bandeja. Apagado: la canción suena igual, pero la ventana se queda donde está.')
+VISUALIZER = 'Barras junto a la portada que se mueven con la música'
+VISUALIZER_NOTE = ('Muestran el sonido como lo escuchas, después del ecualizador. Necesitan espacio junto a la portada y '
+                   '“Animaciones” encendido.')
 REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
 REOPEN_LIST_NOTE = ('Tus canciones regresan con la última donde la dejaste, en pausa. Las que abras desde el Explorador o '
                     'Finder siguen sonando de inmediato. Apagado: el Reproductor empieza vacío y su lista no se guarda.')

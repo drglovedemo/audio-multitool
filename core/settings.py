@@ -67,6 +67,12 @@ DEFAULTS = {
     # a day at start-up), and the newer release found then (None: none).
     'update_checked': 0,
     'update_found': None,
+    # How often it looks by itself, and what it does then (v.8.34.0, app/update/releases.py): 'start', 'day', 'week', 'month', 'never';
+    # 'ready' (download and test it in the background, then ask to restart) or 'tell'.
+    'update_every': 'day',
+    'update_then': 'ready',
+    # The version being made ready in the background; still there at the next start when the app was closed meanwhile.
+    'update_under_way': '',
 }
 
 

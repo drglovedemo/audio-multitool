@@ -63,11 +63,11 @@ FIND_SETTING_TIP = 'Type any word of a setting, for example cover or folder ({ke
 FIND_SETTING_CLEAR = 'Clear the search'
 FIND_SETTING_NONE = 'No setting has “{text}”. Try another word, or fewer.'
 FIND_WORDS = {
-    'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade',
+    'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade automatic background download check',
     'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
     'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
-    'programs': 'install update download path'}
+    'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Output folder'
@@ -172,7 +172,8 @@ COVER_PLACE_NOTE = ('In the middle it stands above the song’s name and the pla
                     'You can also drag the cover there.')
 COVER_PLACE_CHOICES = {'left': 'Left', 'centre': 'Center', 'right': 'Right'}
 FOLDER_ROWS = 'Rows in the Player’s list'
-FOLDER_ROWS_NOTE = 'Compact fits more songs and folders on the screen. Roomy has higher rows with bigger covers.'
+FOLDER_ROWS_NOTE = ('Compact fits more songs and folders on the screen. Roomy has higher rows with bigger covers. '
+                    'For any other size, drag the small grip above the covers; a double-click there brings this one back.')
 FOLDER_ROWS_CHOICES = {'compact': 'Compact', 'roomy': 'Roomy'}
 APPEARANCE = 'Appearance'
 APPEARANCE_NOTE = 'Light or dark look. System follows your computer and changes with it. Applies at once.'
@@ -185,6 +186,9 @@ REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
 BRING_FORWARD = 'Bring the window forward when I open songs'
 BRING_FORWARD_NOTE = ('Double-click a song in Explorer or Finder and the app comes to the front, even when it is minimized '
                       'or in the tray. Off: the song still plays, but the window stays where it is.')
+VISUALIZER = 'Bars beside the cover that move with the music'
+VISUALIZER_NOTE = ('They show the sound as you hear it, after the equalizer. They need room beside the cover and “Animations” '
+                   'switched on.')
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
 REOPEN_LIST_NOTE = ('Your songs come back with the last one where you left it, paused. Songs you open from Explorer or Finder '
                     'still play at once. Off: the Player starts empty and its list is not kept.')

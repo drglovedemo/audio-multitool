@@ -12,6 +12,30 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.35.0 — 30 December 2026
+
+- **Bars that move with the music, beside the Player's cover**, like those in the logo: the bass next to the cover, the treble at the edges. They
+  show the real sound after the equalizer, so more bass moves the bass bars higher; the volume does not change them. Paused, they sink
+  to a thin line. With the cover at a side they stand on the other side of the song's name; where there is no room there are none.
+- They are on from the start. The switch is in Settings → Player (**Bars beside the cover**), and they also need **Animations** switched on. While the
+  Player is not on the screen they do nothing at all.
+
+## v.8.34.0 — 30 December 2026
+
+- **Updates get themselves ready.** When there is a new version, the app now downloads and tests it in the background and then asks you to
+  restart, in a strip at the bottom that covers nothing and does not take the keyboard. It never restarts by itself; **Later** puts the
+  strip away. A download that fails is noted in Activity's log and tried again at the next check.
+- **Two new settings** in Settings → General: **Look for updates** (every time the app starts, every day, every 7 days, every month, never) and
+  **When there is an update** (get it ready, or just tell me, as until now). **Check for updates** always works.
+- Closing the app while it gets an update ready is no problem: it goes on at the next start.
+
+## v.8.33.0 — 30 December 2026
+
+- **The Player's list in any size.** Above the covers, left of the word "Title", there is a small grip with two lines. Drag it down for
+  bigger rows and covers, up for smaller ones; a double-click brings back the size chosen in Settings (Compact or Roomy). With the
+  keyboard: Tab to the grip, then the arrow keys, and Enter for the usual size. The app remembers the size.
+- The letters, the note on songs without a cover and the moving marks grow a little with the rows.
+
 ## v.8.32.0 — 30 December 2026
 
 - **Mac: a new icon that belongs in the Dock.** It is made of layers, so macOS gives it its own glass, edge light and depth, and it follows your
