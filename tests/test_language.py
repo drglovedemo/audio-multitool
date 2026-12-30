@@ -22,6 +22,9 @@ TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts'
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
+    *(f"tools.downloader.texts.VIDEO_FORMATS['{key}']" for key in ('mp4', 'mkv')),
+    *(f"tools.downloader.texts.AUDIO_RULES['{key}']" for key in ('mp3', 'm4a', 'opus')),
+    *(f"tools.downloader.texts.AUDIO_QUALITIES['{key}']" for key in ('320', '256', '192', '128')),
     "core.texts.TAGS_FIELD_NAMES['bpm']",
     'tools.player.texts.INFO_SIZE_VALUE',    # numbers, and bytes
     'tools.player.texts.INFO_KBPS',

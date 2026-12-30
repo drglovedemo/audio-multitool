@@ -39,15 +39,28 @@ TOOL_ID = 'downloader'
 # key -> the yt-dlp arguments; the name shown is texts.AUDIO_RULES[key] (see rule_name). The last resort "b" is for sites
 # that only offer picture and sound together: -x takes the sound out (from an MP4 as M4A, without re-encoding its AAC).
 # 'original': a WAV or AIFF becomes FLAC (the same sound); yt-dlp cannot put a cover into them and would drop the song.
+# yt-dlp never converts sound that has the format already (an MP3 stays as it is, whatever the quality asked for).
 AUDIO_RULES = {
     'm4a_else_mp3': ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a>best/mp4>m4a/mp3', '--audio-quality', '0'],
+    'mp3': ['-f', 'ba/b', '-x', '--audio-format', 'mp3'],
+    'm4a': ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a', '--audio-quality', '256K'],
+    'wav': ['-f', 'ba/b', '-x', '--audio-format', 'wav'],
+    'flac': ['-f', 'ba/b', '-x', '--audio-format', 'flac'],
+    'opus': ['-f', 'ba[acodec=opus]/ba/b', '-x', '--audio-format', 'opus', '--audio-quality', '160K'],
     'original': ['-f', 'ba/b', '-x', '--audio-format', 'wav>flac/aiff>flac/aif>flac/best'],
-    'mp3': ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
 }
-VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']
-# The most lines a video may have; a video that is only offered larger is still downloaded, in its smallest size. The
-# language stays first, as in yt-dlp's own order, or a dubbed copy could win.
-VIDEO_QUALITY = {'best': [], '1080': ['-S', 'lang,res:1080'], '720': ['-S', 'lang,res:720']}
+# Only MP3 has a choice: the others keep the site's own sound, or lose nothing. 'best' is V0, a variable bit rate.
+MP3_QUALITY = {'best': '0', '320': '320K', '256': '256K', '192': '192K', '128': '128K'}
+# What a file of each format is called; a format that can come out as more than one kind has several, 'original' any.
+AUDIO_SUFFIXES = {'m4a_else_mp3': ('.m4a', '.mp3'), 'mp3': ('.mp3',), 'm4a': ('.m4a',), 'wav': ('.wav',), 'flac': ('.flac',),
+                  'opus': ('.opus',)}
+VIDEO_FORMATS = {
+    'mp4': ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4'],
+    'mkv': ['-f', 'bv*+ba/b', '--merge-output-format', 'mkv', '--remux-video', 'mkv'],
+}
+# The most lines a video may have ('' = no limit); one that is only offered larger is still downloaded, in its smallest size.
+VIDEO_QUALITY = {'best': '', '2160': '2160', '1440': '1440', '1080': '1080', '720': '720', '480': '480', '360': '360'}
+H264_UP_TO = 1080               # YouTube has H.264, which every device plays, only up to here
 # Streams delivered in pieces (SoundCloud's HLS, YouTube/DASH fragments) download this many pieces at once.
 CONCURRENT_FRAGMENTS = 4
 # File names: very long ones are cut (Windows and Mac allow 255 characters, and yt-dlp adds its own endings while it
@@ -59,7 +72,7 @@ AUDIO_TEMPLATE = f'{PLAYLIST_NAME}/{ARTIST_NAME}{TITLE_NAME}.%(ext)s'
 VIDEO_TEMPLATE = f'{PLAYLIST_NAME}/%(uploader&{{:.80}} - |)s{TITLE_NAME}.%(ext)s'
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
-DEFAULTS = {'video_quality': 'best', 'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
+DEFAULTS = {'video_quality': 'best', 'video_format': 'mp4', 'mode': 'audio', 'format': 'm4a_else_mp3', 'audio_quality': 'best', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
             'more_open': False, 'tidy': True, 'playlist_file': False}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
@@ -109,9 +122,24 @@ ERRORS = [              # searched as regular expressions, in this order
 ]
 
 
-def rule_name(key: str) -> str:
-    """The audio format rule's name in the language in use ('' for an unknown key)."""
-    return texts.AUDIO_RULES.get(key, '')
+def rule_name(key: str, quality: str = '') -> str:
+    """The audio format's name in the language in use ('' for an unknown key), with its quality where it has one."""
+    name = texts.AUDIO_RULES.get(key, '')
+    return f'{name}, {texts.AUDIO_QUALITIES[quality]}' if key == 'mp3' and quality in texts.AUDIO_QUALITIES else name
+
+
+def quality_args(video_format: str, quality: str) -> list[str]:
+    """The limit for a video's size. The language stays first, as in yt-dlp's own order, or a dubbed copy could win. An MP4
+    of up to 1080 lines prefers H.264: yt-dlp's own order takes AV1, which older TVs, phones and editors do not play."""
+    lines = VIDEO_QUALITY[quality]
+    if not lines:
+        return []
+    return ['-S', f'lang,res:{lines}' + (',fps,vcodec:h264' if video_format == 'mp4' and int(lines) <= H264_UP_TO else '')]
+
+
+def suffixes(request: Request) -> tuple[str, ...]:
+    """The endings a file of what is asked for can have; () when it can be any."""
+    return (f'.{request.video_format}',) if request.mode == 'video' else AUDIO_SUFFIXES.get(request.audio_rule, ())
 
 # Older yt-dlp: '[download] ID: has already…'; newer: '[download] ID: Title has already…'
 _ARCHIVE_SKIP = re.compile(r'\[download\] ([^:\s]+):\s*(.*?)\s*has already been recorded in the archive')
@@ -196,6 +224,8 @@ class Request:
     # leaves exactly these out, without using the long-term download history.
     done: tuple[str, ...] = ()
     quality: str = 'best'               # of a video: a key of VIDEO_QUALITY
+    audio_quality: str = 'best'         # of an MP3: a key of MP3_QUALITY
+    video_format: str = 'mp4'           # a key of VIDEO_FORMATS
     tidy: bool = False                  # correct names, release date and cover of songs (``tidy.py``); never of videos
     playlist_file: bool = False         # a playlist's songs also as an .m3u8 file in "Playlists" (``publish.save_playlist``)
 
@@ -260,19 +290,26 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         raise MultitoolError(f'Unknown mode {request.mode!r}')
     if request.mode == 'audio' and request.audio_rule not in AUDIO_RULES:
         raise MultitoolError(f'Unknown audio format rule {request.audio_rule!r}')
+    if request.audio_quality not in MP3_QUALITY or request.video_format not in VIDEO_FORMATS:
+        raise MultitoolError(f'Unknown quality or format {request.audio_quality!r}, {request.video_format!r}')
     args = [*_ytdlp(ytdlp), '--newline', '--progress', '--no-quiet',
             '--progress-template', PROGRESS_TEMPLATE, '--progress-template', PP_TEMPLATE,
             '--print', ITEM_PRINT, '--print', FILE_PRINT]
     if request.mode == 'audio':
         args += AUDIO_RULES[request.audio_rule]
+        if request.audio_rule == 'mp3':
+            args += ['--audio-quality', MP3_QUALITY[request.audio_quality]]
         template = request.template or AUDIO_TEMPLATE
     else:
         if request.quality not in VIDEO_QUALITY:
             raise MultitoolError(f'Unknown video quality {request.quality!r}')
-        args += [*VIDEO_ARGS, *VIDEO_QUALITY[request.quality]]
+        args += [*VIDEO_FORMATS[request.video_format], *quality_args(request.video_format, request.quality)]
         template = request.template or VIDEO_TEMPLATE
     args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS), '--embed-metadata']
-    if request.thumbnail:
+    if request.thumbnail and request.mode == 'audio' and request.audio_rule == 'wav':
+        # yt-dlp cannot put a picture into a WAV, and would drop the song: the picture is left beside it (tidy.add_cover)
+        args += ['--write-thumbnail', '--no-write-playlist-metafiles', '--convert-thumbnails', 'jpg']
+    elif request.thumbnail:
         args += ['--embed-thumbnail', '--convert-thumbnails', 'jpg']
     args += ['--match-filters', '!is_live']         # a stream that is on now would download until it ends, maybe never
     args += ['--no-overwrites', '--no-post-overwrites',
@@ -779,8 +816,11 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
         fresh = temp / 'finished'
         fresh.mkdir()
         known = temp / ('history.txt' if request.use_history else 'finished-before.txt')
+        earlier = Earlier(guard, audio=request.mode == 'audio')
         if request.use_history:
-            copy_history(archive, known)
+            endings = suffixes(request)
+            other = earlier.only_other('', endings, link=request.url)
+            copy_history(archive, known, without=lambda ident: other or earlier.only_other(ident, endings))
         add_to_history(known, request.done)
         publisher = Publisher(guard, fresh, home, request.url, audio=request.mode == 'audio',
                               always_new=request.new_copy, log=log)
@@ -789,6 +829,8 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
             """A song yt-dlp finished: into the real folder, and only then into the history."""
             untidied = path.name
             try:
+                if request.mode == 'audio' and request.thumbnail and path.suffix == '.wav':
+                    tidy.add_cover(path, guard, log=log)
                 if request.tidy and request.mode == 'audio' and path.is_file():
                     prefix = (request.template or '').removesuffix(ALBUM_FILE)              # an album's "01 - "
                     path = tidy.tidy_song(path, item.info, guard, prefix=prefix, cover=request.thumbnail, log=log)
@@ -811,7 +853,7 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
                     log(f'Not added to the download history: {explain(error) or error}')
 
         parser = OutputParser(result, on_update, log, done=request.done, save=save, items=items,
-                              find=Earlier(guard, audio=request.mode == 'audio').find)
+                              find=earlier.find)
         args = build_command(request, fresh, temp, archive=known, items=items)
         log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
         try:
@@ -1116,6 +1158,7 @@ class Album:
     name: str                           # album tag and folder name (inside "Albums")
     tracks: list[AlbumTrack]            # in album order
     audio_rule: str = 'm4a_else_mp3'
+    audio_quality: str = 'best'         # as in Request
     cover: bytes | None = None          # embedded in every song; None keeps each song's own artwork
     tidy: bool = False                  # as in Request
     only: tuple[int, ...] = ()          # a retry: just the tracks with these numbers; () = all
@@ -1317,8 +1360,8 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
 def _in_album(folder: Path, prefix: str, track: AlbumTrack, rule: str, guard: safety.OutputGuard) -> bool:
     """Does a reused album folder have this track at this number already? Known without downloading it again when its
     file has the format the rule makes for sure; otherwise the finished download is compared (``Publisher``)."""
-    suffix = {'m4a_else_mp3': '.m4a', 'mp3': '.mp3'}.get(rule)
-    return any(path.name.startswith(prefix) and path.suffix.lower() == suffix and from_link(path, track.url, guard)
+    ending = next(iter(AUDIO_SUFFIXES.get(rule, ())), None)
+    return any(path.name.startswith(prefix) and path.suffix.lower() == ending and from_link(path, track.url, guard)
                for path in folder.iterdir())
 
 
@@ -1366,7 +1409,8 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
             update(item)
             return Result(track.url, items=[item], skipped=1)
         request = Request(track.url, 'audio', album.audio_rule, PLAYLIST_VIDEO, use_history=False, folder=folder,
-                          template=prefix + ALBUM_FILE, thumbnail=cover is None, tidy=album.tidy)
+                          template=prefix + ALBUM_FILE, thumbnail=cover is None, tidy=album.tidy,
+                          audio_quality=album.audio_quality)
         return download(request, guard, on_update=update, log=log, cancel=cancel)
 
     outcomes = parallel.run_all(fetch, wanted, workers=parallel.download_workers(), cancel=cancel)

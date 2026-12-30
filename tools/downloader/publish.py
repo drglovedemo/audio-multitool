@@ -133,6 +133,15 @@ class Earlier:
         made = [path for path in self._by_link.get(links.same(link), []) if path.is_file()] if link else []
         return str(made[0]) if len(made) == 1 else ''
 
+    def only_other(self, ident: str, suffixes: tuple[str, ...], link: str = '') -> bool:
+        """Is the song still there, but in none of these formats (v.8.38.0)? Then asking for it in another one is no repeat.
+        ``link`` instead of its id: for a link that is the song itself (SoundCloud's do not hold the id)."""
+        if self._by_id is None:
+            self._read()
+        found = self._by_link.get(links.same(link), []) if link else self._by_id.get(ident, [])
+        there = [path for path in found if path.is_file()] if suffixes else []
+        return bool(there) and not any(path.suffix.lower() in suffixes for path in there)
+
     def _read(self):
         self._by_id = {}
         for entry in self.guard.entries():                          # newest first
@@ -178,8 +187,10 @@ def add_to_history(history: Path, lines) -> int:
     return len(added)
 
 
-def copy_history(history: Path, target: Path):
-    """The history as yt-dlp gets it: a copy. yt-dlp marks a song as downloaded in it before the song is saved; the
+def copy_history(history: Path, target: Path, without=lambda ident: False):
+    """The history as yt-dlp gets it: a copy, less the songs ``without`` says True for (their id). yt-dlp marks a song as downloaded in it before the song is saved; the
     real history gets a song only once its own file exists (``add_to_history``)."""
     with _history:
-        target.write_bytes(history.read_bytes() if history.is_file() else b'')
+        lines = history.read_text('utf-8', errors='replace').splitlines() if history.is_file() else []
+    kept = [line for line in lines if not without(line.strip().rpartition(' ')[2])]
+    target.write_bytes(''.join(line + '\n' for line in kept).encode('utf-8'))

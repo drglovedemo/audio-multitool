@@ -170,20 +170,13 @@ class DownloaderTab(QWidget):
         options = FlowRow(spacing=10)
         self.mode_switch = Segmented([('audio', texts.MODE_AUDIO), ('video', texts.MODE_VIDEO)], opts['mode'])
         self.mode_switch.on_change(lambda _value: self._mode_changed())
-        self.rule = QComboBox()
-        self.rule.setAccessibleName(texts.FORMAT_NAME)
-        for key in logic.AUDIO_RULES:
-            self.rule.addItem(logic.rule_name(key), key)
-        self.rule.setCurrentIndex(max(0, self.rule.findData(opts['format'])))
-        self.rule.setToolTip(texts.FORMAT_NAME)
-        self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
-        self.quality = QComboBox()                  # in the format's place while Video is chosen
-        self.quality.setAccessibleName(texts.QUALITY_NAME)
+        # the format, and beside it its quality where it has one; Audio and Video each have their own two
+        self.rule = self._choice(texts.FORMAT_NAME, texts.AUDIO_RULES, 'format', texts.AUDIO_TIPS)
+        self.audio_quality = self._choice(texts.AUDIO_QUALITY_NAME, texts.AUDIO_QUALITIES, 'audio_quality')
+        self.video_format = self._choice(texts.VIDEO_FORMAT_NAME, texts.VIDEO_FORMATS, 'video_format', texts.VIDEO_TIPS)
+        self.quality = self._choice(texts.QUALITY_NAME, texts.VIDEO_QUALITIES, 'video_quality')
         self.quality.setToolTip(texts.QUALITY_TIP)
-        for key in logic.VIDEO_QUALITY:
-            self.quality.addItem(texts.VIDEO_QUALITIES[key], key)
-        self.quality.setCurrentIndex(max(0, self.quality.findData(opts['video_quality'])))
-        self.quality.currentIndexChanged.connect(lambda: logic.save_options(video_quality=self.quality.currentData()))
+        self.rule.currentIndexChanged.connect(self._mode_changed)
         self.more_button = FoldButton(texts.MORE_OPTIONS, self.toggle_more, texts.MORE_OPTIONS_TIP)
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
@@ -292,7 +285,7 @@ class DownloaderTab(QWidget):
         page_box.addWidget(strip)
         self.buttons = ButtonLayout(self, ctx.settings, 'downloader', Groups(
             add=[], edit=[self.clear_button], own=[],
-            fixed=[self.mode_switch, self.rule, self.quality, self.more_button],
+            fixed=[self.mode_switch, self.rule, self.audio_quality, self.video_format, self.quality, self.more_button],
             results=[self.folder_button, self.send_button, self.retry_button, self.continue_button, self.force_button],
             finish=[self.cancel_button, self.download], needed=[self.cancel_button],
             short={self.more_button: texts.MORE_SHORT, self.folder_button: texts.FOLDER_SHORT,
@@ -307,6 +300,23 @@ class DownloaderTab(QWidget):
                 ctx.log(f'Imported {imported} entries from the old downloaders’ archives (they were only read).')
         except OSError as error:
             ctx.log(f'Could not import old archives: {error}')
+
+    @staticmethod
+    def _choice(name: str, choices: dict, option: str, tips: dict | None = None) -> QComboBox:
+        """A drop-down that remembers what is chosen; ``tips``: what each choice is good for (also the box's own tooltip)."""
+        box = QComboBox()
+        box.setAccessibleName(name)
+        for key, words in choices.items():
+            box.addItem(words, key)
+            if tips:
+                box.setItemData(box.count() - 1, tips[key], Qt.ItemDataRole.ToolTipRole)
+        box.setCurrentIndex(max(0, box.findData(logic.options()[option])))
+
+        def chosen():
+            box.setToolTip(tips[box.currentData()] if tips else name)
+        chosen()
+        box.currentIndexChanged.connect(lambda: (chosen(), logic.save_options(**{option: box.currentData()})))
+        return box
 
     # ----- input -----
     def paste(self):
@@ -333,6 +343,8 @@ class DownloaderTab(QWidget):
     def _mode_changed(self):
         audio = self.mode_switch.value() == 'audio'
         self.rule.setVisible(audio)
+        self.audio_quality.setVisible(audio and self.rule.currentData() == 'mp3')
+        self.video_format.setVisible(not audio)
         self.quality.setVisible(not audio)
         self.tidy.setEnabled(audio)
         self.buttons.fit()                      # the two lists are not equally wide
@@ -391,7 +403,8 @@ class DownloaderTab(QWidget):
         for url in urls:
             request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(), playlists.get(url),
                                     quality=self.quality.currentData(), tidy=self.tidy.isChecked(),
-                                    playlist_file=self.playlist_file.isChecked())
+                                    playlist_file=self.playlist_file.isChecked(),
+                                    audio_quality=self.audio_quality.currentData(), video_format=self.video_format.currentData())
             requests.setdefault(logic.asked_for(request), request)
         new = self._not_under_way(requests.values())
         left = self._take_links()
@@ -427,7 +440,7 @@ class DownloaderTab(QWidget):
                 self._download(new, left)
             self._links_changed()
         job = self.ctx.jobs.submit(texts.JOB_COUNT.format(count=len(unsure)), 'Download',
-                                   lambda job: large.count_all(unsure, job.log, job.token), on_done=counted, start=False,
+                                   lambda job: large.count_all(unsure, job.log, job.token, self.ctx.guard()), on_done=counted, start=False,
                                    ask_before_close=False)
         self._counting.append((requests, job))
         self.cancel_button.setVisible(True)
@@ -764,7 +777,7 @@ class DownloaderTab(QWidget):
             self._say(texts.PASTE_ALBUM_FIRST, error=True)
             return
         dialog = AlbumDialog(self, self.ctx, urls, playlist=self.playlist.currentData(),
-                             audio_rule=self.rule.currentData())
+                             audio_rule=self.rule.currentData(), audio_quality=self.audio_quality.currentData())
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         album = dataclasses.replace(dialog.album(), tidy=self.tidy.isChecked())

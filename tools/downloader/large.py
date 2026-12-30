@@ -12,6 +12,7 @@ from core import links, parallel, proc
 from core.errors import Cancelled, MultitoolError, explain
 
 from . import logic, texts
+from .publish import Earlier
 
 MOST = 200                      # more new songs than this are asked about
 COUNT_TO = 1000                 # nobody needs the exact number beyond this: a large channel took minutes to count
@@ -38,13 +39,16 @@ def may_be(request: logic.Request) -> bool:
     return len(parts) < 2 or parts[1].lower() in _SOUNDCLOUD_PAGES
 
 
-def count(request: logic.Request, log=lambda line: None, cancel=None) -> int:
+def count(request: logic.Request, log=lambda line: None, cancel=None, guard=None) -> int:
     """How many songs this link would download now (those in the download history are not counted), or COUNT_TO + 1 for
     more than that. 0 when it cannot be read: the download then says why."""
     known = set()
     history = logic.archive_path(request.mode)
     if request.use_history and history.is_file():
         known = {line.strip() for line in history.read_text('utf-8', errors='replace').splitlines()}
+        if guard is not None:                           # one that is only there in another format downloads again
+            earlier, endings = Earlier(guard, audio=request.mode == 'audio'), logic.suffixes(request)
+            known = {line for line in known if not earlier.only_other(line.rpartition(' ')[2], endings)}
     songs, nested = set(), [request.url]
 
     def stdout(line: str):
@@ -75,11 +79,11 @@ def count(request: logic.Request, log=lambda line: None, cancel=None) -> int:
     return len(songs)
 
 
-def count_all(requests, log=lambda line: None, cancel=None) -> list[int]:
+def count_all(requests, log=lambda line: None, cancel=None, guard=None) -> list[int]:
     """``count`` for several links at once. Raises Cancelled."""
     def one(_number, request):
         try:
-            return count(request, log, cancel)
+            return count(request, log, cancel, guard)
         except Cancelled:
             raise
         except (MultitoolError, OSError) as error:

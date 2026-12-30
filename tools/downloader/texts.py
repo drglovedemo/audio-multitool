@@ -24,10 +24,22 @@ MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Audio format'
 QUALITY_NAME = 'Video quality'
 QUALITY_TIP = 'Smaller videos download faster and take less space.'
-VIDEO_QUALITIES = {'best': 'Best quality', '1080': 'Up to 1080p', '720': 'Up to 720p'}
-AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
-               'original': 'Keep original stream (WAV becomes FLAC)',
-               'mp3': 'Always MP3 (V0)'}
+VIDEO_FORMAT_NAME = 'Video format'
+VIDEO_FORMATS = {'mp4': 'MP4', 'mkv': 'MKV'}
+VIDEO_TIPS = {'mp4': 'Plays almost everywhere.', 'mkv': 'The site’s best picture and sound, whatever their format.'}
+VIDEO_QUALITIES = {'best': 'Best quality', '2160': 'Up to 4K', '1440': 'Up to 1440p', '1080': 'Up to 1080p', '720': 'Up to 720p',
+                   '480': 'Up to 480p', '360': 'Up to 360p'}
+AUDIO_RULES = {'m4a_else_mp3': 'Automatic (M4A or MP3)', 'mp3': 'MP3', 'm4a': 'M4A (AAC)', 'wav': 'WAV (large)', 'flac': 'FLAC (large)',
+               'opus': 'Opus', 'original': 'Original, not converted'}
+AUDIO_TIPS = {'m4a_else_mp3': 'Good sound that plays everywhere. Converted only when needed.',
+              'mp3': 'Plays on everything.',
+              'm4a': 'Small, with good sound. For phones, Apple Music and most players.',
+              'wav': 'For music software. Not better than the site’s own sound.',
+              'flac': 'Loses nothing, but is not better than the site’s own sound.',
+              'opus': 'The best sound for its size. Not every player opens it.',
+              'original': 'Exactly what the site has. A WAV becomes a FLAC.'}
+AUDIO_QUALITY_NAME = 'MP3 quality'
+AUDIO_QUALITIES = {'best': 'Best quality (V0)', '320': '320 kbps', '256': '256 kbps', '192': '192 kbps', '128': '128 kbps'}
 MORE_OPTIONS = 'More options'
 MORE_OPTIONS_TIP = 'Playlists, tidy names, SoundCloud artwork, Update yt-dlp'
 CANCEL = 'Cancel'

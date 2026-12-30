@@ -31,12 +31,12 @@ class AlbumDialog(QDialog):
     """Reads the links in the background, then lets the person choose what goes in the album."""
 
     def __init__(self, parent, ctx: Context, urls: list[str], *, playlist: str | None = None,
-                 audio_rule: str = 'm4a_else_mp3', lister=logic.list_album,
+                 audio_rule: str = 'm4a_else_mp3', audio_quality: str = 'best', lister=logic.list_album,
                  namer=logic.read_names):
         super().__init__(parent)
         self.ctx = ctx
         self.urls = list(urls)
-        self.audio_rule = audio_rule
+        self.audio_rule, self.audio_quality = audio_rule, audio_quality
         self.listings: list[logic.Listing] = []
         self._name_edited = False
         self.namer = namer
@@ -103,7 +103,7 @@ class AlbumDialog(QDialog):
         layout.addWidget(self.cover_picker)
 
         bottom = QHBoxLayout()
-        bottom.addWidget(label(texts.AUDIO_FORMAT_LINE.format(rule=logic.rule_name(audio_rule)), 'dim'))
+        bottom.addWidget(label(texts.AUDIO_FORMAT_LINE.format(rule=logic.rule_name(audio_rule, audio_quality)), 'dim'))
         bottom.addStretch()
         bottom.addWidget(button(texts.CANCEL, self.reject, 'ghost'))
         self.ok_button = button(texts.DOWNLOAD_ALBUM, self.accept, 'primary')
@@ -263,7 +263,7 @@ class AlbumDialog(QDialog):
             widget.setEnabled(total > 0)
 
     def album(self) -> logic.Album:
-        return logic.Album(self.name.text().strip(), self.selected_tracks(), self.audio_rule, self.cover)
+        return logic.Album(self.name.text().strip(), self.selected_tracks(), self.audio_rule, self.audio_quality, self.cover)
 
     def done(self, result):
         for job in (self.job, self.names_job):
