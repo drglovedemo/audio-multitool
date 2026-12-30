@@ -133,6 +133,18 @@ SET_SWAPPED = '“{name}” ahora es la número {number}.'
 SET_LEFT_OUT = Plural(' Queda fuera {count} canción sin colocar.', ' Quedan fuera {count} canciones sin colocar.')
 SET_CHOOSE_FIRST = 'Primero haz clic en una canción del set.'
 
+# ----- saving the set as a folder -----
+SETSAVE_NAME = 'Set de DJ {date}'
+SETSAVE_TRACK_LIST = 'Lista de canciones'
+SETSAVE_LANG = 'es'
+SETSAVE_COLUMNS = ('#', 'Canción', 'Artista', 'BPM', 'Tonalidad', 'Duración', 'Hacia la siguiente')
+SETSAVE_NOTHING = 'No se pudo guardar ninguna canción. {reason}'
+SETSAVE_AS_MP3 = 'guardada como MP3'
+SETSAVE_NO_TAGS = 'este tipo de archivo no tiene lugar para el BPM y la tonalidad; se copió como está'
+SETSAVE_TAGS_FAILED = 'copiada sin las etiquetas nuevas ({reason})'
+SETSAVE_LOST = '(un MP3 no puede guardar: {names})'
+SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
+
 SWAP_TITLE = 'Mejor como número {number}'
 SWAP_NOW = 'Ahora: {name}'
 SWAP_FROM = 'Desde la {number}'

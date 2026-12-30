@@ -140,6 +140,18 @@ SET_SWAPPED = '“{name}” is number {number} now.'
 SET_LEFT_OUT = Plural(' {count} song that is not placed is left out.', ' {count} songs that are not placed are left out.')
 SET_CHOOSE_FIRST = 'First click a song in the set.'
 
+# ----- saving the set as a folder (setsave.py, savewindow.py) -----
+SETSAVE_NAME = 'DJ set {date}'
+SETSAVE_TRACK_LIST = 'Track list'
+SETSAVE_LANG = 'en'
+SETSAVE_COLUMNS = ('#', 'Song', 'Artist', 'BPM', 'Key', 'Length', 'Into the next song')
+SETSAVE_NOTHING = 'No song could be saved. {reason}'
+SETSAVE_AS_MP3 = 'saved as an MP3'
+SETSAVE_NO_TAGS = 'this kind of file has no place for BPM and key; copied as it is'
+SETSAVE_TAGS_FAILED = 'copied without the new tags ({reason})'
+SETSAVE_LOST = '(an MP3 cannot hold: {names})'
+SETSAVE_SHORT = 'The MP3 did not come out as long as the song.'
+
 SWAP_TITLE = 'Better as number {number}'
 SWAP_NOW = 'Now: {name}'
 SWAP_FROM = 'From {number}'
