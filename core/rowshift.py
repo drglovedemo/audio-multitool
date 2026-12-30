@@ -66,6 +66,7 @@ class _Shift(QWidget):
         self.gone: dict = {}
         self.come: dict = {}
         self.ground = None
+        self.known: set = set()
         self.ensurePolished()               # first: the style sheet would take the last of these off again
         for attribute in (Qt.WidgetAttribute.WA_TransparentForMouseEvents, Qt.WidgetAttribute.WA_NoSystemBackground,
                           Qt.WidgetAttribute.WA_OpaquePaintEvent):
@@ -110,13 +111,13 @@ class _Shift(QWidget):
 
     def paintEvent(self, _event):       # noqa: N802 (Qt's name)
         painter = QPainter(self)
+        painter.fillRect(self.rect(), self.ground or QColor(theme.PALETTE['list_ground']))
         if self.after is None or not self.moves:
             painter.drawPixmap(0, 0, self.before.pixmap)
             if self.after is not None:
                 painter.setOpacity(self.part)
                 painter.drawPixmap(0, 0, self.after.pixmap)
             return
-        painter.fillRect(self.rect(), self.ground)
 
         def draw(look: _Look, row: _Row, to: float, opacity: float):
             ratio = look.pixmap.devicePixelRatio()
@@ -140,7 +141,7 @@ class ShiftingRows:
     (``row_key``) and finds the row again after it (``row_of``)."""
     _shift: _Shift | None = None
     _shift_open = False                 # inside ``shifting()``
-    ENDS = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.Wheel, QEvent.Type.Resize)
+    ENDS = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.Wheel)
 
     @contextmanager
     def shifting(self):
@@ -167,24 +168,35 @@ class ShiftingRows:
 
     def _show_shift(self, before: _Look, known: set) -> bool:
         self.executeDelayedItemsLayout()
-        motion.settle()                     # the scroll bar may have come or gone
-        if before.pixmap.deviceIndependentSize().toSize() != self.viewport().size():
-            return False                    # another width: the rows do not fit on each other
+        motion.settle()                     # the scroll bar may have come or gone: the list is a little wider or narrower then
+        after, now_at = self._look_now(before)
+        if after.rows == before.rows and now_at.keys() == before.rows.keys():
+            return False                    # nothing in sight changed
+        self._shift = shift = _Shift(self, before)
+        shift.known = known
+        shift.aim(after, now_at, known)
+        shift.show()
+        self.verticalScrollBar().valueChanged.connect(self.end_shift)
+        motion.tween(self, 'shift', 0.0, 1.0, shift.step, duration=motion.LONG, done=self.end_shift)
+        return True
+
+    def _look_now(self, before: _Look) -> tuple[_Look, dict]:
+        """The list as it is now, and where the rows of ``before`` are in it."""
         now_at = {}
         for key in before.rows:
             item = self.row_of(key)
             rect = self.visualItemRect(item) if item is not None else None
             if rect is not None and rect.isValid() and not item.isHidden():
                 now_at[key] = rect.top()
-        after = _Look(self.viewport().grab(), self._rows_in_sight())
-        if after.rows == before.rows and now_at.keys() == before.rows.keys():
-            return False                    # nothing in sight changed
-        self._shift = shift = _Shift(self, before)
-        shift.aim(after, now_at, known)
+        return _Look(self.viewport().grab(), self._rows_in_sight()), now_at
+
+    def _renew_shift(self):
+        """The scroll bar came or went after all (Qt does that a moment later): the new look once more, and on."""
+        shift = self._shift
+        shift.hide()
+        shift.aim(*self._look_now(shift.before), shift.known)
+        shift.setGeometry(self.viewport().rect())
         shift.show()
-        self.verticalScrollBar().valueChanged.connect(self.end_shift)
-        motion.tween(self, 'shift', 0.0, 1.0, shift.step, duration=motion.LONG, done=self.end_shift)
-        return True
 
     def _rows_in_sight(self) -> dict:
         rows, height, item = {}, self.viewport().height(), self.itemAt(0, 0)
@@ -222,4 +234,12 @@ class ShiftingRows:
     def viewportEvent(self, event):         # noqa: N802
         if self._shift is not None and event.type() in self.ENDS:
             self.end_shift()
+        if self._shift is not None and event.type() == QEvent.Type.Resize:
+            done = super().viewportEvent(event)
+            if self._shift is not None:
+                if event.size().height() == event.oldSize().height():
+                    self._renew_shift()
+                else:
+                    self.end_shift()
+            return done
         return super().viewportEvent(event)

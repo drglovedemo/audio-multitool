@@ -1382,7 +1382,7 @@ class PlayerTab(QWidget):
             self.cover_coming = track is not None and track.has_cover
             if track is None or not track.has_cover:
                 for view in (self.cover, self.big_cover):
-                    view.set_image(None, animate=track is not None)
+                    view.set_image(None, animate=True)
             # a cover being read: the old one stays until it arrives, then they cross-fade (V5.2, _show_cover)
         self.big_title.set_full_text(track.title if track is not None else T.NOTHING)
         self.big_artist.set_full_text(track.artist if track is not None else '')

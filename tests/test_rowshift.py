@@ -128,6 +128,25 @@ def test_an_emptied_list_goes_over_as_a_whole(tab):
     assert tab.table._shift is None and not tab.queue.tracks
 
 
+def test_the_scroll_bar_may_come_and_go(tab):
+    """v.8.28.0, before its release: with a scroll bar that went, the list changed at once."""
+    tab._loaded((loose(*(f'more {n}.mp3' for n in range(60))), []))
+    bar = tab.table.verticalScrollBar()
+    wide = tab.table.viewport().width()
+    QApplication.processEvents()                # (the bar comes a moment later)
+    assert bar.isVisible() and tab.table.viewport().width() < wide and tab.table._shift.come
+    assert tab.table._shift.size() == tab.table.viewport().size()
+    at(tab, 1)
+    tab.clear_list()
+    QApplication.processEvents()
+    assert not bar.isVisible() and tab.table._shift is not None
+    at(tab, 1)
+    tab.list_menu.undo()
+    QApplication.processEvents()
+    assert bar.isVisible() and tab.table._shift is not None
+    at(tab, 1)
+
+
 def test_using_the_list_ends_it_at_once(tab):
     def click():
         QTest.mouseClick(tab.table.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(200, 5))
