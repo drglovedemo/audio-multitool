@@ -358,7 +358,7 @@ def test_the_activity_button_says_whether_the_drawer_is_shown_without_the_arrow_
 def test_a_finished_job_or_new_message_is_announced_once(qtbot, window, monkeypatch):
     bar = window.bottom_bar
     alerts = []
-    monkeypatch.setattr(bar, '_alert', lambda: alerts.append(bar.text.text()))
+    monkeypatch.setattr(bar, '_tell_reader', lambda: alerts.append(bar.text.text()))
     bar.show_message('Saved 3 files.')
     bar.refresh()
     bar.refresh()
@@ -369,11 +369,11 @@ def test_a_finished_job_or_new_message_is_announced_once(qtbot, window, monkeypa
     assert len(alerts) == 2                                    # nothing to say
 
 
-def test_a_message_can_be_shown_without_the_alert_sound(qtbot, window, monkeypatch):
-    """The start-up "Ready" must not make Windows play its alert sound (V6.8), but the next message still does."""
+def test_a_message_can_be_shown_without_telling_a_screen_reader(qtbot, window, monkeypatch):
+    """The start-up "Ready" is not news (V6.8), but the next message is."""
     bar = window.bottom_bar
     alerts = []
-    monkeypatch.setattr(bar, '_alert', lambda: alerts.append(bar.text.text()))
+    monkeypatch.setattr(bar, '_tell_reader', lambda: alerts.append(bar.text.text()))
     bar.show_message('Ready', announce=False)
     bar.refresh()
     assert bar.text.text() == 'Ready' and alerts == []
@@ -384,7 +384,7 @@ def test_a_message_can_be_shown_without_the_alert_sound(qtbot, window, monkeypat
 def test_the_startup_ready_message_makes_no_alert(qtbot, window, monkeypatch):
     bar = window.bottom_bar
     alerts = []
-    monkeypatch.setattr(bar, '_alert', lambda: alerts.append(True))
+    monkeypatch.setattr(bar, '_tell_reader', lambda: alerts.append(True))
     window.check_programs()
     if bar.text.text() == 'Ready':                             # only when the three programs are installed
         assert alerts == []
@@ -393,7 +393,7 @@ def test_the_startup_ready_message_makes_no_alert(qtbot, window, monkeypatch):
 def test_nothing_is_announced_while_a_job_is_running(qtbot, window, monkeypatch):
     bar = window.bottom_bar
     alerts = []
-    monkeypatch.setattr(bar, '_alert', lambda: alerts.append(True))
+    monkeypatch.setattr(bar, '_tell_reader', lambda: alerts.append(True))
     job = window.jobs.submit('Long job', 'Convert', lambda job: None, start=False,
                               ask_before_close=False)
     job.state = 'Running'

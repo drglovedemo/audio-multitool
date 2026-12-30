@@ -65,10 +65,8 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     tab.boxes['title'].selectAll()
     qtbot.keyClicks(tab.boxes['title'], 'Batch')
     assert {t.current['title'] for t in tab.model.tracks} == {'Batch'}
-    # Explicit applies only where the format can hold it (not WMA).
-    tab.explicit_box.setCurrentText('Explicit')
-    tab.explicit_chosen(0)
-    assert [t.current['explicit'] for t in tab.model.tracks] == ['Explicit', 'Explicit', '']
+    # No M4A among them: Explicit is greyed out and says why (tests/test_explicit.py)
+    assert not tab.explicit_box.isEnabled() and tab.explicit_note.text()
     [preset] = [a for a in tab.genre_presets.menu.actions() if a.text().replace('&&', '&') == logic.GENRES[2]]
     preset.trigger()                                        # picked from the small list beside Genre
     assert {t.current['genre'] for t in tab.model.tracks} == {logic.GENRES[2]}

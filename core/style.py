@@ -25,10 +25,10 @@ from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QLabel, QLineEdit,
-                               QMenu, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar,
+                               QMenu, QMessageBox, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar,
                                QTableView, QToolButton, QTreeView)
 
-from . import icons, motion, theme
+from . import icons, motion, system, theme
 from .widgets import BOX_ICON, BOX_SIGNS, CELL_PAD
 
 dress_dialog = None         # set by app/window.py: what every QDialog gets before it first shows
@@ -100,6 +100,13 @@ class ComboItems(QStyledItemDelegate):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             draw_mark(painter, box, theme.PALETTE['primary'], 1.0, 2.0)
             painter.restore()
+
+
+def hush(box: QMessageBox):
+    """A message box about to show makes no Windows error sound. Qt picks the sound by the box's kind (information, warning,
+    error) as it shows; with the same sign set as a plain picture it has no kind, so no sound."""
+    if box.icon() != QMessageBox.Icon.NoIcon:
+        box.setIconPixmap(box.iconPixmap())
 
 
 class AppStyle(QProxyStyle):
@@ -187,6 +194,8 @@ class AppStyle(QProxyStyle):
             round_menu(target)
         elif isinstance(target, QDialog) and dress_dialog is not None:
             dress_dialog(target)                    # the app's own title bar (app/dialogbar.py, v.8.19.0)
+        if isinstance(target, QMessageBox) and system.IS_WINDOWS:
+            hush(target)
         elif isinstance(target, QLabel) and target.inherits('QTipLabel'):    # Qt's tooltip window: new for each tooltip
             round_tip(target)
         if _fades(target) and not target.property('hover_fade') and not _embedded(target):

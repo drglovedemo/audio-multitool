@@ -12,6 +12,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.22.0 — 29 December 2026
+
+- **Fixed: Windows' error sound when nothing went wrong.** The app played it for every message in the bar at the bottom, for example
+  after "Save to original", whenever another program on the computer listened for screen-reader messages. Messages and the app's own
+  boxes are silent now; a real problem is still shown in words. Screen readers hear every message as before.
+- **Clicking the window while a question is open** brings the question to the front, instead of the error sound (Windows).
+- **New: save into your original files with the main button.** Settings → Files → "Save tag edits into my original files" turns "Save
+  all changes" (and Ctrl+S) into **Save all changes to originals**. Saving before you close, clear, export or send then does the same. The old
+  versions go to the Recycle Bin (Trash on a Mac). It is off unless you turn it on; the setup offers it too.
+- **New: "Don't ask again"** in the question before your original files are changed. Settings → Files turns the question back on.
+- **Explicit is only for M4A files now.** For other files the box in Library & Tags is greyed out and a line says why: Apple Music
+  does not read this mark from them. A mark such a file already has stays. With several kinds selected, only the M4A files change.
+
 ## v.8.21.0 — 29 December 2026
 
 - **The playing song stands out more** in the Player's list: its whole row has a light tint, in every skin.

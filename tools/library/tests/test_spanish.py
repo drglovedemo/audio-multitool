@@ -42,7 +42,8 @@ def test_hidden_columns_are_remembered_by_their_english_name_in_both_languages(t
 
 def test_the_explicit_box_holds_the_tag_value_whatever_it_shows(qtbot, loaded):
     tab = loaded
-    tab.view.selectionModel().select(tab.model.index_of(tab.model.tracks[0]),
+    [song] = [t for t in tab.model.tracks if t.takes_explicit]          # the M4A
+    tab.view.selectionModel().select(tab.model.index_of(song),
                                      tab.view.selectionModel().SelectionFlag.ClearAndSelect
                                      | tab.view.selectionModel().SelectionFlag.Rows)
     box = tab.explicit_box
@@ -51,8 +52,8 @@ def test_the_explicit_box_holds_the_tag_value_whatever_it_shows(qtbot, loaded):
                                                              texts.EXPLICIT_NAMES['Clean']]
     box.setCurrentIndex(2)
     tab.explicit_chosen(2)
-    assert tab.model.tracks[0].current['explicit'] == 'Clean'
-    assert tab.model.text(tab.model.tracks[0], 'explicit') == texts.EXPLICIT_NAMES['Clean']
+    assert song.current['explicit'] == 'Clean'
+    assert tab.model.text(song, 'explicit') == texts.EXPLICIT_NAMES['Clean']
 
 
 def test_a_failed_track_is_recognised_by_its_status_word(tab):

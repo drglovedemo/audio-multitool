@@ -28,6 +28,7 @@ from core.foldertree import folder_icon
 from core.intake import not_added, show_skipped
 from core.narrow import SCROLL_BAR, OneLine
 from core.sendto import add_send_menu, send_files
+from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label,
@@ -1070,6 +1071,8 @@ class LibraryTab(QWidget):
         grid.setColumnStretch(4, 1)
         fields_box = QVBoxLayout()
         fields_box.addLayout(grid)
+        self.explicit_note = label('', 'dim', wrap=True)        # why Explicit is greyed out, or what it changes
+        fields_box.addWidget(self.explicit_note)
         fields_box.addStretch()
         editor_layout.addLayout(fields_box, 1)
 
@@ -1130,16 +1133,16 @@ class LibraryTab(QWidget):
             'Spotify', lambda: self.export(logic.SPOTIFY), texts.EXPORT_SPOTIFY_TIP)
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
-        # "Save to original" (v.8.8.0): a normal key with the pencil, before the two saves into "Tagged"; it
-        # always asks first
-        self.save_original_button = button(texts.SAVE_ORIGINAL, self.save_to_original, None, texts.SAVE_ORIGINAL_TIP,
+        # "Save to original" (v.8.8.0): a normal key with the pencil, before the other two; it asks first, until told not to.
+        # The main button saves into "Tagged" or, chosen in Settings, into the originals (v.8.22.0, ``_show_save_choice``)
+        self.save_original_button = button(texts.SAVE_ORIGINAL, lambda: self.save_to_original(), None, texts.SAVE_ORIGINAL_TIP,
                                            icon='edit')
         self.save_selected_button = button(texts.SAVE_SELECTED, lambda: self.save(self.selected()), None, texts.SAVE_TIP,
                                            icon='save')
-        self.save_all_button = button(texts.SAVE_ALL, lambda: self.save(self.model.tracks), 'primary', texts.SAVE_TIP,
+        self.save_all_button = button(texts.SAVE_ALL, lambda: self.save_as_chosen(self.model.tracks), 'primary', texts.SAVE_TIP,
                                       icon='save_all')
         # Ctrl+S works even while the button is dimmed, so it can say "Nothing to save."
-        add_shortcut(self, 'Ctrl+S', lambda: self.save(self.model.tracks), shown_on=self.save_all_button)
+        add_shortcut(self, 'Ctrl+S', lambda: self.save_as_chosen(self.model.tracks), shown_on=self.save_all_button)
         self._save_all_tip = self.save_all_button.toolTip()
         foot_box.addLayout(foot)
         under = QHBoxLayout()
@@ -1167,6 +1170,8 @@ class LibraryTab(QWidget):
             longest=texts.WITH_COUNT.format(words=texts.SAVE_ALL, count=999)),
             across=across, top=top, foot=foot, foot_box=foot_box, status=self.status, margins=2 * PAGE_MARGIN,
             scrolls=True, status_row=under)
+        self._show_save_choice()
+        ctx.settings.on_change(self._setting_changed)
         self.scroll.installEventFilter(self)        # its width is the page's without the side column
 
         self._fit_page(low=False, narrow=False)
@@ -1281,13 +1286,41 @@ class LibraryTab(QWidget):
         self.save_selected_button.setEnabled(idle and any(t.changed for t in chosen))
         self.save_original_button.setEnabled(idle and any(t.changed for t in chosen))
 
+    def to_originals(self) -> bool:
+        """Settings → Files: the main save writes into the songs themselves."""
+        return self.ctx.settings.get(SAVE_TO_ORIGINALS) is True
+
+    def _setting_changed(self, key: str):
+        if key == SAVE_TO_ORIGINALS:
+            try:
+                self._show_save_choice()
+            except RuntimeError:                # the window is gone
+                pass
+
+    def _save_all_words(self) -> tuple[str, str, str]:
+        """The main button's words, its short ones and its tooltip."""
+        if self.to_originals():
+            return (texts.SAVE_ALL_ORIGINALS, texts.SAVE_ALL_ORIGINALS_SHORT,
+                    self._save_all_tip.replace(texts.SAVE_TIP, texts.SAVE_ALL_ORIGINALS_TIP))
+        return texts.SAVE_ALL, texts.SAVE_ALL_SHORT, self._save_all_tip
+
+    def _show_save_choice(self):
+        """The save buttons say where they write. While the main one means the originals, "Save selected" names Tagged."""
+        ours = self.to_originals()
+        self.buttons.say(self.save_selected_button, texts.SAVE_SELECTED_TAGGED if ours else texts.SAVE_SELECTED,
+                         texts.SAVE_SELECTED_TAGGED_SHORT if ours else texts.SAVE_SELECTED_SHORT)
+        self.buttons.groups.longest = texts.WITH_COUNT.format(words=self._save_all_words()[0], count=999)
+        self.update_counts()
+        self.buttons.arrange_again()
+
     def _say_counts(self, changed: int, changed_shown: int, taken: int):
         """While some songs are hidden, the buttons that take "all" say how many that is."""
         of = lambda words, count: texts.WITH_COUNT.format(words=words, count=count) if self.finding else words
         self.export_button.setText(of(texts.EXPORT_FOR, taken))
         hidden = changed - changed_shown
-        self.buttons.say(self.save_all_button, of(texts.SAVE_ALL, changed), of(texts.SAVE_ALL_SHORT, changed),
-                         self._save_all_tip + ('\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
+        words, short, tip = self._save_all_words()
+        self.buttons.say(self.save_all_button, of(words, changed), of(short, changed),
+                         tip + ('\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
         self.buttons.say(self.send_button, of(texts.SEND_TO_CONVERT, taken), str(taken) if self.finding else '')
         self.buttons.fit()
         self.head_line.fit()
@@ -1463,7 +1496,7 @@ class LibraryTab(QWidget):
         if any(t.changed for t in self.model.tracks):
             answer = self.ask_unsaved(texts.CLEAR_TITLE, texts.CLEAR_CONFIRM, texts.CLEAR_ANYWAY)
             if answer == 'save':
-                self.save(self.model.tracks, all_saved=self.clear_list)
+                self.save_as_chosen(self.model.tracks, all_saved=self.clear_list)
             if answer != 'drop':
                 return
         self.history.forget(self.model.tracks)
@@ -1763,9 +1796,10 @@ class LibraryTab(QWidget):
             self._show_problem(key, logic.value_problem(key, value, chosen) if edited else '')
         self.genre_presets.setEnabled(has)
         self.explicit_box.clear()
-        able = [t for t in chosen if t.can_explicit]
-        if able:
-            value = logic.shared_value(able, 'explicit')
+        able = [t for t in chosen if t.takes_explicit]
+        holding = able or [t for t in chosen if t.can_explicit]     # greyed out, it still shows the mark a file has
+        if holding:
+            value = logic.shared_value(holding, 'explicit')
             if value == logic.KEEP_TEXT:
                 self.explicit_box.addItem(texts.MIXED_TEXT, logic.KEEP_TEXT)
             self.explicit_box.addItem(texts.NONE_TEXT, '')           # each item holds the value it stands for
@@ -1775,6 +1809,11 @@ class LibraryTab(QWidget):
         elif chosen:
             self.explicit_box.addItem(texts.NOT_APPLICABLE_WMA)
         self.explicit_box.setEnabled(has and bool(able))
+        others = ', '.join(sorted({t.format for t in chosen if not t.takes_explicit}))
+        note = (texts.EXPLICIT_ONLY_M4A if able else texts.EXPLICIT_GREYED).format(formats=others) if others else ''
+        self.explicit_note.setText(note)
+        self.explicit_box.setToolTip(note or texts.EXPLICIT_TIP)
+        self.explicit_box.setAccessibleDescription(note)
         for widget in (self.revert_button, self.clear_meta_button,
                        self.cover_button, self.cover_more, self.remove_cover_button, self.remove_cover_small):
             widget.setEnabled(has)
@@ -2263,11 +2302,20 @@ class LibraryTab(QWidget):
                          details_text(node))
 
     # ----- saving -----
-    def save_to_original(self):
-        """Save to original: the selected songs' edits go into the files themselves, after a question (default No)."""
+    def save_as_chosen(self, tracks, then=None, all_saved=None):
+        """The main save, and every "save first" (closing, clearing, exporting, sending): into copies, or into the songs
+        themselves when Settings says so. ``then`` and ``all_saved``: see ``save``."""
+        if self.to_originals() and any(t.changed for t in tracks):
+            self.save_to_original(tracks, then, all_saved)
+        else:
+            self.save(tracks, then, all_saved=all_saved)
+
+    def save_to_original(self, tracks=None, then=None, all_saved=None):
+        """These songs' edits (None: the selected ones') go into the files themselves, after a question (default No) that
+        "Don't ask again" ends. No: nothing is saved, and what was to follow does not happen."""
         if self.busy():
             return
-        todo = [t for t in self.selected() if t.changed]
+        todo = [t for t in (self.selected() if tracks is None else tracks) if t.changed]
         if not todo:
             self.status.setText(texts.SAVE_ORIGINAL_NOTHING)
             return
@@ -2280,8 +2328,11 @@ class LibraryTab(QWidget):
             question = f'{note}\n\n{question}'
             if own == len(todo):
                 title, question = texts.SAVE_ORIGINAL_OWN_TITLE, note + texts.SAVE_ORIGINAL_OWN_CONFIRM.format(count=own)
-        if confirm(self, title, question):
-            self.save(todo, to_original=True)
+        settings = self.ctx.settings
+        if settings.get(ASK_ORIGINALS) is False or confirm(
+                self, title, question, never=texts.SAVE_ORIGINAL_NEVER,
+                on_never=lambda: settings.set(ASK_ORIGINALS, False)):
+            self.save(todo, then, to_original=True, all_saved=all_saved)
 
     def save(self, tracks, then=None, to_original: bool = False, all_saved=None):
         """Save the changed tracks. ``then()`` runs afterwards (the exports use it), unless saving was
@@ -2404,7 +2455,7 @@ class LibraryTab(QWidget):
         self.square_covers = choice.square if target is logic.APPLE else self.square_covers
         changed = [t for t in choice.tracks if t.changed]
         if changed:     # save just these; a file that cannot be saved is named and left out (save asks first)
-            self.save(changed, then=lambda: self._export_saved(target, choice))
+            self.save_as_chosen(changed, then=lambda: self._export_saved(target, choice))
         else:
             self._run_export(target, choice)
 
@@ -2516,7 +2567,7 @@ class LibraryTab(QWidget):
             if answer is None:
                 return
             if answer == 'save':
-                self.save(unsaved, then=lambda: self._send(tracks, target))
+                self.save_as_chosen(unsaved, then=lambda: self._send(tracks, target))
                 return
         self._send(tracks, target)
 
@@ -2544,7 +2595,7 @@ class LibraryTab(QWidget):
         """Unsaved edits would be lost: 'save', 'drop' (the button says ``drop``) or None (cancel, also when the
         window is closed). A separate method so tests can answer it."""
         box = QMessageBox(QMessageBox.Icon.Warning, title, text, parent=self)
-        save = None if self.busy() else box.addButton(texts.SAVE_ALL, QMessageBox.ButtonRole.AcceptRole)
+        save = None if self.busy() else box.addButton(self._save_all_words()[0], QMessageBox.ButtonRole.AcceptRole)
         lose = box.addButton(drop, QMessageBox.ButtonRole.DestructiveRole)
         cancel = box.addButton(QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(save or cancel)
@@ -2558,8 +2609,9 @@ class LibraryTab(QWidget):
         unsaved = sum(t.changed for t in self.model.tracks)
         if not unsaved:
             return True
-        answer = self.ask_unsaved(texts.UNSAVED_CHANGES_TITLE, texts.CLOSE_CONFIRM.format(count=unsaved),
+        question = texts.CLOSE_CONFIRM_ORIGINALS if self.to_originals() else texts.CLOSE_CONFIRM
+        answer = self.ask_unsaved(texts.UNSAVED_CHANGES_TITLE, question.format(count=unsaved),
                                   texts.CLOSE_ANYWAY)
         if answer == 'save':
-            self.save(self.model.tracks, all_saved=getattr(self.window(), 'close_again', self.window().close))
+            self.save_as_chosen(self.model.tracks, all_saved=getattr(self.window(), 'close_again', self.window().close))
         return answer == 'drop'

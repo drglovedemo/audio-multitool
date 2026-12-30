@@ -16,7 +16,7 @@ from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.settings import COVER_CENTRE, MEDIA_KEYS, REOPEN_LIST, STATUS_BAR
+from core.settings import ASK_ORIGINALS, COVER_CENTRE, MEDIA_KEYS, REOPEN_LIST, SAVE_TO_ORIGINALS, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
@@ -130,6 +130,16 @@ class SettingsPage(QWidget):
         # What a change means, or why a typed folder cannot be used (UX-17)
         self.output_note = row.add_below(StatusLabel())
         self.output_note.setVisible(False)
+        # Library & Tags: into the songs themselves, and the question before it (v.8.22.0; "Don't ask again" changes it too)
+        self.save_originals = Switch(checked=ctx.settings.get(SAVE_TO_ORIGINALS) is True)
+        self.save_originals.setAccessibleName(texts.SAVE_ORIGINALS)
+        self.save_originals.toggled.connect(lambda on: self.ctx.settings.set(SAVE_TO_ORIGINALS, on))
+        files.add(SettingRow(texts.SAVE_ORIGINALS, texts.SAVE_ORIGINALS_NOTE, self.save_originals))
+        self.ask_originals = Switch(checked=ctx.settings.get(ASK_ORIGINALS) is not False)
+        self.ask_originals.setAccessibleName(texts.ASK_ORIGINALS)
+        self.ask_originals.toggled.connect(lambda on: self.ctx.settings.set(ASK_ORIGINALS, on))
+        ctx.settings.on_change(lambda key: self._show_ask_originals() if key == ASK_ORIGINALS else None)
+        files.add(SettingRow(texts.ASK_ORIGINALS, texts.ASK_ORIGINALS_NOTE, self.ask_originals))
         # Files created by the app (folded: the list fills when it is opened, and again only when it changed)
         self.created_count = label('', 'dim', True)
         self.created_row = files.add(FoldRow(texts.CREATED, self.created_count))
@@ -578,6 +588,11 @@ class SettingsPage(QWidget):
         self.setup_window.raise_()
         self.setup_window.activateWindow()
         return self.setup_window
+
+    def _show_ask_originals(self):
+        on = self.ctx.settings.get(ASK_ORIGINALS) is not False
+        if self.ask_originals.isChecked() != on:
+            self.ask_originals.setChecked(on)
 
     def _show_cover_place(self):
         saved = self.ctx.settings.section('player').get('cover_place')

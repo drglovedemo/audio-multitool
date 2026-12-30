@@ -43,7 +43,12 @@ GROUP_ADVANCED = 'Advanced'
 # ----- Files -----
 OUTPUT_FOLDER = 'Output folder'
 OUTPUT_FOLDER_NOTE = ('Everything the app makes goes into this folder. Your originals are not changed, unless you choose “Save to '
-                      'original” or “Convert next to originals”.')
+                      'original”, “Convert next to originals” or the switch below.')
+SAVE_ORIGINALS = 'Save tag edits into my original files'
+SAVE_ORIGINALS_NOTE = ('The main button of Library & Tags is then “Save all changes to originals”, and the old versions go to the '
+                       'Recycle Bin (Trash on a Mac). Off: “Save all changes” makes copies in the folder Tagged.')
+ASK_ORIGINALS = 'Ask before changing my original files'
+ASK_ORIGINALS_NOTE = 'Library & Tags asks each time it is about to save into your own files. Off: it saves at once.'
 BUTTON_OPEN = 'Open'
 OPEN_NAME = 'Open the output folder'
 BUTTON_CHOOSE = 'Choose…'

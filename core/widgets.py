@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QWindow
-from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlider, QApplication, QComboBox, QFrame,
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlider, QApplication, QCheckBox, QComboBox, QFrame,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
                                QStyledItemDelegate, QTabBar, QTextEdit, QToolButton, QTreeView, QWidget)
 
@@ -474,9 +474,11 @@ def box_icon(box: QMessageBox, key: str, colour: str = 'text'):
         box.setIconPixmap(pixmap)
 
 
-def confirm(parent, title: str, text: str, default_no: bool = True, *, yes: str = '', no: str = '') -> bool:
+def confirm(parent, title: str, text: str, default_no: bool = True, *, yes: str = '', no: str = '', never: str = '',
+            on_never=None) -> bool:
     """A question answered with Yes or No, or with a key named after what it does (``yes='Change 2 files'``; then the
-    other one says ``no``, or Cancel)."""
+    other one says ``no``, or Cancel). ``never``: the words of a box to tick against being asked again; ``on_never()`` runs when
+    it is ticked and the answer is yes."""
     if yes:
         box = QMessageBox(QMessageBox.Icon.Question, title, text, parent=parent)
         do = box.addButton(yes, QMessageBox.ButtonRole.AcceptRole)
@@ -488,6 +490,15 @@ def confirm(parent, title: str, text: str, default_no: bool = True, *, yes: str 
         return box.clickedButton() is do
     buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
     default = QMessageBox.StandardButton.No if default_no else QMessageBox.StandardButton.Yes
+    if never:
+        box = QMessageBox(QMessageBox.Icon.Question, title, text, buttons, parent)
+        box.setDefaultButton(default)
+        tick = QCheckBox(never, box)            # (its own name: a box only setCheckBox knows is deleted at once, and crashes)
+        box.setCheckBox(tick)
+        agreed = box.exec() == QMessageBox.StandardButton.Yes
+        if agreed and tick.isChecked():
+            on_never()
+        return agreed
     return QMessageBox.question(parent, title, text, buttons, default) == QMessageBox.StandardButton.Yes
 
 

@@ -73,12 +73,12 @@ def test_keep_shows_for_differences_and_restores_each_value():
     assert not a.changed and not b.changed
 
 
-def test_explicit_skips_files_that_cannot_hold_it():
-    a, wma = fake('a.mp3'), fake('b.wma')
-    wma.can_explicit = False
-    logic.apply_edit([a, wma], 'explicit', 'Explicit', {})
-    assert a.current['explicit'] == 'Explicit' and wma.current['explicit'] == ''
-    assert logic.shared_value([a, wma], 'explicit') == 'Explicit'
+def test_explicit_skips_files_apple_music_does_not_read_it_from():
+    m4a, mp3, wma = fake('a.m4a'), fake('b.mp3'), fake('c.wma')
+    m4a.kind, wma.can_explicit = 'mp4', False
+    logic.apply_edit([m4a, mp3, wma], 'explicit', 'Explicit', {})
+    assert [t.current['explicit'] for t in (m4a, mp3, wma)] == ['Explicit', '', '']
+    assert logic.shared_value([m4a], 'explicit') == 'Explicit'
 
 
 def test_genre_preset_and_empty_value_removes_tag(sources, guard):

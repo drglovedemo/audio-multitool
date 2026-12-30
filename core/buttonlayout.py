@@ -229,6 +229,13 @@ class ButtonLayout(QObject):
                 widget.setVisible(True)
         self.fit()                              # only now: hidden buttons count as no width
 
+    def arrange_again(self):
+        """The main button got other longest words: the side column's width follows them."""
+        if self.shown == LAYOUT_SIDE:
+            self._empty()
+            self.shown = None
+        self.arrange()
+
     def _empty(self):
         """Take every button out of its place; they keep their parents until they get a new one."""
         for line in self.narrow:
