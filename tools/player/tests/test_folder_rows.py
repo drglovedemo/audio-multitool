@@ -105,7 +105,7 @@ def test_a_long_roomy_list_is_quick(qtbot, tab):
 
 
 def test_monochrome_has_no_stripes_and_the_others_keep_theirs(tab, qapp):
-    old = qapp.styleSheet(), theme._state['skin']
+    old = qapp.styleSheet(), theme._state['skin'], qapp.font()
     try:
         theme.apply('dark', skin='mono')
         assert not tab.table.alternatingRowColors()
@@ -114,3 +114,4 @@ def test_monochrome_has_no_stripes_and_the_others_keep_theirs(tab, qapp):
     finally:
         theme.apply('light', skin=old[1])
         qapp.setStyleSheet(old[0])
+        qapp.setFont(old[2])

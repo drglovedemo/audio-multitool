@@ -73,7 +73,13 @@ def drag(tab, row, to, lower=False, drop=True):    # noqa: F811
 
 
 def under_the_list(tab):    # noqa: F811
-    return QPoint(60, tab.table.viewport().height() - 40)
+    """The middle of the empty room under the last row, however tall the list is."""
+    last = tab.table.topLevelItem(tab.table.topLevelItemCount() - 1)
+    while isinstance(last, ui.GroupItem) and last.isExpanded() and last.childCount():
+        last = last.child(last.childCount() - 1)
+    below, height = tab.table.visualItemRect(last).bottom() + 1, tab.table.viewport().height()
+    assert below < height - 2, 'the list has no empty room to drop on'
+    return QPoint(60, (below + height) // 2)
 
 
 # --- dragging --------------------------------------------------------------------------------------
