@@ -297,6 +297,9 @@ CLEAR_FINISHED_NAME = 'Clear finished jobs from the list'
 
 # ----- the window's own messages, the close question and the tray menu -----
 TOOL_LOAD_FAILED = 'The “{name}” tool could not be loaded. The other tools still work.'
+SIDE_MENU = 'Side menu: names or only icons'
+SIDE_MENU_NARROWER = 'Show only icons'
+SIDE_MENU_WIDER = 'Show names'
 NAV_MORE = 'More'                                   # the ▾ next to a sidebar entry that has no menu name of its own
 NAV_MORE_NAME = '{title}: {what}'
 READY = 'Ready'

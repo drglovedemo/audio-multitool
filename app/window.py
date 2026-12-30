@@ -27,6 +27,7 @@ from . import dialogbar, focus, keys_window, launch, lostsongs, placement, regis
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
+from .sidemenu import SideMenu
 from .setup import sources as setup_sources, texts as setup_texts
 from .update import texts as update_texts
 
@@ -134,6 +135,7 @@ class Navigator(QObject):
         self.group.setExclusive(True)
         self.buttons: list[QPushButton] = []
         self.titles: list[str] = []
+        self.narrow = False                     # only the icons show (app/sidemenu.py)
         self.menu_buttons: dict[int, QToolButton] = {}
         self._menus: dict[int, object] = {}
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
@@ -146,7 +148,7 @@ class Navigator(QObject):
         as (text, tooltip, what to do) tuples (nothing to do = greyed out). It is called each time the
         menu opens, so the list is always current. Choosing an entry opens the page first."""
         index = self.stack.addWidget(widget)
-        item = QPushButton('  ' + title.replace('&', '&&'))
+        item = QPushButton(self._shown_name(title))
         item.setProperty('nav', True)
         item.setCheckable(True)
         item.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -168,13 +170,27 @@ class Navigator(QObject):
             item.setChecked(True)
         return index
 
+    @staticmethod
+    def _shown_name(title: str) -> str:
+        return '  ' + title.replace('&', '&&')
+
+    def set_narrow(self, narrow: bool):
+        """Only the icons, or icons and names. Without its name a button says it in its tooltip's first line."""
+        self.narrow = narrow
+        for item, title in zip(self.buttons, self.titles):
+            item.setText('' if narrow else self._shown_name(title))
+            lines = [line for line in item.toolTip().split('\n') if line and line != title]
+            item.setToolTip('\n'.join([title, *lines] if narrow else lines))
+        for arrow in self.menu_buttons.values():
+            arrow.setVisible(not narrow)
+
     def names_width(self) -> int:
         """The button width the longest page name needs in the open page's bolder letters."""
         font = theme.app_font()                 # the buttons' size is the body's (theme.QSS)
         font.setWeight(QFont.Weight.DemiBold)
         metrics = QFontMetrics(font)
-        return max(VersionFit.TEXT_START + item.iconSize().width() + metrics.horizontalAdvance(item.text()) + 2
-                   for item in self.buttons)
+        return max(VersionFit.TEXT_START + item.iconSize().width() + metrics.horizontalAdvance(self._shown_name(title)) + 2
+                   for item, title in zip(self.buttons, self.titles))
 
     def _add_menu_button(self, item: QPushButton, index: int, title: str, menu, menu_label: str):
         inside = QHBoxLayout(item)
@@ -194,8 +210,11 @@ class Navigator(QObject):
         opens_menu(arrow, lambda: self.show_menu(index))
         inside.addStretch()
         inside.addWidget(arrow)
+        arrow.setVisible(not self.narrow)
         self.menu_buttons[index] = arrow
         self._menus[index] = menu
+        item.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)       # a right-click too: narrow, there is no arrow
+        item.customContextMenuRequested.connect(lambda _point: self.show_menu(index))
 
     def menu_entries(self, index: int) -> list[tuple]:
         return list(self._menus[index]())
@@ -215,7 +234,8 @@ class Navigator(QObject):
         if popup.isEmpty():
             popup.deleteLater()
             return
-        popup.popup(arrow.mapToGlobal(arrow.rect().bottomLeft()))
+        below = self.buttons[index] if self.narrow else arrow
+        popup.popup(below.mapToGlobal(below.rect().bottomLeft()))
 
     def _open_menu_entry(self, index, action):
         self.setCurrentIndex(index)
@@ -231,7 +251,7 @@ class Navigator(QObject):
         return self.titles[index]
 
     def setTabToolTip(self, index: int, text: str):
-        self.buttons[index].setToolTip(text)
+        self.buttons[index].setToolTip(f'{self.titles[index]}\n{text}' if self.narrow else text)
 
     def currentIndex(self) -> int:
         return self.stack.currentIndex()
@@ -373,10 +393,12 @@ class MainWindow(QMainWindow):
         logo = QLabel()
         theme.bind(logo, lambda: logo.setPixmap(app_icon().pixmap(26, 26)))
         brand.addWidget(logo)
-        brand.addWidget(label('Audio Multitool', 'brand'))
+        name = label('Audio Multitool', 'brand')
+        brand.addWidget(name)
         brand.addStretch()
+        self.side_menu = SideMenu(self, brand_area, brand, [logo, name])
         side.addWidget(brand_area)
-        side.addSpacing(18)
+        side.addSpacing(16)                     # (18 below the 26 px logo: the row is as high as its button)
         top_nav, bottom_nav = QVBoxLayout(), QVBoxLayout()
         top_nav.setSpacing(2)
         bottom_nav.setSpacing(2)
@@ -456,6 +478,7 @@ class MainWindow(QMainWindow):
         version_box.addStretch()
         version_box.addWidget(version)
         self.version_fit = VersionFit(settings_button, version, version_box)
+        self.side_menu.show()
         theme.bind(self.sidebar, self._fit_sidebar)
         first = self.tool_widgets.get(self._first) if self._first else None
         self.tabs.setCurrentIndex(self.stack.indexOf(first) if first is not None else 0)
@@ -516,7 +539,11 @@ class MainWindow(QMainWindow):
                 self.tabs.setTabToolTip(index, spec.description)
 
     def _fit_sidebar(self):
-        """The usual width; as wide as the longest page name in a skin with wide letters (Tracker 87 in Spanish)."""
+        """The usual width; as wide as the longest page name in a skin with wide letters (Tracker 87 in Spanish); only the icons
+        while the side menu is narrow."""
+        if self.side_menu.narrow:
+            self.sidebar.setFixedWidth(self.side_menu.width())
+            return
         margins = self.sidebar.layout().contentsMargins()
         needed = self.tabs.names_width() + margins.left() + margins.right() if theme.skin().sidebar_grows else 0
         self.sidebar.setFixedWidth(max(SIDEBAR_WIDTH, needed))
@@ -771,6 +798,7 @@ class MainWindow(QMainWindow):
                 self.tabs.changed.connect(lambda _i: panel.set_on_player_page(self.tabs.currentWidget() is player))
                 panel.set_on_player_page(self.tabs.currentWidget() is player)
                 self.player_panel = panel
+                self.side_menu.show()
             except Exception:
                 self.sink.write(f'Player sidebar panel failed to load:\n{traceback.format_exc()}')
         wanted = getattr(player, 'full_window_wanted', None)    # the mini player's "full window" button (V7.55)

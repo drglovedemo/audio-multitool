@@ -355,21 +355,6 @@ def test_a_closed_folder_opens_only_with_the_button(tab, qtbot):    # noqa: F811
 
 # --- how the rows look, the buttons on them, the taller list (v.8.21.0) ------------------------------
 
-def test_songs_behind_the_playing_one_are_past(tab):    # noqa: F811
-    assert tab.table.past == frozenset() and tab.table.playing is None
-    tab.play_track(item(tab, 'd').payload)
-    assert tab.table.playing.title == 'd'
-    assert tab.table.past == {id(item(tab, t).payload) for t in 'abc'}
-    drag(tab, item(tab, 'a'), item(tab, 'x'), True)             # moved after it: it will play again
-    assert id(item(tab, 'a').payload) not in tab.table.past
-    tab.toggle_shuffle()                                        # a new round, with the playing song first
-    assert tab.table.past == frozenset()
-    tab.next()
-    assert tab.table.past == {id(item(tab, 'd').payload)}
-    tab.clear_list()
-    assert tab.table.past == frozenset() and tab.table.playing is None
-
-
 def colour_of(tab, row, column):    # noqa: F811
     from PySide6.QtGui import QPalette
     from PySide6.QtWidgets import QStyleOptionViewItem
@@ -386,7 +371,8 @@ def test_the_rows_show_it(tab):    # noqa: F811
     tab.play_track(item(tab, 'c').payload)
     tab._mark_all()
     for column in range(4):
-        assert colour_of(tab, item(tab, 'b'), column)[0] == theme.PALETTE['faint']
+        # a song before the playing one looks like one after it (gray until v.8.25.0, as if it could not be played)
+        assert colour_of(tab, item(tab, 'b'), column) == colour_of(tab, item(tab, 'd'), column)
         assert colour_of(tab, item(tab, 'c'), column)[1] == playing_ground()
         assert colour_of(tab, item(tab, 'd'), column)[0] != theme.PALETTE['faint']
     assert colour_of(tab, item(tab, 'a'), 0)[0] == theme.ERROR.lower()      # what could not be played stays red

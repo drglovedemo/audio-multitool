@@ -948,13 +948,15 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   told), the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).
   `refresh()` runs in `_look_ahead` and `_update_buttons` (~0.1 ms at 5,000 songs); the position only changes the time left. In a
   narrow window the times give way first, and a search takes the whole line. Folder rows show their length (`_folder_lengths`).
-- **How the rows look (v.8.21.0; `rowlook.py`, `QueueTree`, `SongDelegate`):** the playing row's tint and the dimmed songs that are past
-  (`Queue.behind()`, the order of play) are decided while drawing, so a song change touches no other row. `_show_order()` (from
+- **How the rows look (v.8.21.0; `rowlook.py`, `QueueTree`, `SongDelegate`):** the playing row's tint is decided while drawing, so a song
+  change touches no other row (songs that are past were dimmed until v.8.25.0: they looked unplayable). `_show_order()` (from
   `_look_ahead` and `_update_buttons`) tells the list. `TINT` stays lighter than a selected row; a test checks the words on it in every skin.
 - **Folder rows (v.8.23.0):** `QueueTree.folder_cover` finds the first song with a cover (kept until rows come, go or move); a folder at
   the top that holds folders keeps its icon. `shown_playing` is the row that stands for the playing song: its own, or the closed folder it is in
   (tint and moving marks). Option `folder_rows` (compact, roomy; Settings writes it): every row is higher then (v.8.23.1; before, only
   folders, so a list of loose songs did not change); `LevelDelegate._two_lines` draws a folder's words. `Skin.plain_queue`: no stripes, faint lines (`draw_line`).
+- **File info (v.8.25.0; `fileinfo.py`):** right-click → File info…, Ctrl+I (nothing selected: the playing song). `facts` words what ffprobe
+  says (tested without a window), `FileInfo` reads on a helper thread. A bit rate the file does not state is the whole file's, as "about".
 - **Buttons on the row under the mouse (v.8.21.0; `rowbuttons.py`, `RowButtons`):** one pair for the whole list, over the end of the title.
   After a click they stay, doing nothing, for as long as a double-click lasts: the next song has moved under the mouse.
 - **Taller list (v.8.21.0):** `toggle_tall_list`, setting `tall_list`: `PlayerLayout.show_parts` hides the cover and the name (not in Side
