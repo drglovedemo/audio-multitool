@@ -69,7 +69,7 @@ def test_a_section_opens_and_there_are_three_ways_back(qtbot, window, view):
                  window.tabs.buttons[-1].click):
         qtbot.mouseClick(row, Qt.MouseButton.LeftButton)
         assert view.open_key == 'player' and not view.box.isVisible() and view.back_line.isVisible()
-        shown = ['Cover on the Player page', 'Rows in the Player’s list', 'Bars beside the cover that move with the music']
+        shown = ['Cover on the Player page', 'Rows in the Player’s list', 'Visualizer']
         assert seen(view)[:3] == shown
         back()
         assert view.open_key is None and view.box.isVisible() and seen(view) == []
