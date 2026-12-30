@@ -242,16 +242,15 @@ def test_the_players_cover_holds_still_while_activity_slides(qtbot, window, movi
     """v.8.37.0: it got smaller for two pictures and went to the left half-way; now it changes once, when Activity stands."""
     window.show_tool('player')
     qtbot.wait(300)
-    cover = window.tool_widgets['player'].cover
+    player = window.tool_widgets['player']
     for _way in range(2):
-        before = cover.geometry()
+        before = player.cover.width(), player.cover_size.place
         window.toggle_drawer()
         animation, seen = motion.running(window, 'drawer'), []
         for moment in range(0, animation.duration(), 20):
             animation.setCurrentTime(moment)
             QApplication.processEvents()
-            seen.append((cover.width(), cover.x()))
-        assert {width for width, _x in seen} == {before.width()}
-        assert all(abs(x - before.x()) <= 8 for _width, x in seen)         # (a scroll bar takes some room from the middle)
+            seen.append((player.cover.width(), player.cover_size.place))
+        assert set(seen) == {before}, (before, seen)
         animation.setCurrentTime(animation.duration())
         qtbot.waitUntil(lambda: motion.running(window, 'drawer') is None and not motion._blends, timeout=3000)
