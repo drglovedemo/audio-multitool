@@ -78,6 +78,9 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   Rows that join, leave or move in a list (`core/rowshift.py`, v.8.28.0): 250 ms, new ones fade in, gone ones fade out, the others
   glide. The playing song's cover: 350 ms, even speed, the new one over the old one, never through the empty square.
   The open page's outline slides between neighbours and fades over where the way is empty (Settings, v.8.27.0).
+- **Drop-downs and menus** (v.8.30.0): out of their own box or button, 2 px under it, over it when there is no room below, never on it
+  (`core/style.py` `drop_from`, `widgets.drop_menu`). The wheel never changes a drop-down. A menu whose entries do not explain themselves
+  begins with a small quiet line (`widgets.add_menu_heading`).
 - **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
   `widgets.button(..., icon='add_file')`). No emoji, no unicode glyphs as icons.
 

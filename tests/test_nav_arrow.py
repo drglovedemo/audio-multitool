@@ -113,7 +113,7 @@ def test_choosing_from_the_menu_turns_the_arrow_back(qtbot, window, arrow, tmp_p
     from tools.player import logic
     logic.remember_folders([tmp_path])
     menu = open_menu(qtbot, arrow)
-    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(menu.actions()[0]).center())
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(menu.actions()[1]).center())
     assert arrow.angle() == 0
 
 

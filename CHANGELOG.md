@@ -12,8 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.29.1 — 30 December 2026
+## v.8.30.0 — 30 December 2026
 
+- **Pictures of the button layouts in Settings → Look.** Four cards show what each layout looks like; a click gives it to every page. Open the row
+  to choose for each page: beside every drop-down is a small picture of what that page has now, and its list shows one for each choice.
+- **Drop-down lists come out of their own box,** right under it (or over it when there is no room below), instead of covering it. Menus behind "…" and
+  arrows never cover their button either.
+- **The mouse wheel no longer changes a drop-down by accident,** anywhere in the app: it scrolls the page. A number box follows it only after you
+  clicked into it.
+- The small arrow beside Player in the side menu says what its menu is: **Recently opened folders**.
 - The top edge of Activity no longer wobbles by a pixel as it closes.
 
 ## v.8.29.0 — 30 December 2026

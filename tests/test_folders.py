@@ -212,7 +212,7 @@ def test_only_the_player_has_a_recent_folders_arrow(window):
     player = window.tabs.stack.indexOf(window.tool_widgets['player'])
     assert list(window.tabs.menu_buttons) == [player]
     arrow = window.tabs.menu_buttons[player]
-    assert arrow.toolTip() == 'Recent folders' and arrow.accessibleName() == 'Player: recent folders'
+    assert arrow.toolTip() == 'Recently opened folders' and arrow.accessibleName() == 'Player: recently opened folders'
 
 
 def test_the_menu_says_so_when_there_are_no_recent_folders(window):
@@ -235,7 +235,8 @@ def test_picking_a_recent_folder_opens_the_player_and_adds_it(qtbot, window, tmp
     qtbot.mouseClick(window.tabs.menu_buttons[index], Qt.MouseButton.LeftButton)
     menu = QApplication.activePopupWidget()
     assert isinstance(menu, QMenu) and window.tabs.currentIndex() == 0
-    [action] = menu.actions()
+    [heading, action] = menu.actions()
+    assert heading.text() == 'Recently opened folders' and not heading.isEnabled()      # v.8.30.0
     assert action.text() == 'Rhythm && Blues' and action.toolTip() == str(album)
     qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(action).center())
     assert window.tabs.currentWidget() is player                              # the Player page opened

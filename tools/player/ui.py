@@ -28,7 +28,7 @@ from core.rowshift import shifts
 from core.sendto import send_files
 from core.settings import ROWS_ROOMY
 from core.toolkit import Context
-from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, opens_menu, page, set_icon,
+from core.widgets import (EmptyState, add_shortcut, button, divider, drop_menu, file_manager_name, label, opens_menu, page, set_icon,
                           set_role, shortcut_text, show_file)
 
 from . import fileinfo, logic, look, mediakeys
@@ -434,7 +434,7 @@ class PlayerTab(QWidget):
 
     def _show_more(self):
         self._fill_more_menu()
-        self.more_menu.popup(self.more_button.mapToGlobal(self.more_button.rect().bottomLeft()))
+        drop_menu(self.more_menu, self.more_button)
 
     def _fill_more_menu(self):
         menu, undos = self.more_menu, self.list_menu.undos
@@ -1252,7 +1252,7 @@ class PlayerTab(QWidget):
         if self.outputs_menu is None:
             self.outputs_menu = QMenu(self)
         self._fill_outputs_menu()
-        self.outputs_menu.popup(under.mapToGlobal(under.rect().bottomLeft()))
+        drop_menu(self.outputs_menu, under)
 
     def _fill_outputs_menu(self):
         menu = self.outputs_menu

@@ -32,7 +32,7 @@ from core.sendto import add_send_menu, send_files
 from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
-                          add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label,
+                          add_shortcut, button, confirm, divider, drop_menu, fade_new_rows, file_manager_name, footer, info, label,
                           page, row_line, set_icon, set_role, shortcut_text, show_file, status_width, style_table)
 
 from . import logic, recovery, rename, texts
@@ -869,8 +869,7 @@ class LibraryTab(QWidget):
         self.reorder_button = button(texts.REORDER, self.toggle_reorder, 'ghost',
                                      texts.REORDER_TIP.format(key=system.ALT_KEY), icon='reorder')
         self.reorder_button.setCheckable(True)
-        self.columns_button = button(texts.COLUMNS_BUTTON, lambda: self.columns.menu().exec(
-            self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost', texts.COLUMNS_TIP,
+        self.columns_button = button(texts.COLUMNS_BUTTON, lambda: drop_menu(self.columns.menu(), self.columns_button), 'ghost', texts.COLUMNS_TIP,
             icon='columns')
         layout.addLayout(bar)
 

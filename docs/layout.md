@@ -55,7 +55,8 @@ audio-multitool/
 │   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: every setting's row and what it does, a method per section
 │   ├── settings_overview.py Its overview (sections and how things stand in them), opening a section, the search (v.8.29.0)
-│   ├── layout_rows.py       Settings → Look → Button layout: one drop-down for all pages, folded under it one per page
+│   ├── layout_rows.py       Settings → Look → Button layout: a card per layout for all pages, folded under them a row per page
+│   ├── layoutcards.py       The pictures of the layouts (also of the Player's and Download's own), the cards (setup too)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)

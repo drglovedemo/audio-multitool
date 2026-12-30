@@ -5,7 +5,8 @@
   draws in over 100 ms (``core.motion``; no movement with Reduce Motion or the Animations setting off, nor on its
   first appearance).
 - **Rounded drop-down lists.** The open list of every ``QComboBox`` gets a frameless, see-through window, so the style
-  sheet's rounded corners are really round, and a small check mark in the main colour beside the current item.
+  sheet's rounded corners are really round, and a small check mark in the main colour beside the current item. It drops out
+  of its box, never over it, and the mouse wheel does not change a box (v.8.30.0).
 - **Rounded menus and small animations (redesign step 6).** Every ``QMenu`` gets the same see-through window. Menus and
   drop-down lists fade in while moving 4 px as they open (120 ms); buttons fade their hover colours in and out
   (100 ms, in three steps that the style sheet defines as ``hin``/``hout`` properties, since a style sheet cannot
@@ -21,12 +22,12 @@ sheet) Qt draws its own check boxes: nothing breaks.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar,
-                               QTableView, QToolButton, QTreeView)
+                               QTableView, QToolButton, QTreeView, QWidget)
 
 from . import icons, motion, system, theme
 from .widgets import BOX_ICON, BOX_SIGNS, CELL_PAD
@@ -34,6 +35,9 @@ from .widgets import BOX_ICON, BOX_SIGNS, CELL_PAD
 dress_dialog = None         # set by app/window.py: what every QDialog gets before it first shows
 BOX = 16            # px: the check box, as in the style tile (its size is set in the style sheet: a Python pixelMetric
                     # here would be asked thousands of times while the window is built, costing start-up time)
+LIST_EDGE = 5       # px: an open list's outline and padding on one side (theme.QSS)
+LIST_ROWS = 24      # rows an open list shows before it gets a scroll bar (Qt's own 10; it never gets higher than the screen)
+DROP_GAP = 2        # px between a drop-down box and its open list
 CHECK_MS = 100      # the box fills and the mark draws in
 _BOX_SIGNS = {QStyle.StandardPixmap[f'SP_MessageBox{kind.title()}']: sign for kind, sign in BOX_SIGNS.items()}
 MARK = ((0.22, 0.52), (0.42, 0.72), (0.79, 0.29))      # the check mark's three points, as parts of the box
@@ -191,7 +195,12 @@ class AppStyle(QProxyStyle):
         elif isinstance(target, QComboBox) and not target.property('round_popup'):
             # Its list is made round when first opened, not here: making every list window now would slow start-up
             target.setProperty('round_popup', True)
+            target.setMaxVisibleItems(LIST_ROWS)
             target.installEventFilter(_opener())
+            _keep_still(target)
+        elif isinstance(target, QAbstractSpinBox) and not target.property('still'):
+            target.setProperty('still', True)
+            _keep_still(target)
         elif isinstance(target, QMenu) and not target.isVisible():
             round_menu(target)
         elif isinstance(target, QDialog) and dress_dialog is not None:
@@ -255,6 +264,7 @@ class _Opening(QObject):
             anchor = window.property('opens_from')
             middle = window.geometry().center().y()
             if isinstance(anchor, QComboBox):
+                drop_from(anchor, window)
                 up = middle < anchor.mapToGlobal(anchor.rect().center()).y()
             else:
                 up = middle < QCursor.pos().y()
@@ -350,22 +360,49 @@ def _opener() -> _Opener:
     return _shared_opener
 
 
-class _FitWidth(QObject):
-    """Widens an opening drop-down list to its longest item: the room for the check mark makes items wider than the
-    drop-down box itself, and Qt would otherwise cut their names short with "…"."""
+def drop_from(combo: QComboBox, popup: QWidget):
+    """Put an opening list right under its box (over it when there is no room below), never on it (v.8.30.0). It is as wide as
+    its longest item: the room for the check mark makes items wider than the box, and Qt would cut their names short with
+    "…". Wider than the box, it still begins where the box begins, or ends where it ends when the window has no more room."""
+    view = combo.view()
+    view.ensurePolished()
+    around = 2 * LIST_EDGE + (view.verticalScrollBar().sizeHint().width() if combo.count() > combo.maxVisibleItems() else 0)
+    width = max(combo.width(), view.sizeHintForColumn(0) + around)
+    corner = combo.mapToGlobal(QPoint(0, 0))
+    window = combo.window()
+    x = corner.x()
+    if x + width > window.mapToGlobal(QPoint(0, 0)).x() + window.width():
+        x = corner.x() + combo.width() - width
+    over = popup.geometry().center().y() < corner.y() + combo.height() / 2      # Qt looked how much room there is
+    y = corner.y() - DROP_GAP - popup.height() if over else corner.y() + combo.height() + DROP_GAP
+    popup.setGeometry(x, y, width, popup.height())
 
-    def __init__(self, combo: QComboBox):
-        super().__init__(combo)
-        self.combo = combo
 
-    def eventFilter(self, popup, event):
-        if event.type() == QEvent.Type.Show:
-            view = self.combo.view()
-            extra = popup.width() - view.viewport().width()           # the list's padding, border and scroll bar
-            needed = view.sizeHintForColumn(0) + extra
-            if popup.width() < needed:
-                popup.resize(needed, popup.height())
+class _Wheel(QObject):
+    """The wheel scrolls the page and changes nothing on its way (v.8.30.0): never a drop-down, and a number box only while
+    somebody is working in it. The event goes on to what is behind the box."""
+
+    def eventFilter(self, box, event):
+        if event.type() == QEvent.Type.Wheel and not (isinstance(box, QAbstractSpinBox) and box.hasFocus()):
+            event.ignore()
+            return True
         return False
+
+
+def _keep_still(box):
+    box.installEventFilter(_wheel())
+    if box.focusPolicy() == Qt.FocusPolicy.WheelFocus:      # Qt's own: turning the wheel over a box would give it the focus
+        box.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+
+_shared_wheel: _Wheel | None = None
+
+
+def _wheel() -> _Wheel:
+    global _shared_wheel
+    if _shared_wheel is None:
+        _shared_wheel = _Wheel()
+    return _shared_wheel
 
 
 def round_popup(combo: QComboBox):
@@ -379,6 +416,5 @@ def round_popup(combo: QComboBox):
         popup.setWindowFlags(popup.windowFlags() | Qt.WindowType.FramelessWindowHint
                              | Qt.WindowType.NoDropShadowWindowHint)
         popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        popup.installEventFilter(_FitWidth(combo))
         popup.setProperty('opens_from', combo)
         popup.installEventFilter(_opening())

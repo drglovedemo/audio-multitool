@@ -82,7 +82,7 @@ audio-multitool/
 ├── app/                     The window: main.py, window.py, titlebar.py, dialogbar.py (the title bar of every window that opens), fullscreen.py (F11 as a movement), registry.py (finds tools), activity.py,
 │   │                        settings_page.py, settings_overview.py (its overview and search), selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
-│   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), placement.py (window size and last page),
+│   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
 │   │                        keys_window.py (F1), sidemenu.py (only icons), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)

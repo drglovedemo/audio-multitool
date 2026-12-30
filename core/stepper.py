@@ -3,7 +3,7 @@
 Replaces Qt's tiny up/down arrows everywhere. ``Stepper`` works like a ``QSpinBox`` for the rest of the app
 (``setRange``, ``setValue``, ``value``, ``valueChanged``, ``setSpecialValueText``, ``setSuffix``, ``setAccessibleName``,
 ``setToolTip``). The number itself is a plain spin box without arrows, so typing, the arrow keys, Page Up / Down and
-the mouse wheel work as before. Holding a button repeats. A button is greyed out at its limit. Looks come from
+(while somebody is in the box, v.8.30.0: ``core/style.py``) the mouse wheel work. Holding a button repeats. A button is greyed out at its limit. Looks come from
 ``core/theme.py`` (role "stepper"); nothing is coloured here.
 """
 from __future__ import annotations

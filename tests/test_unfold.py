@@ -88,7 +88,7 @@ def test_nothing_jumps_while_it_opens_or_closes(qtbot, window, moving, what):
 
 
 def test_the_activity_handle_only_grows_and_shrinks(window, moving):
-    """v.8.29.1: its last pixels went 4, 5, 4, seen only when a frame was painted just then."""
+    """v.8.30.0: its last pixels went 4, 5, 4, seen only when a frame was painted just then."""
     from PySide6.QtWidgets import QSplitterHandle
     handle = next(one for one in window.findChildren(QSplitterHandle) if one.objectName() == 'qt_splithandle_Drawer')
     for _way in range(2):

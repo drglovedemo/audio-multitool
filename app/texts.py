@@ -150,8 +150,6 @@ SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Appli
 GROUP_LAYOUT = 'Button layout'
 LAYOUT_PAGES = {'downloader': 'Download', 'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key',
                 'player': 'Player'}
-LAYOUT_ALL = 'Use for all pages'
-LAYOUT_DIFFERENT = 'Different'                  # shown in its drop-down while the pages have different layouts
 LAYOUT_ALL_SAME = 'Where the buttons are. Every page has this layout; open the row to choose for each page.'
 LAYOUT_ALL_DIFFERENT = 'Where the buttons are. The pages have different layouts; choose one here to give it to all of them.'
 LAYOUT_ALL_WITHOUT = 'All pages, but Classic for {pages}: it has too many buttons for one bar.'

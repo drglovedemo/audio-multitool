@@ -462,6 +462,7 @@ QLineEdit[error="true"] {{ border: 1px solid {p['danger']}; background: {p['dang
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['background']};
     border-color: {p['border']}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
+QComboBox {{ combobox-popup: 0; }}   /* a list that drops out of its box, not a menu over it (core/style.py, v.8.30.0) */
 QComboBox::down-arrow {{ image: url("{ICON_FOLDER}/{chevron}.svg"); width: 14px; height: 14px; }}
 QComboBox::down-arrow:disabled {{ image: url("{ICON_FOLDER}/{chevron}-disabled.svg"); }}
 /* the open list of a drop-down: rounded (core.style makes its window see-through so the corners really are round),
@@ -576,6 +577,7 @@ QMenu {{ background: {p['panel']}; border: 1px solid {p['line_strong']}; border-
 QMenu::item {{ padding: 5px 18px; border: none; border-radius: {small}px; color: {p['text']}; background: transparent; }}
 QMenu::item:selected {{ background: {p['menu_hover']}; color: {p['text']}; }}
 QMenu::item:disabled {{ color: {p['faint']}; background: transparent; }}
+QMenu QLabel[role="menuhead"] {{ color: {p['muted']}; font-size: 8pt; padding: 4px 18px 4px 18px; }}
 QMenu::separator {{ height: 1px; background: {p['line']}; margin: 4px 8px; }}
 QSplitter::handle {{ background: transparent; }}
 QSplitter::handle:vertical:hover {{ background: {p['border']}; }}   /* Activity's height can be dragged */

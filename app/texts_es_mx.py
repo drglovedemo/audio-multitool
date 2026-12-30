@@ -147,8 +147,6 @@ SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura
 GROUP_LAYOUT = 'Distribución de los botones'
 LAYOUT_PAGES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
                 'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
-LAYOUT_ALL = 'Usar en todas las páginas'
-LAYOUT_DIFFERENT = 'Distintas'
 LAYOUT_ALL_SAME = 'Dónde van los botones. Todas las páginas tienen esta distribución; abre la fila para elegir en cada una.'
 LAYOUT_ALL_DIFFERENT = 'Dónde van los botones. Las páginas tienen distribuciones distintas; elige una aquí para usarla en todas.'
 LAYOUT_ALL_WITHOUT = 'Todas las páginas, pero Clásica en {pages}: tiene demasiados botones para una barra.'

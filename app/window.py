@@ -21,7 +21,7 @@ from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
 from core import texts as core_texts
-from core.widgets import MenuArrow, add_shortcut, glyph_icon, label, opens_menu, page, tab_focus
+from core.widgets import MenuArrow, add_menu_heading, add_shortcut, drop_menu, glyph_icon, label, opens_menu, page, tab_focus
 
 from . import dialogbar, focus, keys_window, launch, lostsongs, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
@@ -220,7 +220,10 @@ class Navigator(QObject):
         popup = QMenu(arrow)
         popup.setToolTipsVisible(True)
         popup.aboutToHide.connect(popup.deleteLater)
-        for text, tip, action in self.menu_entries(index):
+        entries = self.menu_entries(index)
+        if entries:                             # a small line that says what these are (v.8.30.0)
+            add_menu_heading(popup, arrow.toolTip())
+        for text, tip, action in entries:
             entry = popup.addAction(text.replace('&', '&&'))
             entry.setToolTip(tip)
             if action is None:
@@ -232,7 +235,7 @@ class Navigator(QObject):
             return
         below = self.buttons[index] if self.narrow else arrow
         arrow.follow(popup)
-        popup.popup(below.mapToGlobal(below.rect().bottomLeft()))
+        drop_menu(popup, below)
 
     def _open_menu_entry(self, index, action):
         self.setCurrentIndex(index)
