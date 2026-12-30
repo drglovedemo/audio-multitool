@@ -36,6 +36,9 @@ BOX = 16            # px: the check box, as in the style tile (its size is set i
                     # here would be asked thousands of times while the window is built, costing start-up time)
 LIST_EDGE = 5       # px: an open list's outline and padding on one side (theme.QSS)
 LIST_ROWS = 24      # rows an open list shows before it gets a scroll bar (Qt's own 10; it never gets higher than the screen)
+# Windows' own sliding and fading of lists and menus, which Qt copies there: first its picture of the list rolled out, then that vanished and
+# the list itself faded in a little lower and wider (``_Opening``). Every list opened twice: a jitter (v.8.35.2). Off in this app only.
+SYSTEM_EFFECTS = (Qt.UIEffect.UI_AnimateCombo, Qt.UIEffect.UI_AnimateMenu, Qt.UIEffect.UI_FadeMenu)
 DROP_GAP = 2        # px between a drop-down box and its open list
 CHECK_MS = 100      # the box fills and the mark draws in
 _BOX_SIGNS = {QStyle.StandardPixmap[f'SP_MessageBox{kind.title()}']: sign for kind, sign in BOX_SIGNS.items()}
@@ -191,6 +194,8 @@ class AppStyle(QProxyStyle):
         result = super().polish(target)
         if isinstance(target, QApplication):        # Qt installs this style (also inside every style sheet change):
             theme.hold_font()                       # the body font stays the app's font (theme.app_font, v.8.6.1)
+            for effect in SYSTEM_EFFECTS:
+                target.setEffectEnabled(effect, False)
         elif isinstance(target, QComboBox) and not target.property('round_popup'):
             # Its list is made round when first opened, not here: making every list window now would slow start-up
             target.setProperty('round_popup', True)

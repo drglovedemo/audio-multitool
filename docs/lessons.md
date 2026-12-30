@@ -175,3 +175,5 @@
   (`core.style.hush` sets its sign as a plain picture); a click on a disabled window (`core/blocked.py`).
 - **`QMessageBox.setCheckBox` does not keep the box alive for Python** (v.8.22.0): give it a parent and keep a name for it, else the
   first look at it crashes the app.
+- **An opening list looked restless on Windows (v.8.35.1, v.8.35.2):** the offscreen platform never shows Windows' own effects (`Qt.UIEffect`), so a trace there missed
+  the cause. Record such things with `perf/hidden_desktop.py`: the real Windows drawing on a desktop nobody sees.
