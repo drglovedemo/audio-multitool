@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QAbstractItemView, QTreeWidget, QTreeWidgetItem
 
 from . import icons, theme
 from .folders import folder_title, songs_text
+from .rowfold import FoldingRows
 from .widgets import style_table
 
 SORT_ROLE = Qt.ItemDataRole.UserRole + 1        # what a cell sorts by, when that is not its text
@@ -86,7 +87,7 @@ class GroupItem(_Row):
         self.setText(0, f'{self._title}  ·  {songs_text(self.song_count)}' if self.folder else '')
 
 
-class FolderTree(QTreeWidget):
+class FolderTree(FoldingRows, QTreeWidget):
     def __init__(self, columns: list[str], accessible_name: str):
         super().__init__()
         self.setAccessibleName(accessible_name)
@@ -94,6 +95,7 @@ class FolderTree(QTreeWidget):
         self.setHeaderLabels(columns)
         self.setRootIsDecorated(True)
         self.setIndentation(20)
+        self.viewport().setMouseTracking(True)      # the arrows show when the mouse is on them
         self.setAllColumnsShowFocus(True)
         self.setExpandsOnDoubleClick(True)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

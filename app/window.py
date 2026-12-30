@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme
+from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme, unfold
 from core.bus import Bus
 from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
@@ -33,6 +33,7 @@ from .update import texts as update_texts
 
 
 DEFAULT_SIZE = (1440, 900)
+HANDLE = 8                      # px, the strip above Activity that can be dragged
 SIDEBAR_WIDTH = 210             # px; a skin with wide letters may take more (Skin.sidebar_grows)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
@@ -422,6 +423,7 @@ class MainWindow(QMainWindow):
         self.stack.setObjectName('Pages')
         # The page and Activity share the height through a splitter: drag the line between them (UX-11).
         self.split = QSplitter(Qt.Orientation.Vertical)
+        self.split.setHandleWidth(HANDLE)
         self.split.setChildrenCollapsible(False)
         self.split.addWidget(self.stack)
         content.addWidget(self.split, 1)
@@ -946,18 +948,24 @@ class MainWindow(QMainWindow):
                 self._drawer_height = now        # a height the person dragged is kept for next time
             target = 0
         self.bottom_bar.set_open(opening)
-        self.drawer.setMinimumHeight(0)          # free while it slides; MIN_HEIGHT again at the end
+        self.drawer.setMinimumHeight(1)          # free while it slides; MIN_HEIGHT again at the end
 
         def place(height):
-            total_now = sum(self.split.sizes())
-            self.split.setSizes([total_now - round(height), round(height)])
+            total_now, height = sum(self.split.sizes()), max(1, round(height))
+            self.split.setHandleWidth(min(HANDLE, height))
+            self.split.setSizes([total_now - height, height])
+            motion.settle(self.drawer)
 
         def done():
+            unfold.release(self.drawer)
             self.drawer.setMinimumHeight(ActivityDrawer.MIN_HEIGHT)
             if opening:
                 place(target)
             else:
                 self.drawer.setVisible(False)
+        if not sliding and motion.enabled():
+            place(now)                           # (it came up at some height of the splitter's own)
+            unfold.hold(self.drawer, target if opening else now)        # uncovered as it is, not squeezed
         motion.tween(self, 'drawer', now, target, place, duration=motion.LONG, done=done)
         if opening:
             if keyboard:

@@ -1415,29 +1415,15 @@ class FoldRow(SettingRow):
 
     def set_open(self, open_: bool):
         """Open or close the body; pressing again half-way turns round from where it got to."""
-        from . import motion
+        from .unfold import unfold
         show = bool(open_)
-        if show == self._open and motion.running(self, 'reveal') is None:
+        if show == self._open:
             return
         self._open = show
         self.chevron.set_open(show)
         if show:
             self.opening.emit()
-        body = self.body
-
-        def done():
-            body.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
-            body.setVisible(show)
-        if not self.isVisible():
-            motion.stop(self, 'reveal')
-            done()
-            return
-        start = body.maximumHeight() if motion.running(self, 'reveal') else (0 if show else body.height())
-        body.setVisible(True)
-        target = body.sizeHint().height() if show else 0
-        body.setMaximumHeight(start)
-        motion.tween(self, 'reveal', start, target, lambda value: body.setMaximumHeight(round(value)),
-                     duration=motion.NORMAL, done=done)
+        unfold(self, self.body, show)
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):

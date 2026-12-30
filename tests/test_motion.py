@@ -136,24 +136,24 @@ def test_3_the_equalizer_opens_and_closes_smoothly_and_can_turn_round(qtbot, win
     animation = motion.running(panel, 'reveal')
     target = animation.endValue()
     middle(animation)
-    assert panel.bands_widget.isVisible() and 0 < panel.bands_widget.maximumHeight() < target
+    assert panel.bands_fold.isVisible() and 0 < panel.bands_fold.maximumHeight() < target
     finish(animation)
-    assert panel.bands_widget.isVisible() and panel.bands_widget.maximumHeight() == MAX
+    assert panel.bands_fold.isVisible() and panel.bands_fold.maximumHeight() == MAX
     qtbot.wait(20)                                             # the layout catches up, as between two clicks
     panel.toggle_sliders()                                     # close…
     middle(motion.running(panel, 'reveal'))
-    half = panel.bands_widget.maximumHeight()
+    half = panel.bands_fold.maximumHeight()
     assert 0 < half < target
     panel.toggle_sliders()                                     # …and open again half-way: from where it is
     again = motion.running(panel, 'reveal')
     assert again.startValue() == half
     finish(again)
-    assert panel.bands_widget.isVisible() and panel.bands_widget.maximumHeight() == MAX
+    assert panel.bands_fold.isVisible() and panel.bands_fold.maximumHeight() == MAX
     assert panel.toggle_button.is_open()
     qtbot.wait(20)
     panel.toggle_sliders()
     finish(motion.running(panel, 'reveal'))
-    assert not panel.bands_widget.isVisible() and panel.bands_widget.maximumHeight() == MAX
+    assert not panel.bands_fold.isVisible() and panel.bands_fold.maximumHeight() == MAX
 
 
 def test_4_sliders_glide_to_a_preset_but_never_while_dragged(qtbot, window):
@@ -240,7 +240,7 @@ def test_with_animations_off_in_settings_nothing_moves(qtbot, window, monkeypatc
     panel = window.tool_widgets['player'].eq_panel
     panel.toggle_sliders()
     assert motion.running(window, 'drawer') is None and motion.running(panel, 'reveal') is None
-    assert window.drawer.isVisible() and panel.bands_widget.isVisibleTo(panel) and panel.bands_widget.maximumHeight() == MAX
+    assert window.drawer.isVisible() and panel.bands_fold.isVisibleTo(panel) and panel.bands_fold.maximumHeight() == MAX
 
 
 # ----- redesign step 6: pages, the sidebar marker, menus, hover -----
