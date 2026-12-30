@@ -110,7 +110,16 @@ def test_a_folder_moves_whole(tab):    # noqa: F811
     assert all(group.isExpanded() for group in tab._folder_rows)
     drag(tab, tab.table.topLevelItem(0), item(tab, 'b'), False)         # and between another folder's songs
     assert rows(tab) == '[a][de][bc]x'
-    drag(tab, tab.table.topLevelItem(1), under_the_list(tab))
+    t = tab.table
+    to = under_the_list(tab)
+    def look():
+        bar = t.verticalScrollBar()
+        return [(r.text(0), t.visualItemRect(r).top(), t.visualItemRect(r).height()) for g in [t.topLevelItem(i) for i in range(t.topLevelItemCount())] for r in [g] + [g.child(k) for k in range(g.childCount())]], t.viewport().height(), t.height(), (bar.value(), bar.maximum()), tab.scroll.verticalScrollBar().maximum(), tab.titles.roomy, tab.size(), to, tab.eq_panel.height(), tab.status.text()
+    before = look()
+    drag(tab, t.topLevelItem(1), to, drop=False)
+    middle = look(), tab.row_drag.place(to)
+    mouse(tab, QEvent.Type.MouseButtonRelease, to)
+    print('MEASURED', before, middle, look())
     assert rows(tab) == '[abc]x[de]'                                    # the two parts are one folder again
 
 

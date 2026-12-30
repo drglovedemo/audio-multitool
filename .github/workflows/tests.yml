@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15]
+        os: [macos-latest]
+        what: [full, full-again, player]
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: '1'
@@ -23,8 +24,8 @@ jobs:
           python-version-file: '.python-version'
       - run: brew install ffmpeg
       - run: python -m pip install -r requirements-lock.txt
+      - run: brew install yt-dlp
       - run: |
-          for i in 1 2 3; do python -m pytest -q -s tools/player/tests/test_zz_measure.py -k "test_measure or moves_whole" | grep -E "^M|M folder|FAILED|passed|failed" || true; done
-          git worktree add ../old V8.22.0
-          cp tools/player/tests/test_zz_measure.py ../old/tools/player/tests/
-          cd ../old && echo "== 8.22" && (python -m pytest -q -s tools/player/tests/test_zz_measure.py -k "test_measure or moves_whole" | grep -E "^M|M folder|FAILED|passed|failed" || true)
+          if [ "${{ matrix.what }}" != player ]; then python -m pytest -q -rP > out.txt 2>&1 || true
+          else for i in 1 2 3 4; do python -m pytest -q -rP tools/player >> out.txt 2>&1 || true; done; fi
+          grep -E "^MEASURED|^FAILED|^E  | passed| failed" out.txt || true
