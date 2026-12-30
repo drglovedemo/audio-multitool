@@ -172,7 +172,7 @@ OUTPUT_COULD_NOT_OPEN = ('The sound output “{name}” could not be opened. Cho
 
 # ----- the equalizer -----
 EQ_NAME = 'Equalizer'
-EQ_TIP = 'Turn the equalizer on or off. The sliders keep their places.'
+EQ_TIP = 'Turn the equalizer on or off. The sliders keep their places. Moving one turns it on.'
 PRESET_NAME = 'Equalizer preset'
 PRESET_TIP = 'Ready-made slider settings and your own. Moving a slider by hand changes this to Custom.'
 PRESET_NAMES = {'Flat': 'Flat', 'Bass boost': 'Bass boost', 'Bass cut': 'Bass cut', 'Vocal': 'Vocal',
@@ -205,9 +205,13 @@ NAME_TAKEN = 'You already have a preset called “{name}”. Choose another name
 PRESETS_FULL = 'You have {count} presets, the most there can be. Delete one first, or use the name of one to replace it.'
 ADJUST = 'Adjust bands'
 ADJUST_TIP = 'Show or hide the sliders. The equalizer works either way.'
+ROOM_NOTE = 'Boost lowers the volume by {db} dB'
+ROOM_TIP = ('At this volume there is no room left for the boost, so the whole song is turned down a little instead of '
+            'distorting. Turn the volume down here and up on your computer, speakers or headphones, and the boost is '
+            'heard in full.')
 LIMITER = 'Limiter'
-LIMITER_TIP = ('Keeps loud parts from going past the maximum, where they would sound harshly distorted. Works only '
-               'while the equalizer makes something louder.')
+LIMITER_TIP = ('Turns loud moments down smoothly before they can distort, so a boost can be louder. Works only while the '
+               'equalizer makes something louder.')
 LIMITER_NOTE = 'Limiter off: loud parts can distort'
 LIMITER_QUESTION = 'Turn the limiter off?'
 LIMITER_WARNING = ('Without the limiter, loud parts can go past the maximum and sound harshly distorted. Only do this '

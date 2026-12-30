@@ -44,6 +44,7 @@ HANDLE = 6                          # px: half the fader cap's height (and the r
 CAP_WIDTH = 18                      # px: the fader cap's width
 PAGE_STEP = 3                       # Page Up / Page Down, in dB
 PANEL_MARGIN = 12                   # px inside the fold-out's frame
+HELD_BACK_FROM = 3.0                # dB: from here on the page says that a boost turns the whole song down
 PANEL_GAP = 16                      # px between the bands, the divider and the tools
 
 
@@ -263,6 +264,12 @@ class EqPanel(QWidget):
         self.limiter_note = label(texts.LIMITER_NOTE, 'warning')        # on this row, so it shows with the sliders closed
         self.limiter_note.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         header.addWidget(self.limiter_note)
+        self._held_back = 0.0                                           # dB, from the engine (show_held_back)
+        self.room_note = label('', 'dim')
+        self.room_note.setToolTip(texts.ROOM_TIP)
+        self.room_note.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        self.room_note.setVisible(False)
+        header.addWidget(self.room_note)
         layout.addWidget(self.header)
 
         # the fold-out: a framed panel with the bands on the left and their tools on the right
@@ -579,13 +586,31 @@ class EqPanel(QWidget):
     def _slider_moved(self, slider: BandSlider):
         self._refresh(slider)
         self._sync_preset()
+        self._turn_on()
         self._changed()
+
+    def _turn_on(self):
+        """Someone who moves a slider or picks a preset wants to hear it: the equalizer goes on (v.8.24.0; before, the
+        sliders moved and nothing happened). Not for a flat curve: there is nothing to hear."""
+        if not self.on() and any(self.gains()):
+            self.eq_switch.blockSignals(True)               # one ``changed``, sent by the caller
+            self.eq_switch.setChecked(True)
+            self.eq_switch.blockSignals(False)
+            self._dim(False)
+            self._update_limiter()
+
+    def show_held_back(self, db: float):
+        """The engine turns the whole song down by this much to make room for the boost at this volume. Said only from
+        ``HELD_BACK_FROM`` dB, where it is heard."""
+        self._held_back = float(db)
+        self._update_limiter()
 
     def _preset_chosen(self, index: int):
         name = self.preset_box.itemData(index)
         if name in PRESETS:
             self._preferred = None
             self._set_bands(self._freqs, preset_gains(name, self._freqs), glide=True)
+            self._turn_on()
             self._changed()
             return
         if isinstance(name, str) and name.startswith(OWN):
@@ -596,6 +621,7 @@ class EqPanel(QWidget):
                 self._picked = None
                 self._set_bands(preset['freqs'], preset['gains'], glide=len(preset['freqs']) == len(self._freqs))
                 self._dim(not self.on())
+                self._turn_on()
                 self._changed()
 
     # ----- the "⋯" menu: the owner's presets -----
@@ -792,6 +818,8 @@ class EqPanel(QWidget):
     def _update_limiter(self):
         self.limiter_switch.setEnabled(self.on())
         self.limiter_note.setVisible(self.on() and not self._limiter)
+        self.room_note.setText(texts.ROOM_NOTE.format(db=round(self._held_back)))
+        self.room_note.setVisible(self.on() and self._held_back >= HELD_BACK_FROM)
 
     def _limiter_changed(self, checked: bool):
         if checked:

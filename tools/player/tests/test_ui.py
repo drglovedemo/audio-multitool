@@ -440,7 +440,7 @@ def test_volume_reaches_the_sound_output(qtbot, make_tab):
     tab.play_row(0)
     wait_state(qtbot, tab, 'playing')
     tab.volume_slider.setValue(25)
-    qtbot.waitUntil(lambda: tab.backends[0].sink.volume == pytest.approx(0.25), timeout=3000)
+    qtbot.waitUntil(lambda: tab.audio.volume == pytest.approx(0.25), timeout=3000)
 
 
 def test_controls_have_names_for_screen_readers(make_tab):

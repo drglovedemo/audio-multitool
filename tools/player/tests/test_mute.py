@@ -21,7 +21,7 @@ def tab(make_tab):    # noqa: F811
 
 
 def loud(qtbot, tab, value):
-    qtbot.waitUntil(lambda: tab.backends[0].sink.volume == pytest.approx(value), timeout=3000)
+    qtbot.waitUntil(lambda: tab.audio.volume == pytest.approx(value), timeout=3000)
 
 
 def test_the_speaker_mutes_and_brings_the_same_volume_back(qtbot, tab):

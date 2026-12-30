@@ -31,7 +31,6 @@ class FakeSink:
         self.played = bytearray()
         self.played_bytes = 0
         self.suspended = self.closed = False
-        self.volume = None
         self.fail, self.stuck, self.keep = fail, stuck, keep
         self._last = clock()
 
@@ -75,9 +74,6 @@ class FakeSink:
     def resume(self):
         self._update()
         self.suspended = False
-
-    def set_volume(self, value):
-        self.volume = value
 
     def close(self):
         self.closed = True

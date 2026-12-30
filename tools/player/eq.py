@@ -1,4 +1,4 @@
-"""The Player's equalizer: the maths only (numpy and scipy; no files, no Qt).
+"""The Player's equalizer and volume: the maths only (numpy and scipy; no files, no Qt).
 
 How it works
     - Each band is a **peaking filter** from the "Audio EQ Cookbook" (Robert Bristow-Johnson): it
@@ -18,12 +18,15 @@ How it works
     - A gain change is spread over ``RAMP_SECONDS`` in small steps (``STEP`` frames each), so moving
       a slider does not click. The steps are counted from the start of the change, not from the
       chunk, so the result still does not depend on the chunk size.
-    - **No clipping:** an automatic preamp lowers everything by the highest point of the combined
-      curve (with only cuts it stays at 0 dB), and a soft limiter bends any sample above ``KNEE``
-      smoothly towards ``CEILING``, just under full scale. The limiter is on unless the owner
-      switches it off (V5.0, ``set_limiter``), and works only while the bands really boost, that is while
-      the preamp is below 0 dB (v.8.10.0): a flat EQ leaves every sample exactly as it was, loud peaks too.
-      Coming in and going out blends over ``RAMP_SECONDS``, so it does not click either.
+    - **Volume and boost share the room (v.8.24.0):** the volume is applied here, after the bands, not by the sound
+      output. At half volume 6 dB are free, so a 6 dB boost needs no cut at all and is really heard as louder. Only what
+      does not fit is taken off the whole song (``level_db``): before, all of a boost always was, so raising the bass
+      mostly turned the rest down.
+    - **No clipping:** with the limiter on (``set_limiter``; the owner can switch it off) the last ``SQUEEZE`` dB are
+      left to a look-ahead limiter (``limiter.py``), which turns loud moments down without distorting them. It works only
+      while a band boosts: a flat EQ, or one that only cuts, leaves every sample as it was (times the volume).
+    - The limiter keeps back a few ms of sound, so ``process`` can return fewer frames than it got; ``flush`` gives the
+      rest when the sound ends. Flat or off, nothing is kept back, and at full volume the sound passes bit for bit.
     - Bands too close to (or above) half the sample rate cannot be built and are switched off.
 
 Use one ``Equalizer`` per stream, from one thread (the Player's sound thread). A new sample rate
@@ -37,14 +40,16 @@ import numpy as np
 
 # plain data, also read by the page at start-up
 from .eq_presets import BANDS, MAX_BAND_SHARE, MAX_GAIN, PRESETS  # noqa: F401  (re-exported)
+from .limiter import Limiter
 
 Q = 1.41                        # one octave wide
 RAMP_SECONDS = 0.05             # a slider change is spread over this long
 STEP = 32                       # frames per step of a change (0.7 ms); 64 left a faint zipper at 1 kHz
 SETTLED = 1e-10                 # a 0 dB band whose filter memory is below this is dropped
 TINY = 1e-30                    # filter memory below this is silence; numbers near 1e-308 cost the processor 8x more
-KNEE = 0.89                     # the limiter leaves samples up to this alone (-1 dBFS)…
-CEILING = 0.99                  # … and never goes above this (just under full scale)
+SQUEEZE = 3.0                   # dB of a boost left to the limiter before the song is turned down (more is audible)
+BEND = 5.0                      # how gradually the volume slider flattens out where the room ends (``level_db``)
+FAINT = 1e-3                    # level changes that touch a level under this (mute) are linear, not in dB
 
 _sosfilt = None                 # scipy.signal.sosfilt once load_filters has imported it
 
@@ -104,7 +109,8 @@ def response_db(gains_db, rate: float, freqs, bands=BANDS) -> np.ndarray:
 
 
 def preamp_db(gains_db, rate: float, bands=BANDS) -> float:
-    """The automatic preamp: minus the highest point of the combined curve (0 when nothing is boosted)."""
+    """The cut that makes room for the whole boost: minus the highest point of the combined curve (0 when nothing is
+    boosted). How much of it is really needed depends on the volume: ``level_db``."""
     gains = np.asarray(gains_db, dtype=np.float64)
     if not (gains > 0).any():
         return 0.0
@@ -114,14 +120,18 @@ def preamp_db(gains_db, rate: float, bands=BANDS) -> float:
     return -max(0.0, float(response_db(gains, rate, grid, bands).max()))
 
 
-def soft_limit(samples: np.ndarray) -> np.ndarray:
-    """Leaves samples up to ``KNEE`` alone and bends louder ones smoothly towards ``CEILING`` (in place)."""
-    size = np.abs(samples)
-    over = size > KNEE
-    if over.any():
-        room = CEILING - KNEE
-        samples[over] = np.sign(samples[over]) * (KNEE + room * np.tanh((size[over] - KNEE) / room))
-    return samples
+def level_db(boost: float, volume: float, limiter: bool = True) -> float:
+    """How far the whole sound is turned down (dB, at most 0) for a curve that boosts by at most ``boost`` dB, at this
+    volume (0..1), on top of the volume itself.
+
+    Volume and cut together never go above ``-boost`` (plus ``SQUEEZE`` with the limiter). They approach that bend by
+    bend instead of stopping there, so the top of the volume slider still does a little."""
+    top = -max(0.0, boost - (SQUEEZE if limiter else 0.0))
+    if top == 0 or volume <= 0:
+        return 0.0
+    db = 20.0 * math.log10(volume)
+    soft = -top / BEND
+    return min(0.0, -soft * float(np.logaddexp(-db / soft, -top / soft)) - db)
 
 
 class Equalizer:
@@ -129,7 +139,7 @@ class Equalizer:
     ``channels`` channels. ``freqs`` are the bands' frequencies in Hz, all different."""
 
     def __init__(self, rate: int, channels: int = 2, gains=None, *, freqs=BANDS, limiter: bool = True,
-                 ramp_seconds: float = RAMP_SECONDS):
+                 volume: float = 1.0, ramp_seconds: float = RAMP_SECONDS):
         self.rate, self.channels = int(rate), int(channels)
         self._ramp_steps = math.ceil(ramp_seconds * self.rate / STEP)
         freqs = self._check_freqs(freqs)
@@ -142,15 +152,15 @@ class Equalizer:
         self._memory = np.zeros((len(freqs), 2, self.channels))   # each slot's filter state
         self._in_use = np.zeros(len(freqs), dtype=bool)   # slots in the cascade right now
         self._usable = usable(self.rate, self._freqs)
-        self._preamp_target = preamp_db(target, self.rate, self._freqs)
-        self._preamp_start = self._preamp_target
+        self._boost = -preamp_db(target, self.rate, self._freqs)     # the highest point of the curve asked for, dB
         self._ramp_pos = None                             # frames into the current change, or None
         self._cache = None                                # (key, sos) of the last cascade
         self._limiter = bool(limiter)                     # the limiter asked for
-        self._limit_on = self._limiter and self._preamp_target < 0    # … and needed: only while the bands boost
-        self._limit_mix = 1.0 if self._limit_on else 0.0  # how much of the limited sound is heard (0..1)
-        self._limit_from = self._limit_mix                # the mix when the current switch began
-        self._limit_pos = None                            # frames into the current switch, or None
+        self._squeezer: Limiter | None = None             # the limiter at work
+        self._started = False                             # some sound went through already
+        self._volume = min(1.0, max(0.0, float(volume)))
+        self._level = self._level_from = self._level_to = self._wanted_level()     # factor for the whole sound
+        self._level_pos = None                            # frames into the current level change, or None
 
     # --- settings ---
 
@@ -166,25 +176,33 @@ class Equalizer:
 
     @property
     def idle(self) -> bool:
-        """No change under way, no band off 0 dB and none being computed any more: apart from the limiter, the sound
-        passes through unchanged."""
+        """No change of the bands under way, no band off 0 dB and none being computed any more: apart from the volume,
+        the sound passes through unchanged."""
         return self._ramp_pos is None and not self._in_use.any() and not (self._target != 0).any()
 
     @property
     def passes_through(self) -> bool:
-        """Idle and the limiter fully out: the sound comes out exactly as it went in, so the Player may skip the
-        equalizer altogether (EQ off, or on and flat)."""
-        return self.idle and self._limit_pos is None and self._limit_mix == 0.0
+        """Idle, at full volume, and nothing kept back: the sound comes out exactly as it went in."""
+        return self.idle and self._squeezer is None and self._level_pos is None and self._level == 1.0
+
+    @property
+    def held(self) -> int:
+        """Frames the limiter keeps back at the moment (``flush`` gives them)."""
+        return self._squeezer.held if self._squeezer else 0
+
+    @property
+    def volume(self) -> float:
+        return self._volume
 
     @property
     def limiter(self) -> bool:
-        """The limiter is switched on (it works only while the bands boost)."""
+        """The limiter is switched on (it works only while a band boosts)."""
         return self._limiter
 
     @property
     def preamp(self) -> float:
-        """The preamp (dB) for the gains asked for."""
-        return self._preamp_target
+        """How far the whole sound is turned down (dB) for the boost asked for, at this volume."""
+        return level_db(self._boost, self._volume, self._limiter)
 
     def set_gains(self, gains):
         """New gains for the bands (dB, clamped to ±``MAX_GAIN``); heard gradually over ``RAMP_SECONDS``."""
@@ -200,7 +218,7 @@ class Equalizer:
         0 dB and leaves once quiet; the gains move as with ``set_gains``. All over ``RAMP_SECONDS``, without a click."""
         freqs = self._check_freqs(freqs)
         wanted = self._clamp(gains, len(freqs))
-        now, preamp_now = self._gains_now().copy(), self._preamp_now()
+        now = self._gains_now().copy()
         slot_of = {float(f): i for i, f in enumerate(self._freqs)}
         new = [float(f) for f in freqs if float(f) not in slot_of]
         if new:                                           # new slots start at 0 dB with empty memory (exact)
@@ -219,29 +237,36 @@ class Equalizer:
         if np.array_equal(target, self._target) and order == self._order and not new:
             return
         self._order = order
-        self._start, self._preamp_start = now, preamp_now
+        self._start = now
         self._target = target
-        self._preamp_target = preamp_db(wanted, self.rate, freqs)
+        self._boost = -preamp_db(wanted, self.rate, freqs)
         self._ramp_pos = 0 if self._ramp_steps else None
         if self._ramp_pos is None:
-            self._start, self._preamp_start = target.copy(), self._preamp_target
-        self._blend_limiter()
+            self._start = target.copy()
+        self._aim()
 
     def set_limiter(self, on: bool):
-        """Switch the soft limiter on or off; the sound blends from one to the other over ``RAMP_SECONDS``."""
+        """Switch the limiter on or off; the level follows over ``RAMP_SECONDS``."""
         self._limiter = bool(on)
-        self._blend_limiter()
+        self._aim()
 
-    def _blend_limiter(self):
-        """Blend the limiter in or out if it is now needed or no longer needed."""
-        on = self._limiter and self._preamp_target < 0
-        if on == self._limit_on:
+    def set_volume(self, volume: float):
+        """The volume (0..1, a factor); heard gradually over ``RAMP_SECONDS``, together with the room it gives or takes."""
+        self._volume = min(1.0, max(0.0, float(volume)))
+        self._aim()
+
+    def _wanted_level(self) -> float:
+        return self._volume * 10.0 ** (self.preamp / 20.0)
+
+    def _aim(self):
+        """Start moving the level to where volume and boost now want it."""
+        wanted = self._wanted_level()
+        if wanted == self._level_to:
             return
-        self._limit_from = self._limit_now()
-        self._limit_on = on
-        self._limit_pos = 0 if self._ramp_steps else None
-        if self._limit_pos is None:
-            self._limit_mix = 1.0 if on else 0.0
+        self._level_from, self._level_to = self._level, wanted
+        self._level_pos = 0 if self._ramp_steps else None
+        if self._level_pos is None:
+            self._level = wanted
 
     def bands_in_use(self) -> list[int]:
         """The bands being computed at the moment (index into the bands, in the order asked for)."""
@@ -251,7 +276,11 @@ class Equalizer:
 
     def process(self, samples: np.ndarray) -> np.ndarray:
         """Equalize a chunk: ``(frames, channels)`` (or ``(frames,)`` for mono), float. Returns float32
-        of the same shape. Call it with the chunks in playing order."""
+        in the same form, up to a few ms fewer frames while the limiter works (``held``). Call it with the chunks in
+        playing order."""
+        if self.passes_through:
+            self._started = True
+            return np.asarray(samples, dtype=np.float32)
         x = np.asarray(samples, dtype=np.float64)
         mono = x.ndim == 1
         if mono:
@@ -268,29 +297,45 @@ class Equalizer:
             out[pos:pos + size] = self._run_block(x[pos:pos + size])
             pos += size
         self._drop_settled()
-        out = self._limit(out).astype(np.float32)
+        out = self._squeeze(self._leveled(out)).astype(np.float32)
+        self._started = True
         return out[:, 0] if mono else out
 
-    def _limit(self, out: np.ndarray) -> np.ndarray:
-        """The soft limiter, blended in or out while it is being switched."""
-        if self._limit_pos is None:
-            return soft_limit(out) if self._limit_mix == 1.0 else out
-        total = self._ramp_steps * STEP
-        done = np.minimum((self._limit_pos + 1 + np.arange(len(out))) / total, 1.0)
-        mix = self._limit_from + ((1.0 if self._limit_on else 0.0) - self._limit_from) * done
-        limited = soft_limit(out.copy())
-        self._limit_pos += len(out)
-        if self._limit_pos >= total:
-            self._limit_pos, self._limit_mix = None, (1.0 if self._limit_on else 0.0)
-        else:
-            self._limit_mix = float(mix[-1])
-        return out + (limited - out) * mix[:, None]
+    def flush(self) -> np.ndarray:
+        """The frames kept back, at the end of the sound: ``(frames, channels)``, float32."""
+        if self._squeezer is None:
+            return np.zeros((0, self.channels), dtype=np.float32)
+        return self._squeezer.flush().astype(np.float32)
 
-    def _limit_now(self) -> float:
-        if self._limit_pos is None:
-            return self._limit_mix
-        done = min(self._limit_pos / (self._ramp_steps * STEP), 1.0)
-        return self._limit_from + ((1.0 if self._limit_on else 0.0) - self._limit_from) * done
+    def _leveled(self, out: np.ndarray) -> np.ndarray:
+        """The volume and the room for the boost, moving sample by sample while they change."""
+        if self._level_pos is None:
+            return out if self._level == 1.0 else out * self._level
+        total = self._ramp_steps * STEP
+        done = np.minimum((self._level_pos + 1 + np.arange(len(out))) / total, 1.0)
+        a, b = self._level_from, self._level_to
+        if min(a, b) > FAINT:                             # in dB, like the bands, so the two together never bulge
+            level = a * (b / a) ** done
+        else:
+            level = a + (b - a) * done
+        self._level_pos += len(out)
+        if self._level_pos >= total:
+            self._level_pos, self._level = None, b
+        elif len(level):
+            self._level = float(level[-1])
+        return out * level[:, None]
+
+    def _squeeze(self, out: np.ndarray) -> np.ndarray:
+        """The limiter, while a band boosts (or did a moment ago)."""
+        boosts = self._limiter and (self._boost > 0 or bool((self._start > 0).any()))
+        if self._squeezer is None:
+            if not boosts:
+                return out
+            self._squeezer = Limiter(self.rate, self.channels, fresh=not self._started)
+        if not boosts and self._squeezer.quiet:
+            rest, self._squeezer = self._squeezer.flush(), None
+            return np.concatenate([rest, out])
+        return self._squeezer.process(out, boosts)
 
     def _run_block(self, block: np.ndarray) -> np.ndarray:
         """One piece during which the filters do not change (a whole chunk, or part of one step)."""
@@ -307,16 +352,12 @@ class Equalizer:
             memory[np.abs(memory) < TINY] = 0.0
             block, self._memory[index] = filtered, memory
         if self._ramp_pos is None:
-            return block * 10.0 ** (self._preamp_target / 20.0) if self._preamp_target else block
-        # the preamp moves sample by sample, in dB, across the whole change
-        total = self._ramp_steps * STEP
-        done = (self._ramp_pos + 1 + np.arange(len(block))) / total
-        db = self._preamp_start + (self._preamp_target - self._preamp_start) * np.minimum(done, 1.0)
+            return block
         self._ramp_pos += len(block)
-        if self._ramp_pos >= total:
+        if self._ramp_pos >= self._ramp_steps * STEP:
             self._ramp_pos = None
             self._start = self._target.copy()
-        return block * (10.0 ** (db / 20.0))[:, None]
+        return block
 
     def _filters(self, gains: np.ndarray):
         """The cascade for these gains (None when no band is in use). Bands join when they leave 0 dB."""
@@ -356,12 +397,6 @@ class Equalizer:
             return self._target
         step = min(self._ramp_pos // STEP + 1, self._ramp_steps)
         return self._start + (self._target - self._start) * (step / self._ramp_steps)
-
-    def _preamp_now(self) -> float:
-        if self._ramp_pos is None:
-            return self._preamp_target
-        done = min(self._ramp_pos / (self._ramp_steps * STEP), 1.0)
-        return self._preamp_start + (self._preamp_target - self._preamp_start) * done
 
     @staticmethod
     def _check_freqs(freqs) -> list[float]:

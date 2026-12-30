@@ -993,6 +993,7 @@ class PlayerTab(QWidget):
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
             self.audio.rate_changed.connect(self.eq_panel.set_output_rate)
+            self.audio.held_back.connect(self.eq_panel.show_held_back)
             self.audio.outputs_listed.connect(self._outputs_listed)
             self.audio.note.connect(self._output_note)
             if self._output_choice is not None:

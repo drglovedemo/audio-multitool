@@ -27,7 +27,7 @@ def at(tab, seconds):
 
 
 def loudness(tab):
-    return tab.backends[0].sink.volume
+    return tab.audio.volume
 
 
 def test_after_the_minutes_the_sound_fades_and_pauses_and_play_goes_on_as_loud_as_before(qtbot, tab):

@@ -307,7 +307,8 @@ def test_the_equalizer_runs_on_across_the_join(fakes):
     feeder.post('next', 'b', 1)
     run(feeder, clock, 1.3)
     whole = np.frombuffer(songs.whole, '<f4').reshape(-1, 2)
-    expected = Equalizer(RATE, 2, gains).process(whole)[:, 0]
+    e = Equalizer(RATE, 2, gains)
+    expected = np.concatenate([e.process(whole), e.flush()])[:, 0]
     np.testing.assert_allclose(played_floats(backend.sink, 0, 1.0), expected, atol=1e-6)
 
 
@@ -418,7 +419,8 @@ def test_the_page_follows_the_songs_without_the_sound_ever_stopping(qtbot, make_
     qtbot.waitUntil(lambda: tab.queue.finished, timeout=10000)
     qtbot.waitUntil(lambda: states and states[-1] == 'stopped', timeout=3000)
     assert states == ['connecting', 'playing', 'stopped'] and shown == ['a', 'b', 'c']
-    assert bytes(tab.backends[0].sink.played) == fakes.tone(0.5, RATE) * 3
+    played = np.frombuffer(bytes(tab.backends[0].sink.played), '<f4')
+    np.testing.assert_allclose(played, np.frombuffer(fakes.tone(0.5, RATE) * 3, '<f4') * tab.audio.volume, atol=1e-6)
     assert tab.title_label.text() == 'c' and tab.elapsed_label.text() == '0:00'
 
 
