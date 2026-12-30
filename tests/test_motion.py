@@ -290,7 +290,7 @@ def test_another_page_while_the_marker_fades(qtbot, window):
     assert not nav.marker_before.isVisible()
 
 
-def test_a_menu_fades_in_and_moves_4_px_as_it_opens(qtbot, moving):
+def test_a_menu_fades_in_right_in_its_place(qtbot, moving):
     from PySide6.QtWidgets import QMenu
     from core import style
     holder = QWidget()
@@ -306,6 +306,9 @@ def test_a_menu_fades_in_and_moves_4_px_as_it_opens(qtbot, moving):
     qtbot.waitUntil(menu.isVisible)
     animation = motion.running(menu, 'popup')
     assert animation is not None and animation.duration() == motion.MENU == 120
+    place = menu.pos()
+    middle(animation)
+    assert menu.pos() == place                                  # (it moved 4 px until v.8.35.1: jitter)
     finish(animation)
     assert menu.windowOpacity() == 1.0
     menu.close()

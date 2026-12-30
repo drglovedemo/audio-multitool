@@ -24,7 +24,7 @@ QUICK = 150                     # ms: small things (a control fading in)
 NORMAL = 200                    # ms: a panel or a picture
 LONG = 250                      # ms: the largest movement (a drawer)
 HOVER = 100                     # ms: a button's colours when the mouse comes or goes (redesign step 6)
-MENU = 120                      # ms: a menu or drop-down list opening: fades in and moves 4 px
+MENU = 120                      # ms: a menu or drop-down list opening: fades in
 COVER = 350                     # ms: the playing song's cover going over into the next one (a large picture; v.8.28.0)
 PAGE = 160                      # ms: one page going over into the next (``blend``)
 EASING = QEasingCurve.Type.OutCubic     # fast start, gentle stop; never past the end
@@ -253,9 +253,10 @@ def blend(area: QWidget, *, also=(), duration: int = PAGE):
         now.start(duration)
 
 
-def popup_in(window: QWidget, *, up: bool = False, distance: int = 4, duration: int = MENU):
-    """A menu or drop-down list that is opening fades in while moving ``distance`` px towards where it opens (down for
-    one that drops down, up for one that opens above its button). Call it when the window is shown."""
+def popup_in(window: QWidget, *, up: bool = False, distance: int = 0, duration: int = MENU):
+    """A window that is opening fades in: a menu or drop-down list right in its place. (Until v.8.35.1 those moved 4 px meanwhile. A window
+    moves by whole pixels only, so that was four small jumps: it looked like jitter.) ``distance``: it moves this many px too, down
+    or ``up`` (the mini player). Call it when the window is shown."""
     stop(window, 'popup')
     if not enabled():
         return None
@@ -264,10 +265,12 @@ def popup_in(window: QWidget, *, up: bool = False, distance: int = 4, duration: 
 
     def step(value):
         window.setWindowOpacity(value)
-        window.move(home.x(), home.y() + round(offset * (1 - value)))
+        if distance:
+            window.move(home.x(), home.y() + round(offset * (1 - value)))
 
     def done():
         window.setWindowOpacity(1.0)
-        window.move(home)
+        if distance:
+            window.move(home)
     step(0.0)
     return tween(window, 'popup', 0.0, 1.0, step, duration=duration, done=done)

@@ -2,6 +2,7 @@
 
     python packager/release.py <mac-run-id> [--target <commit>]
     python packager/release.py --macbook    [--target <commit>]
+    python packager/release.py <mac-run-id> --untested      only when the owner asks to skip the tests: a run with what=build will do
 
 The Mac app comes from a green **Mac** run (GetMac: all tests, then the build) or, as the backup, from the draft that
 packager/mac_build.py uploaded from the MacBook. The Windows app is built here, unless it already was from the same files
@@ -70,12 +71,12 @@ def notes(version: str, published: set[str] = frozenset(), text: str | None = No
     return body.strip() + '\n'
 
 
-def run_problem(info: dict) -> str:
-    """Why this run's Mac app cannot be released ('' if it can): only one whose tests passed before it was built."""
+def run_problem(info: dict, untested: bool = False) -> str:
+    """Why this run's Mac app cannot be released ('' if it can): only one whose tests passed before it was built, unless ``untested``."""
     if info['workflowName'] != 'Mac' or info['conclusion'] != 'success':
         return f'That is not a green Mac run ({info["workflowName"]}: {info["conclusion"] or "not finished"}).'
     steps = {step['name']: step['conclusion'] for job in info['jobs'] for step in job['steps']}
-    if steps.get('Run all tests') != 'success' or steps.get('Build and check') != 'success':
+    if steps.get('Run all tests') != 'success' and not untested or steps.get('Build and check') != 'success':
         return 'That run did not both test and build. Start one with: gh workflow run Mac --ref main'
     return ''
 
@@ -107,6 +108,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('run_id', nargs='?')
     parser.add_argument('--macbook', action='store_true')
+    parser.add_argument('--untested', action='store_true')
     parser.add_argument('--target', default='origin/main')
     args = parser.parse_args()
     if bool(args.run_id) == args.macbook:
@@ -126,7 +128,7 @@ def main() -> None:
         sys.exit(problem)
     if args.run_id:
         info = json.loads(run('gh', 'run', 'view', args.run_id, '--json', 'workflowName,conclusion,headSha,jobs', retries=4))
-        if problem := run_problem(info):
+        if problem := run_problem(info, args.untested):
             sys.exit(problem)
         if tree(info['headSha']) != tree(target):
             sys.exit('That Mac app was made from different files than the target. Start one with: gh workflow run Mac --ref main')

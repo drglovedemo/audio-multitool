@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.35.1 — 30 December 2026
+
+- **Drop-downs and menus open without a jitter.** They made four tiny jumps downwards while they appeared; now they fade in right where they
+  belong.
+
 ## v.8.35.0 — 30 December 2026
 
 - **Bars that move with the music, beside the Player's cover**, like those in the logo: the bass next to the cover, the treble at the edges. They
