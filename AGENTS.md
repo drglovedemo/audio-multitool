@@ -8,8 +8,8 @@
 - **Versions:** semver. Code changes bump `core/__init__.py` `__version__` by the rules at the top of `CHANGELOG.md`, with an
   entry headed `## v.8.0.1 — date`. Doc-only changes keep the version. Commit messages start `v.8.0.1: …`; git tags stay
   `V8.0.1` (older updaters read only that form). Releases: `docs/packaging.md` section 5.1.
-- **"Build the Mac app for the release"** (said on the Mac): follow `docs/packaging.md` section 5.1, "On the owner's MacBook": pull `main`, run
-  `packager/mac_build.py` (all tests, then the build), report what it says. It publishes nothing. If it refuses, say why; do not work around it.
+- **"Build the Mac app for the release"** (said on the MacBook, the backup): follow `docs/packaging.md` section 5.1, "On the owner's
+  MacBook": pull `main`, run `packager/mac_build.py`, report what it says. If it refuses, say why; do not work around it.
 - **Design:** read `DESIGN.md` before any UI work; values only from `core/theme.py`. Check with hidden screenshots
   (`python design/shots_qt.py`).
 - **Pictures on the front page** (`docs/screenshots/`): a change that shows in one of them brings new ones in the same commit:
@@ -19,10 +19,10 @@
   `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
 - **Windows/Mac differences** live in `core/system.py` (`docs/platforms.md`); don't break one while changing the other.
 - **Git:** each change on its own branch; merge into `main` once the affected tests pass on your own computer.
-- **Tests and builds while you work:** GitHub builds both apps on each push, but tests only pull requests and on request:
-  `gh workflow run Tests --ref <branch>` (Windows and Mac). On the owner's Windows PC: `python packager/run_tests.py`.
-- **A release** needs all tests green on Windows and on a Mac. Its Mac app is built on a rented Mac (Namespace, paid per minute: only the one
-  build that goes out, only when the owner wants the release); the MacBook is the backup (`docs/packaging.md` section 5.1).
+- **Tests and builds:** never on GitHub's own machines. Windows on the owner's PC: `python packager/run_tests.py`, and
+  `python packager/windows_build.py --anyway` for a test copy. The Mac on GetMac, whose minutes are limited: `gh workflow run Mac --ref <branch>`
+  (`-f what=tests` or `-f what=build` for one of the two). Nothing runs by itself on a push.
+- **A release** needs all tests green on both: `docs/packaging.md` section 5.1. Ask the owner before each one.
 - **Public repository:** never commit secrets or personal data (names, email or IP addresses, home paths, computer names),
   also not in commit messages or release notes. Look at every picture before committing it.
 - **Licence** GPL-3.0-or-later (`LICENSE`, `THIRD-PARTY-NOTICES.md`).

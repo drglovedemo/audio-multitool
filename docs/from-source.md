@@ -63,10 +63,9 @@ do not copy those from the other computer. Your music and settings are kept sepa
 
 ## The ready-made app and this version
 
-Both use the same settings, download history and output folder. Builds of unreleased changes: **Actions** → **Build apps** → a green run →
-**Artifacts** (signed in to GitHub; kept 30 days).
+Both use the same settings, download history and output folder.
 
-**What is different from the source version:** Settings → Advanced → Run tests is off (GitHub tested the build), and
+**What is different from the source version:** Settings → Advanced → Run tests is off (the build was tested before it went out), and
 the command-line tools are not included. Start with Windows and "Open with" work, but only one copy can have them: press
 **Set up** (or turn Start with Windows off and on) in the copy you want to use. Details: [docs/packaging.md](packaging.md).
 

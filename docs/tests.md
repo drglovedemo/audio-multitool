@@ -51,16 +51,9 @@
   connecting, Next pressed twice, stale end/error events, a three-hour mix's length, the engine's notes reaching the app's
   log. The memory, stall, held-output, mono/rate, empty-song and slow-decoder tests were each checked by breaking `output.py`
   on purpose: a test failed every time.
-- **GitHub Actions** (`.github/workflows/tests.yml`): on pull requests or a manual run (until 30 December 2026 on every push; now `packager/run_tests.py` on the owner's computers),
-  `python -m pytest -q` on `windows-latest` and
-  `macos-latest`, Python 3.15 (from `.python-version`), ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
-  It tests the Windows code paths when you work on a Mac, and the other way round.
-  On Windows it keeps crash dumps and prints the stack when the test program died ("Where it crashed").
-- **Cancelled Mac jobs restart by themselves:** GitHub cancels a job after 15 minutes when it has no machine free.
-  `.github/workflows/restart-lost-jobs.yml` then runs `.github/restart_lost_jobs.py`, which starts only those jobs again, at most
-  three times, and only while the commit is the newest of its branch. A run with a real failure is left alone. So a red run
-  whose Mac job has 0 steps may turn green later: look at the newest try. What it decides about a run:
-  `python .github/restart_lost_jobs.py <owner/repo> <run id> --dry-run`.
+- **Where they run:** all of them before each release, on the owner's Windows PC (`python packager/run_tests.py`: in parts beside each other; a
+  test that fails is tried once more on its own, and that is said) and on a rented Mac (GetMac, `.github/workflows/mac.yml`:
+  `gh workflow run Mac --ref <branch> -f what=tests`). Nothing runs on GitHub's own machines, nor by itself on a push or a pull request.
 - A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
   or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
 - **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test
