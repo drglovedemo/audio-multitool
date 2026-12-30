@@ -35,7 +35,7 @@ DARK = {
     'caption_close': '#b3261e',
     'vfd_glass': '#060c33', 'vfd_edge': '#060c33', 'vfd_hover': '#291e49', 'vfd_text': '#ff8fce', 'vfd_dim': '#d978b2',
     'vfd_track': '#472e5b', 'vfd_alert': '#ff8f78',
-    'key_ink': '#f6efe0', 'nav_ink': '#0b1650', 'nav_arrow': '#0b1650', 'nav_ground': '#0b1650', 'nav_text': '#f6efe0',
+    'key_ink': '#f6efe0', 'nav_ink': '#0b1650', 'nav_spot': '#5a808080', 'nav_arrow': '#0b1650', 'nav_ground': '#0b1650', 'nav_text': '#f6efe0',
     'nav_quiet': '#f6efe0', 'stripe': '#121f66', 'fader': '#ff5cb8',
 }
 

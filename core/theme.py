@@ -118,7 +118,8 @@ for _p in (LIGHT, DARK):
                'nav_ground': _p['surface'],     # the sidebar, for a skin that gives it a colour of its own: its ground,
                'nav_text': _p['text'],          # its words,
                'nav_quiet': _p['muted'],        # the icons of the pages that are not open,
-               'nav_hover': _p['hover']})       # and a page's button under the mouse
+               'nav_hover': _p['hover'],        # and a page's button under the mouse
+               'nav_spot': _p['pressed']})      # the small arrow's ground under the mouse (may be see-through: #AARRGGBB)
 
 PALETTES = {'light': LIGHT, 'dark': DARK}       # the default skin's
 MODES = ('system', 'light', 'dark')
@@ -209,13 +210,14 @@ TIP_PAD_V, TIP_PAD_H = 5, 8     # a tooltip's padding, up and down, left and rig
 
 
 def _blend(a: str | None, b: str | None, amount: float) -> str:
-    """A colour ``amount`` of the way from a to b, where None is "transparent" (the other colour, see-through)."""
+    """A colour ``amount`` of the way from a to b, where None is "transparent" (the other colour, see-through; one that
+    is see-through itself, #AARRGGBB, keeps its share)."""
     if a is None and b is None:
         return 'transparent'
     if a is None or b is None:
         colour = QColor(b if a is None else a)
         alpha = amount if a is None else 1 - amount
-        return f'rgba({colour.red()}, {colour.green()}, {colour.blue()}, {round(alpha * 255)})'
+        return f'rgba({colour.red()}, {colour.green()}, {colour.blue()}, {round(alpha * colour.alpha())})'
     return mix(a, b, amount)
 
 
@@ -240,7 +242,7 @@ def hover_steps(p: dict, own_keys: bool = False) -> str:
                                      'border-color': (None, None)}),
         ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
         ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
-        ('QToolButton[navmenu="true"]', {'background': (None, p['pressed'])}),
+        ('QToolButton[navmenu="true"]', {'background': (None, p['nav_spot'])}),
         ('QToolButton[fieldbutton="true"]', {'background': (None, p['hover'])}),
         ('QTabBar QToolButton', {'background': (p['panel'], p['panel_hover']), 'border-color': (p['border'], p['line_strong'])}),
         # text, drop-down and number boxes: only their outline darkens. These rules come before the boxes' own :focus
@@ -355,7 +357,7 @@ QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ backgr
 QPushButton[nav="true"]:checked {{ border-color: transparent; }}
 QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: {r}px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: {small}px; padding: 3px; }}
-QToolButton[navmenu="true"]:hover {{ background: {p['pressed']}; }}
+QToolButton[navmenu="true"]:hover {{ background: {p['nav_spot']}; }}
 QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: {small}px; padding: 2px; }}
 QToolButton[fieldbutton="true"]:hover {{ background: {p['hover']}; }}
 QToolButton[fieldbutton="true"]:pressed {{ background: {p['pressed']}; }}

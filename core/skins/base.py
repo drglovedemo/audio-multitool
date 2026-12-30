@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 # Roles that few skins set apart -> the role whose colour they take otherwise
 FOLLOWS = {'list_text': 'text', 'list_dim': 'muted', 'playing': 'teal', 'nav_arrow': 'muted', 'key_arrow': 'muted',
            'list_ground': 'panel', 'key_face': 'panel',
-           'nav_ground': 'surface', 'nav_text': 'text', 'nav_quiet': 'muted', 'nav_hover': 'hover'}
+           'nav_ground': 'surface', 'nav_text': 'text', 'nav_quiet': 'muted', 'nav_hover': 'hover',
+           'nav_spot': 'pressed'}
 
 # The brand logo's ground, bars and dot; the icon files (program, shortcuts) always have these
 LOGO = ('#000000', '#f2f2f2', '#8c8c8c')

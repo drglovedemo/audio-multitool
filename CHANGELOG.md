@@ -12,6 +12,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.26.0 — 30 December 2026
+
+- **The small arrow on the Player's button in the side menu turns like a folder's arrow:** it points right, and down while its menu is
+  open. Its color under the mouse no longer flickers through other shades (Monochrome, Jukebox and Tracker 87), and it stays easy to
+  see in Playlist 98 and Two-ink print.
+
 ## v.8.25.2 — 30 December 2026
 
 - **Fixed: a folder in the Player's list could show as two.** Opening a song from Explorer or Finder while a song in the middle of a

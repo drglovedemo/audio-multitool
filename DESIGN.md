@@ -70,7 +70,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   whole (a page, the Player's big view, the side menu) goes over straight into the new look, never through an empty moment
   (v.8.13.1). What folds open is uncovered from the top (`core/unfold.py`), a folder's rows too (`core/rowfold.py`); nothing
   in it or around it is squeezed or moves back on the way (v.8.25.1). A folder's arrow: › closed, down open, a light ground
-  under the mouse.
+  under the mouse. The sidebar's small arrow too: down while its menu is open (`widgets.MenuArrow`, v.8.26.0).
 - **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
   `widgets.button(..., icon='add_file')`). No emoji, no unicode glyphs as icons.
 

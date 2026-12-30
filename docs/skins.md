@@ -27,7 +27,7 @@ printed dots and drag bars are drawn by `design/make_textures.py`. Fonts are fre
   Write `theme.RADIUS`; `from core.theme import RADIUS` would freeze the first skin's value.
 - A skin's `sheet(palette, dark)` returns style-sheet rules put after the app's own.
 - Roles that only some skins set apart (`base.FOLLOWS`: `list_text`, `list_dim`, `list_ground`, `playing`, `key_face`,
-  `key_arrow`, `nav_arrow`, and the sidebar's `nav_ground`, `nav_text`, `nav_quiet`, `nav_hover`) take the colour of the role they came from. Use `theme.LIST_TEXT` / `LIST_DIM` for words in list
+  `key_arrow`, `nav_arrow`, and the sidebar's `nav_ground`, `nav_text`, `nav_quiet`, `nav_hover`, `nav_spot`: the ground of the small arrow under the mouse, may be see-through as `#AARRGGBB`) take the colour of the role they came from. Use `theme.LIST_TEXT` / `LIST_DIM` for words in list
   rows, never `TEXT` / `DIM` (Playlist 98's lists are green).
 - `own_keys=True` (bevels, glass): keys change at once under the mouse, without the 100 ms colour steps.
 - `logo=(ground, bars, dot)` (v.8.12.0): the app's logo in the window, sidebar, tray, taskbar and Dock while the skin is in
