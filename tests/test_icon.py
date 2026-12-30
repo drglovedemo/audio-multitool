@@ -91,6 +91,15 @@ def test_the_mac_icon_in_git_is_the_design_and_complete():
     assert {b'ic09', b'ic10'} <= kinds                                  # 512 and 1024 px, for large previews
 
 
+def test_git_does_not_leave_the_mac_icon_out():
+    """The rule against .icns files in .gitignore did once, before v.8.32.0 went out: the Mac build had no icon."""
+    import subprocess
+    from packager import mac_icon
+    for name in ('Assets.car', 'AppIcon.icns', 'AppIcon.icon/icon.json'):
+        ignored = subprocess.run(['git', 'check-ignore', '-q', str(mac_icon.FOLDER / name)], cwd=mac_icon.FOLDER)
+        assert ignored.returncode == 1, name
+
+
 def test_the_packaged_mac_app_gets_both_icons():
     from packager import recipe
     assert recipe.info_plist()['CFBundleIconName'] == 'AppIcon'
