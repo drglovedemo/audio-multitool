@@ -99,7 +99,7 @@ COVER_SIZES = {'cover_size': COVER_SIZE,        # two button layouts have a size
 DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False, 'tall_list': False,       # volume in percent
             'mini_pos': None,               # where the mini player was: [x, y] (V7.55)
             'cover_place': settings.COVER_CENTRE,     # the page's cover: left, centre or right (v.8.15.0)
-            'folder_rows': settings.ROWS_COMPACT,     # the list's folder rows: compact or roomy (v.8.23.0)
+            'folder_rows': settings.ROWS_COMPACT,     # the list's rows (all of them since v.8.23.1): compact or roomy
             **COVER_SIZES}                  # px: the page's cover, dragged by its corner (v.8.14.0)
 
 
@@ -113,7 +113,7 @@ def options() -> dict:
             'mini_pos': _point(saved['mini_pos']),
             'cover_place': (saved['cover_place'] if saved['cover_place'] in settings.COVER_PLACES
                             else settings.COVER_CENTRE),
-            'folder_rows': (saved['folder_rows'] if saved['folder_rows'] in settings.FOLDER_ROWS
+            'folder_rows': (saved['folder_rows'] if saved['folder_rows'] in settings.PLAYER_ROWS
                             else settings.ROWS_COMPACT),
             **{key: _cover_side(saved[key], usual) for key, usual in COVER_SIZES.items()}}
 

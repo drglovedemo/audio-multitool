@@ -299,7 +299,7 @@ class SettingsPage(QWidget):
             lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
         ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
         app_group.add(SettingRow(texts.COVER_PLACE, texts.COVER_PLACE_NOTE, self.cover_place, buddy=self.cover_place))
-        # The Player's folder rows: compact or roomy (v.8.23.0)
+        # The rows of the Player's list: compact or roomy (v.8.23.0)
         self.folder_rows = QComboBox()
         for key, name in texts.FOLDER_ROWS_CHOICES.items():
             self.folder_rows.addItem(name, key)
