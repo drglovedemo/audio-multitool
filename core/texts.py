@@ -143,6 +143,7 @@ SEND_NOTHING = 'There is nothing to send.'
 MEDIA_NOT_FOUND = '{name} (not found)'
 PLAYLIST_NAME = 'Playlist'
 PLAYLIST_UNREADABLE = '{name} (could not be read; it may be open in another program)'
+CLIP_NO_OUTPUT = 'The sound output could not be opened. Is it connected, or does another program hold it?'
 PLAYLIST_NOT_ONE = '{name} (not a playlist this app can read)'
 PLAYLIST_EMPTY = '{name} (no songs in it)'
 PLAYLIST_MISSING = Plural('{name} ({count} song not found)', '{name} ({count} songs not found)')

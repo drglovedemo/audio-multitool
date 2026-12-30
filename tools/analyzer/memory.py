@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import os
 import threading
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
-from core import settings
+from core import parallel, settings
 
 from . import logic
 from .logic import Result
@@ -110,6 +110,36 @@ class Remembered:
             temp.write_bytes(data)
             os.replace(temp, self.path)
             self._changed = False
+
+
+def fill_energy(paths: list[Path], *, cancel=None, on_song=lambda done: None) -> dict[Path, float]:
+    """The energy of songs that were analyzed before the app knew it; their other results stay, so nothing is analyzed twice.
+    Songs that cannot be read are left out."""
+    logic.check_ready()
+    store, done, new = Remembered(), [], {}
+    seen = {path: stamp(path) for path in paths}
+
+    def one(_index, path):
+        known = store.find(path)
+        energy = known.energy if known is not None and known.energy is not None else logic.energy_of(path, cancel=cancel)
+        if known is not None and known.energy is None:
+            new[path] = energy
+        done.append(path)
+        on_song(len(done))
+        return energy
+    try:
+        outcomes = parallel.run_all(one, paths, workers=parallel.file_workers(), cancel=cancel)
+    finally:
+        store = Remembered()            # read again: an analysis may have ended meanwhile, and its results must stay
+        for path, energy in new.items():
+            known = store.find(path)
+            if known is not None and known.energy is None:
+                store.add(replace(known, energy=energy), seen[path])
+        try:
+            store.save()
+        except OSError:
+            pass                    # worked out again next time
+    return {path: energy for path, energy in zip(paths, outcomes) if isinstance(energy, float)}
 
 
 def analyze_many(paths: list[Path], *, again: bool = False, cancel=None, on_known=lambda results: None,

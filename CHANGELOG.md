@@ -12,6 +12,20 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.27.0 — 30 December 2026
+
+- **Save a DJ set as a folder.** **Save set…** copies the songs, numbered in the order of the set (01 - 8A - 128 - Artist - Title), with BPM,
+  key and track number in their tags, a playlist that works wherever the folder goes, and a track list to print. It goes into `DJ Sets`;
+  copy the folder to a USB stick or open it in any DJ program. Songs that DJ players may not open (Opus, Ogg…) can become MP3s. Your own
+  files stay as they are.
+- **Sets are remembered.** Your set is there again after a restart, and **Saved sets** opens one you saved before.
+- **Listen to one change:** click the sign between two songs, or **Listen**. You hear the end of the first, both together with their beats
+  matched, and the beginning of the next. The Player pauses meanwhile.
+- **Energy from 1 to 10 for every song,** the app's own estimate from how loud, busy and bright it is. A set can now go from slow to fast, let
+  the energy rise, or build up to a peak near the end.
+- **The outline in the side menu no longer flies across the empty gap to Settings.** It fades out in its old place and in at the new one;
+  between the tools it slides as before.
+
 ## v.8.26.0 — 30 December 2026
 
 - **New: DJ sets, in BPM & Key.** **Make a DJ set…** puts the selected songs, or all of them, in a good order for mixing: keys that fit,

@@ -259,6 +259,36 @@ def test_the_sidebar_marker_slides_to_the_page_chosen(qtbot, window):
     assert nav.marker.geometry() == target.geometry() and nav.marker.isVisible()
 
 
+def test_the_marker_fades_over_to_settings_and_back(qtbot, window):
+    """Between the tools and Settings the sidebar is empty: the marker does not fly through it."""
+    nav = window.tabs
+    window.show_tool('player')
+    finish(motion.running(nav.marker, 'slide'))
+    player, settings = nav.buttons[nav.currentIndex()], nav.buttons[-1]
+    for old, new in ((player, settings), (settings, player)):
+        new.click()
+        assert nav.marker.geometry() == new.geometry() and nav.marker_before.geometry() == old.geometry()      # no way in between
+        animation = motion.running(nav.marker, 'slide')
+        assert animation.duration() == 200
+        middle(animation)
+        coming, going = nav.marker.graphicsEffect().opacity(), nav.marker_before.graphicsEffect().opacity()
+        assert 0 < coming < 1 and abs(coming + going - 1) < 0.01
+        finish(animation)
+        assert nav.marker.graphicsEffect() is None and not nav.marker_before.isVisible() and nav.marker.geometry() == new.geometry()
+
+
+def test_another_page_while_the_marker_fades(qtbot, window):
+    nav = window.tabs
+    window.show_tool('player')
+    nav.buttons[-1].click()
+    window.show_tool('analyzer')
+    window.show_tool('converter')
+    assert motion.running(nav.marker, 'slide') is not None
+    finish(motion.running(nav.marker, 'slide'))
+    assert nav.marker.geometry() == nav.buttons[nav.currentIndex()].geometry() and nav.marker.graphicsEffect() is None
+    assert not nav.marker_before.isVisible()
+
+
 def test_a_menu_fades_in_and_moves_4_px_as_it_opens(qtbot, moving):
     from PySide6.QtWidgets import QMenu
     from core import style

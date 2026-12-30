@@ -598,7 +598,8 @@ else is shown as it stands. They are not results: Copy, CSV and the mix bar do n
 result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title and length come from the songs
 (`tagging.playlist_lines`), else the file name.
 
-**The DJ set (v.8.26.0): `setorder.py` and `setlist.py` (no Qt), `setview.py`, `setrows.py`, `swappanel.py`.** The page is a
+**The DJ set (v.8.26.0, saving and listening v.8.27.0): `setorder.py`, `setlist.py`, `setstore.py`, `setsave.py`, `transition.py` (no Qt), `setview.py`,
+`setrows.py`, `swappanel.py`, `savewindow.py`.** The page is a
 `QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting.
 - **A change** (`setorder.change(one, other)`): *good* = keys that fit (same code, one step, the other letter) within `GOOD_WITHIN` (the
   6 % of `logic.mixes`; a test holds the two together); *possible* = two steps up within 6 %, or keys that fit within
@@ -616,7 +617,20 @@ result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title 
   panel stands beside the list, which then shows only the words of the changes; with less than `LEAST_LIST` px it takes the list's place.
 - **One line over the list says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well.
 - **Play** goes through `Bus.play_in_order` → the Player's `play_set`: exactly this order, also with shuffle on, in place of the set sent before.
-- Nothing is saved: the set is gone when the app closes.
+- **Energy (v.8.27.0):** `dsp.estimate_energy`, 1 to 10: half how loud the loud parts are, 0.3 how much starts per second, 0.2 how bright it is. Our own
+  measure, there is no standard. It is part of an analysis; songs remembered from before get only their energy (`memory.fill_energy`), so
+  `ANALYSIS_VERSION` stayed. `setorder.SHAPES`: *tempo*, *rising*, *peak* (three quarters in, `PEAK_AT`); the last two put a price on being away
+  from the energy a place should have (`_out_of_shape`) instead of the speed.
+- **Remembered (`setstore.py`):** `dj-sets.json` next to settings.json holds the set being worked on (0.7 s after each change, and at the end) and the
+  last 50 saved ones. A saved set opens from the original songs, or from its copies where those are gone. A damaged file is set aside.
+- **Save set… (`setsave.py`, `savewindow.py`):** every copy is made and checked in a work folder of the guard (`tagsave.edit_copy`: tags as asked, the
+  others kept, sound untouched), then all get their places in a new folder one after another, in the set's order: some older players play a
+  folder in the order it was written. The order is in the file names because not every program reads playlists; the playlist names only
+  files, no folders. A song that fails is left out and named; Cancel or a full drive leaves nothing. Kinds of files outside `PLAYER_FILES` can become
+  MP3s with 320 kbps.
+- **Listen (`transition.py`, `core/clip.py`):** the last 9 s of a song, 8 s of both, 9 s of the next. The next song is brought to the first one's
+  tempo (`atempo`) when they are within 12 %, and shifted by less than four beats to where their onsets agree best (`beat_shift`). Played by a sink of
+  its own on the Player's output with its volume, after `Bus.hush` paused the Player.
 
 **Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
 the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot

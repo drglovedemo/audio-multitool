@@ -498,7 +498,8 @@ def _set_song(temp, title, artist, bpm, key, code, **more):
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(b'x')
     found = logic.Result(path, bpm=bpm and float(bpm), beat_strength=0.9 if sure else 0.1, key=key, camelot=code, key_score=0.9,
-                         key_margin=0.9 if key_sure else 0.01, key_alternative='' if key_sure else 'C major')
+                         key_margin=0.9 if key_sure else 0.01, key_alternative='' if key_sure else 'C major',
+                         energy=bpm and round(2 + (bpm - 70) / 9 + len(title) % 3, 1))
     return setlist.song(path, found, title=title, artist=artist, seconds=222, **more)
 
 
@@ -544,6 +545,32 @@ def _unsure(songs, temp):
 def _swap_open(view):
     _by_hand(view)
     view.swap()
+
+
+def _save_window(window, temp):
+    """What "Save set…" asks, with every kind of note."""
+    from PySide6.QtCore import Qt
+    from tools.analyzer import savewindow
+    _set(_unsure)(window, temp)
+    view = window.tool_widgets['analyzer'].set_view
+    songs = list(view.set.songs)
+    songs[4].path.unlink()
+    other = _set_song(temp, 'Interludio', 'Marea Baja', 120, 'A minor', '8A')
+    path = other.path.with_suffix('.opus')
+    path.write_bytes(b'x' * 4_000_000)
+    songs[5] = type(other)(path, other.found, title='Interludio', artist='Marea Baja', seconds=200, id=999)
+    dialog = savewindow.SaveWindow(view, songs, 2, temp)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def _listening(view):
+    from tools.analyzer import texts
+    view.table.go_to([view.set.songs[3].id])
+    view.table.set_heard(3)
+    view.folder_button.setVisible(True)
+    view._say(texts.LISTEN_PLAYING.format(one=view.set.songs[3].name, other=view.set.songs[4].name))
 
 
 def _end(view):
@@ -740,6 +767,8 @@ SCENES = {
     'set-side': _set(_unsure, 'side', after=_by_hand),
     'set-minimal': _set(_unsure, 'minimal', after=_by_hand),
     'set-classic': _set(),
+    'set-listen': _set(after=_listening),
+    'set-save': _save_window,
     'download-empty': download_empty,
     'download-clipboard': download_clipboard,
     'download-links': download_links,

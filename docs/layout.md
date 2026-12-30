@@ -102,6 +102,7 @@ audio-multitool/
 │   ├── tidynames.py         Rules for cleaning names from the internet (Download and Library)
 │   ├── playlist.py          Reading and saving .m3u8 / .m3u playlist files
 │   ├── net.py               Opening web addresses: IPv6 and IPv4 race, Cancel works while connecting (setup, updates, covers)
+│   ├── clip.py              Plays a short decoded piece of sound beside the Player (one change of a DJ set)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
@@ -138,7 +139,7 @@ audio-multitool/
 │   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + swappanel.py (the set's page, list and Swap panel), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + swappanel.py + savewindow.py (the set's page, list, Swap panel and Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
