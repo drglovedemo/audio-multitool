@@ -24,7 +24,6 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen
-from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar,
                                QTableView, QToolButton, QTreeView, QWidget)
@@ -256,19 +255,14 @@ def round_tip(tip):
 
 
 class _Opening(QObject):
-    """A menu or drop-down list that is being shown fades in while moving 4 px towards where it opens: down, or up when
-    it opens above the mouse (a menu at the bottom of a page) or above its drop-down box."""
+    """A menu or drop-down list that is being shown fades in; a list is first put under (or over) its box."""
 
     def eventFilter(self, window, event):
         if event.type() == QEvent.Type.Show:
             anchor = window.property('opens_from')
-            middle = window.geometry().center().y()
             if isinstance(anchor, QComboBox):
                 drop_from(anchor, window)
-                up = middle < anchor.mapToGlobal(anchor.rect().center()).y()
-            else:
-                up = middle < QCursor.pos().y()
-            motion.popup_in(window, up=up)
+            motion.popup_in(window)
         return False
 
 

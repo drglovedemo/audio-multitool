@@ -302,6 +302,9 @@ the owner's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `getmac`;
    already on that commit is fine; on another commit the script stops), publishes a normal release and checks that the self-update finds the
    new version on both systems.
 
+**Without tests** (only when the owner asks for it, for a tiny fix): `gh workflow run Mac --ref main -f what=build`, then
+`python packager/release.py <mac-run-id> --untested`. The next release's tests cover it.
+
 **On the owner's MacBook (the backup, when GetMac is down):** when `main` holds the release, on the Mac in the project folder: `git switch main &&
 git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It runs all tests, builds in
 `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`, which nobody else
