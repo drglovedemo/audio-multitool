@@ -613,7 +613,7 @@ BPM & Key, Settings moved to Ctrl+6, videos play as sound only).
 
 **Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
 own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
-(`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`, only while it is on) sits between the Decoder and the sink: `Feeder._equalize` turns each chunk of bytes into `(frames, 2)` floats, runs them through the equalizer and back to bytes, then the existing 16-bit conversion if the output needs it.
+(`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`, there for every song: since v.8.24.0 it also applies the volume, and the sink stays at full volume) sits between the Decoder and the sink: `Feeder._equalize` turns each chunk of bytes into `(frames, 2)` floats, runs them through the equalizer and back to bytes, then the existing 16-bit conversion if the output needs it.
 
 **`logic.py`** (no Qt):
 - `PlayerTrack(path, title, artist, album, length, has_cover, folder, problem)` (`problem`: why it could not be played), compared by identity (`eq=False`), so the
@@ -643,11 +643,11 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   `load_filters()` imports `sosfilt` the first time a band is computed and `filters_ready()` says whether that happened.
   A flat EQ never needs it. `_drop_settled` returns at once when no band is in use and no slot is left
   over (it was ~45% of the flat-EQ cost).
-- `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
-  float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
-  and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
-  limiter fully out: an exact copy; the Feeder then skips the equalizer, with the EQ off and, since v.8.10.0, also on and flat). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
-  to it like the other Feeder commands).
+- `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True, volume=1.0)`: `process(samples)` takes `(frames, channels)` (or
+  `(frames,)` mono) float and returns float32, up to a few ms fewer frames while the limiter works (`held`; `flush()` gives the
+  rest at the end). `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`, `set_limiter(on)`,
+  `set_volume(0..1)`; `gains`, `freqs`, `limiter`, `volume`, `preamp` (the cut at this volume, dB), `bands_in_use()`, `idle`,
+  `passes_through` (flat, full volume, nothing held: an exact copy). One per stream, used from one thread (the sound thread).
 - **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
 - **Slots (V5.0):** each band lives in a slot (frequency, target/start gain, filter memory, in use). `set_bands` keeps the
   slot of a frequency still asked for, adds a slot at 0 dB for a new frequency (it rises over the ramp), and sets slots no longer
@@ -655,32 +655,37 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   old frequency fades out while the new one fades in): no click, because a 0 dB peaking filter with empty memory is exact.
   `_order` maps the bands (in the order asked for) to slots. Measured: adding, removing or retuning a ±12 dB band on a sine at
   its frequency leaves a burst 62-93 dB below the sound (the slider changes: 51-86 dB).
-- **Limiter switch (V5.0):** `set_limiter(on)` blends between the limited and the unlimited sound per sample over `RAMP_SECONDS`
-  (`_limit_mix`, counted in frames from the switch, so chunk sizes do not matter). Off = `soft_limit` skipped; the preamp still
-  works. Measured on loud sines (1.05-1.2): the switch adds no high-frequency burst beyond the limiter's own steady bending; an
-  instant switch jumps 20-40 dB above it.
 - **A band at 0 dB is not computed:** it joins the cascade when it leaves 0 dB (with empty memory, which is exact
   because a 0 dB peaking filter's memory is zero) and leaves once it is back at 0 dB and its memory is below
   `SETTLED` (dropping it earlier would click).
 - **No clicks:** a change is spread over `RAMP_SECONDS` (50 ms) in steps of `STEP` (32) frames, counted from the
-  start of the change (not the chunk). The preamp moves sample by sample in dB over the same time. A new change
+  start of the change (not the chunk). The level (volume and cut) moves sample by sample in dB over the same time, linearly to and from silence. A new change
   during a change starts from where the old one had got to (dragging a slider). Measured: 51-86 dB below the
   sound; 64-frame steps or 30 ms left a faint zipper at 1 kHz (about -51 dB), an instant change clicks (up to +3 dB).
-- **No clipping:** the automatic **preamp** (`preamp_db`) = minus the highest point of the combined curve
-  (`response_db`, checked on a 400-point grid plus the band centres; overlapping bands go higher than any one
-  band: every band at +12 gives a -18.4 dB preamp), 0 when nothing is boosted. Then `soft_limit`: samples up to
-  `KNEE` (0.89, -1 dBFS) are untouched, louder ones bend smoothly (tanh) towards `CEILING` (0.99). Since v.8.10.0 the
-  limiter works only while the bands really boost (the preamp is below 0 dB), blended in and out like the switch: a flat
-  EQ, the default, leaves every sample bit for bit (before, it bent every peak above -1 dBFS). With only cuts it stays out.
+- **Volume and boost share the room (v.8.24.0).** Before, an automatic preamp took the whole boost off the song at any volume, so
+  three bass sliders at +12 left the bass 3 dB *quieter* and the rest 17 dB: people heard "the EQ does nothing". Now the volume is
+  part of the sum (`level_db(boost, volume, limiter)`): `boost` is the highest point of the combined curve (`preamp_db`; overlapping
+  bands add up, every band at +12 is +18.4), the volume leaves room, and only what does not fit is cut. Volume and cut together never
+  pass `-boost`, plus `SQUEEZE` (3 dB) with the limiter; they bend towards it (`BEND`), so the top of the volume slider still does a
+  little. Measured with made-up music, three bass bands at +12: at volume 8 % bass +14 dB and the rest unchanged; at 30 % bass +10,
+  rest -4; at 100 % bass 0, rest -14 (physics: there is no room). More than ~3 dB of limiting is heard as squashing, so the
+  limiter is a safety net, not a loudness maker.
+- **The limiter (`limiter.py`, v.8.24.0)** looks 5 ms ahead and turns loud moments down before they come, both channels alike, instead of
+  bending the samples (tanh before). Blocks of 32 frames, the need of the next 5 ms (maximum), release (20 ms hold, 0.12 s, and what
+  the song needs all the time remembered over 1 s so it does not pump), then the mean over 5 ms: no sample passes `CEILING` (0.95).
+  Distortion of a tone 6 dB too loud: at most 0.1 % (31 Hz), clipping it 23 %. It works only while a band boosts and lets go by itself
+  afterwards. Cost: ~18 ms per second of sound while it works (~2 % of a core).
+- **Not done on purpose:** compensating for neighbouring bands (solving the gains so +12/+12/+12 peaks at +12), which would change how
+  every saved preset sounds; shrinking boosts near full volume (changes the curve).
 - **Damaged files and silence (v.8.10.0):** a sample that is no number (possible in a damaged float WAV) used to stay in the
   filters and silence the rest of the song; the piece is filtered again with such samples as 0. Filter memory below `TINY`
   (1e-30) becomes 0: near-zero numbers cost the processor ~8x more during long silence.
 - Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
   below); their setting is kept.
 - `PRESETS` (data, in `eq_presets.py`): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Checked by ear on both computers in phase 5 and fixed.
-- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is skipped. V5.0, measured with
+- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on (without the limiter); a flat EQ only applies the volume. V5.0, measured with
   the gains changing on every call: 10 bands ~2.7 ms, **20 bands ~3.4 ms** per second of sound (about 0.3% of one core).
-- Tests (`tests/test_eq.py`, 145): see section 12.
+- Tests: `tests/test_eq.py`, `tests/test_limiter.py`: see section 12.
 
 **`stream.py`** (no Qt): `ffmpeg_command(ffmpeg, path, rate, start)` →
 `-ss <start> -i <file> -map 0:a:0 -vn -f f32le -ac 2 -ar <rate> -` (`-ss` before `-i` is a fast seek;
@@ -721,13 +726,15 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   Measured with ffmpeg on cut tones: WAV/FLAC exact to the sample, MP3, Ogg and Opus no jump; M4A/AAC files carry up to
   ~40 ms of padding at their end that ffmpeg does not remove. Tests: `tests/test_gapless.py`.
 - **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
-  and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. Turning the EQ on mid-song
-  starts the bands flat and ramps toward the selected gains and limiter setting; turning it off ramps the bands to 0 and the limiter out, and the
-  chunks skip the equalizer once it `passes_through` (before V5.0 the limiter stopped at once, which could click on a loud song).
+  and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. The equalizer exists while a song
+  plays, on or off (off = flat bands), because it applies the volume (v.8.24.0: `volume` goes to `Equalizer.set_volume`; numpy is loaded
+  when the sound thread starts). `held_back` (dB) tells the page how far a boost lowers the song (`AudioOutput.held_back`).
+- **Frames held back (v.8.24.0):** the limiter keeps ~5 ms. `_feed` flushes them when the song's sound is over; before a join they stay in
+  front of the next song (`_join_at` counts them), unless that one is late (`RUNNING_DRY`: 12 ms left in the sink).
   The `format` event becomes `AudioOutput.rate_changed(rate)`; the page passes it to `EqPanel.set_output_rate`.
 - The Feeder remembers one gain per frequency (3–20 bands in the Player). Starting a song, seeking or moving to another
-  output gives the filters fresh memory at the output's sample rate. The limiter defaults to on. Switching it off blends
-  out limiting over 50 ms while the automatic preamp stays active. Samples already in the output buffer finish playing
+  output gives the filters fresh memory at the output's sample rate. The limiter defaults to on. Switching it off lets
+  go within the limiter's release, and the whole boost that does not fit is then cut. Samples already in the output buffer finish playing
   with their original settings.
 - The equalizer module is imported by
   `_load_eq`; `AudioOutput.preload_eq()` starts that import once on a plain thread (`_preload_eq`): the page calls it at
@@ -853,7 +860,8 @@ column, Minimal. `ui.py` makes every part once, in a box of its own (`bar_box`, 
 **The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
 when the window opens). **Since v.8.1.0 (redesign step 2)** one header row that is always visible: the **Equalizer** switch
 (`widgets.Switch`, `eq_switch`), the preset menu and a quiet **Adjust bands ›** (`widgets.FoldButton`, `toggle_button`; the ›
-turns to point down while open; the equalizer works either way), then the limiter note. Adjust bands folds out `bands_widget`, a
+turns to point down while open; the equalizer works either way), then the limiter note and, from 3 dB on, "Boost lowers the volume
+by 9 dB" (`room_note`, v.8.24.0). Moving a slider or choosing a preset while the equalizer is off turns it on (`_turn_on`; not Flat or Reset). Adjust bands folds out `bands_widget`, a
 framed panel (`QFrame[role="panel"]`): the bands on the left, a thin divider (`QFrame[role="divider"]`), and on the right the
 **Limiter** switch, **Reset**, **Add band**, **Remove …** and **Standard bands** one under another. When the bands at their
 narrowest (`BAND_MIN_WIDTH`) and that column don't both fit, `_arrange` puts the tools in a row under the bands (the standard ten
