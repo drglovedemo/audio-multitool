@@ -17,6 +17,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **No more outline around the first button.** Opening a page or a group of settings put a thick outline around a button nobody had touched
   (**All settings**, **Add files…**). That outline is gone everywhere: buttons, switches, check boxes, sliders, lists and text boxes,
   in every style. The Tab key still works as before, but no longer shows where it is.
+- **The switch for the moving bars is now called Visualizer** (Settings → Player), so it is easier to find. It was named “Bars beside the
+  cover that move with the music”.
 
 ## v.8.35.2 — 30 December 2026
 

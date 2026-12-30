@@ -186,8 +186,8 @@ REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
 BRING_FORWARD = 'Bring the window forward when I open songs'
 BRING_FORWARD_NOTE = ('Double-click a song in Explorer or Finder and the app comes to the front, even when it is minimized '
                       'or in the tray. Off: the song still plays, but the window stays where it is.')
-VISUALIZER = 'Bars beside the cover that move with the music'
-VISUALIZER_NOTE = ('They show the sound as you hear it, after the equalizer. They need room beside the cover and “Animations” '
+VISUALIZER = 'Visualizer'
+VISUALIZER_NOTE = ('Bars beside the cover on the Player page that move with the music. They need room there and “Animations” '
                    'switched on.')
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
 REOPEN_LIST_NOTE = ('Your songs come back with the last one where you left it, paused. Songs you open from Explorer or Finder '

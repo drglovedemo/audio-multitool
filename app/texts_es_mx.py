@@ -183,8 +183,8 @@ REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
 BRING_FORWARD = 'Traer la ventana al frente cuando abro canciones'
 BRING_FORWARD_NOTE = ('Haz doble clic en una canción en el Explorador o en Finder y la app pasa al frente, aunque esté '
                       'minimizada o en la bandeja. Apagado: la canción suena igual, pero la ventana se queda donde está.')
-VISUALIZER = 'Barras junto a la portada que se mueven con la música'
-VISUALIZER_NOTE = ('Muestran el sonido como lo escuchas, después del ecualizador. Necesitan espacio junto a la portada y '
+VISUALIZER = 'Visualizador'
+VISUALIZER_NOTE = ('Barras junto a la portada en el Reproductor que se mueven con la música. Necesitan espacio ahí y '
                    '“Animaciones” encendido.')
 REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
 REOPEN_LIST_NOTE = ('Tus canciones regresan con la última donde la dejaste, en pausa. Las que abras desde el Explorador o '
