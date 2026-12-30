@@ -4,7 +4,7 @@ The dark look is the same window in graphite. Font: Noto Sans (OFL). The metal i
 (design/make_textures.py)."""
 from pathlib import Path
 
-from .base import Skin
+from .base import Skin, weight
 
 TEXTURES = (Path(__file__).resolve().parents[2] / 'assets' / 'skins').as_posix()
 
@@ -65,7 +65,7 @@ def sheet(p: dict, dark: bool) -> str:
 QMainWindow, QDialog, QWidget#Page {{ background-image: url("{metal('dark' if dark else 'light')}"); }}
 QStackedWidget#Pages, QStackedWidget#Pages QWidget#Page {{ background: transparent; background-image: none; }}
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {edge}; }}
-QPushButton[nav="true"] {{ font-weight: 400; }}
+QPushButton[nav="true"] {{ font-weight: {weight(400)}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {ink}; font-weight: 600; }}
 QPushButton[nav="true"]:checked:focus {{ border-color: {ink}; }}
 QLabel[role="version"][open="true"] {{ color: {ink}; }}
@@ -87,7 +87,7 @@ QPushButton[role="primary"]:disabled {{ background: {p['key_disabled']}; color: 
 QPushButton[role="segment"] {{ {glass(*key)} border-color: {edge}; }}
 QPushButton[role="segment"]:checked {{ {glass(*main)} color: {ink}; border-color: {rim}; }}
 QHeaderView::section {{ {glass(*key)} border-right: 1px solid {p['border']}; border-bottom: 1px solid {edge};
-    font-weight: 500; }}
+    font-weight: {weight(500)}; }}
 QFrame[role="divider"] {{ background: {p['border']}; }}
 QSlider::groove:horizontal {{ background: {'#17181b' if dark else '#8e9196'}; height: 4px; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {'#6aa3e8' if dark else '#2f6fcd'}; border-radius: 2px; }}

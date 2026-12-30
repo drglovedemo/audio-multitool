@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from core import system
+
 # Roles that few skins set apart -> the role whose colour they take otherwise
 FOLLOWS = {'list_text': 'text', 'list_dim': 'muted', 'playing': 'teal', 'nav_arrow': 'muted', 'key_arrow': 'muted',
            'list_ground': 'panel', 'key_face': 'panel',
@@ -11,6 +13,12 @@ FOLLOWS = {'list_text': 'text', 'list_dim': 'muted', 'playing': 'teal', 'nav_arr
 
 # The brand logo's ground, bars and dot; the icon files (program, shortcuts) always have these
 LOGO = ('#000000', '#f2f2f2', '#8c8c8c')
+
+
+def weight(plain: int) -> int:
+    """The weight of words that are plain (400) or a little stronger (500), one step more on Windows (v.8.25.3): its usual
+    screens have so few pixels that thin letters look frayed there. The body font does the same (``theme.app_font``)."""
+    return plain + 100 if system.IS_WINDOWS else plain
 
 
 @dataclass(frozen=True)
@@ -23,6 +31,7 @@ class Skin:
     mono: str                           # times and numbers that line up
     font_files: tuple[str, ...] = ()    # in assets/fonts/skins, loaded when the skin is first used
     display_weight: int = 900
+    windows_weight: int = 500           # the body font's weight on Windows, where 400 looks thin (elsewhere it is 400)
     text_scale: float = 1.0             # all text sizes, for a font that looks bigger or smaller than Schibsted Grotesk
     text_step: float = 0                # pt: every size becomes a multiple of this (pixel letters are only sharp on their grid)
     radius: int = 4                     # px: buttons, boxes

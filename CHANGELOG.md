@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.25.3 — 30 December 2026
+
+- **Text is sharper and a little sturdier on Windows.** On usual screens some lines of the letters fell between two rows of pixels and
+  turned gray. They stand on the rows now, and plain text is one step heavier. On a Mac nothing changes.
+
 ## v.8.25.2 — 30 December 2026
 
 - **Fixed: a folder in the Player's list could show as two.** Opening a song from Explorer or Finder while a song in the middle of a
