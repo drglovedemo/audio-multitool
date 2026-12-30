@@ -34,7 +34,7 @@ def test_a_picture_is_the_layout_of_every_page_at_once(page, isolated_settings):
     assert list(step.cards) == list(ALL_LAYOUTS) and step.cards[LAYOUT_CLASSIC].isChecked()
     step.cards[LAYOUT_SIDE].click()
     assert set(isolated_settings.section(BUTTON_LAYOUT).values()) == {LAYOUT_SIDE}
-    assert page.layout_rows.all_box.currentData() == LAYOUT_SIDE           # Settings shows it too
+    assert page.layout_rows.same == LAYOUT_SIDE           # Settings shows it too
     assert all(card.accessibleName() and card.accessibleDescription() for card in step.cards.values())
 
 

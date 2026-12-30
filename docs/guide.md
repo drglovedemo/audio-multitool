@@ -2,7 +2,7 @@
 
 How every part of Audio Multitool works. To install it, see the [front page](../README.md#install).
 
-[Tools](#tools) · [Keyboard shortcuts](#keyboard-shortcuts) · [Output folder](#output-folder) · [Look and language](#look-and-language) ·
+[Tools](#tools) · [Keyboard shortcuts](#keyboard-shortcuts) · [Output folder](#output-folder) · [Settings](#settings) · [Look and language](#look-and-language) ·
 [First start and updates](#first-start-and-updates) · [Browser sign-in for downloads](#browser-sign-in-for-downloads) ·
 [Open songs with the app](#open-audio-files-with-audio-multitool-instead-of-vlc) · [Problems](#if-something-goes-wrong)
 
@@ -12,7 +12,7 @@ How every part of Audio Multitool works. To install it, see the [front page](../
 
 ### Download
 
-Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists; YouTube playlists and albums download several songs at a time (Settings → Downloads → Downloads at once). Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. You can add links while others download, cancel one link by right-click, and **Continue** what was cancelled or left when the app closed. **Tidy names and covers** turns "Artist - Song (Official Video)" into a clean artist and title. These never skip: if the old file is still there, the new one is saved next to it as "name (1)".
+Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists; YouTube playlists and albums download several songs at a time (Settings → Files → Downloads at once). Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. You can add links while others download, cancel one link by right-click, and **Continue** what was cancelled or left when the app closed. **Tidy names and covers** turns "Artist - Song (Official Video)" into a clean artist and title. These never skip: if the old file is still there, the new one is saved next to it as "name (1)".
 
 **Download as album:** In Download's ▾ menu. Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first.
 
@@ -63,7 +63,7 @@ Plays songs, and the sound of videos, from a list: play/pause, previous/next, a 
 
 A live **equalizer** (plus or minus 12 dB per band) works while a song plays: sliders, ready-made presets (Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness), an on/off switch and Reset. Press **Adjust bands** to see the sliders. The key at the end of that row chooses where the sound plays. It starts with ten bands (31 Hz to 16 kHz); **Add band** and **Remove** (the band you last clicked) let you have 3 to 20, and you can type any frequency from 20 Hz to 20 kHz in the box under a slider (62, 1.5k, 1500 or 1.5 kHz all work). **Standard bands** goes back to the ten. The **Limiter** keeps loud parts from distorting; you can switch it off (the app asks first). It changes only what you hear, never the files.
 
-When the app starts, your last list is back with the song paused where you left it (a switch in Settings turns this off).
+When the app starts, your last list is back with the song paused where you left it (a switch in Settings → Player turns this off).
 
 **Right-click** a song to play it next, move it, edit its tags, show its file or see its **File info** (file type, codec, bit rate, sample rate, bit depth, size…); **Undo** puts back what Remove or Clear took away. The **⋯** button has Find, *Save the list as a playlist* (`.m3u8`) and the **sleep timer**; Add files also opens `.m3u8` and `.m3u` playlists. On Windows the keyboard's media keys work the Player from any program.
 
@@ -73,15 +73,11 @@ When the app starts, your last list is back with the song paused where you left 
 
 If you unplug your headphones or change the sound output, the music moves to the computer's new output; if there is none left, it pauses and **Play** carries on from the same place.
 
-### Settings
-
-Output folder, program locations, **Use sign-in from browser** (for videos that need you signed in), speed (how many files and downloads run at once), **Use animations**, **Start and close** (close button keeps the app in the tray; Start with Windows, Windows only), **Open audio files with Audio Multitool**, a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer.
-
 ### Songs from one tool to another, and folders
 
 Files can be passed between tools with the **Send to** buttons. They send what the list shows: the selected rows, or every row if none is selected (most buttons say which). If the other tool is busy, nothing is sent and the app says so.
 
-In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. In the Player, expand the added folder and then its subfolders to browse your music. Selecting a subfolder selects the songs inside it, including songs in deeper folders. The arrow beside **Player** in the sidebar reopens one of the last five folders added to the Player.
+In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. In the Player, expand the added folder and then its subfolders to browse your music. Selecting a subfolder selects the songs inside it, including songs in deeper folders. The arrow beside **Player** in the sidebar (**Recently opened folders**) reopens one of the last five folders added to the Player.
 
 ## Keyboard shortcuts
 
@@ -98,7 +94,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Enter | Play the selected song (Player), or the DJ set from there; opens or closes a selected folder |
 | Ctrl+B | Big view / List view (Player) |
 | Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
-| Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player) |
+| Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player). In Settings: find a setting |
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
 | Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Swap… / Order again / Listen (DJ set in BPM & Key) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
@@ -119,7 +115,7 @@ Space and Left / Right work for the control you have moved onto with Tab. For ex
 
 ## Output folder
 
-By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` (Mac) in your user folder. You can change it in Settings. Inside it:
+By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` (Mac) in your user folder. You can change it in Settings → Files, where you also find a list of every file the app has made. Inside it:
 
 `Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Playlists` · `DJ Sets` · `Reports`
 
@@ -129,6 +125,11 @@ Settings opens with six sections: **General** (language, updates, keyboard short
 skins), **Player**, **Files** (output folder, your originals, downloading), **Windows** or **Mac** (opening songs, starting and closing) and
 **Advanced** (ffmpeg and the other programs, files at once, tests). Under each name you see how things stand. Click one to open it; **All
 settings** or Esc goes back. Or type in **Find a setting** (Ctrl+F, ⌘F on a Mac): the settings that have your words appear, ready to be changed.
+
+**Button layout** (in Look) decides where the buttons stand: around the list, all in a bar over it, in a column beside it, or only the main ones. Click a
+picture to use it on every page, or open the row and choose for each page.
+
+The mouse wheel only scrolls: it never changes a drop-down by accident.
 
 ## Look and language
 
@@ -158,7 +159,7 @@ published, the group shows what is new; press **Update**. The app downloads it, 
 background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
 update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
 wrong, the old version is put back and the next start says why. If you choose **Later**, press **Restart now** in Settings →
-**Updates** whenever you like, also after closing and opening the app; nothing is downloaded twice. Settings, installed programs, music and the output
+General → **Updates** whenever you like, also after closing and opening the app; nothing is downloaded twice. Settings, installed programs, music and the output
 folder are not touched. The app also checks quietly once a day, a few seconds after it starts, and then shows
 **Update available** in the bottom bar. It needs a folder it may change (the ones above are fine; Program Files or
 `/Applications` on a Mac account without admin rights are not): there it offers **Open the releases page** instead.

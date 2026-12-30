@@ -1036,7 +1036,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Mute (v.8.10.0, VIS-18):** the speaker left of the volume slider, or **Ctrl+M** (⌃M on a Mac; a plain M goes to a song in the
   list). `send_volume()` sends 0; the slider and the saved volume stay, moving the slider turns the sound on, and at 0 the
   speaker brings back the last volume heard. The compact views' speaker follows (`silence_shown`). Not kept between starts.
-- **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
+- **Recent folders (V3.8; the menu says "Recently opened folders" since v.8.30.0):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.
 - **Playing:** `_ensure_output()` creates the `AudioOutput` in `warm_up()` (V6.05) or on the first Play

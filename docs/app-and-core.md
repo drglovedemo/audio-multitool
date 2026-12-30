@@ -429,8 +429,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ''), `needed(unit)`, `broken` (set by Settings' check and `MainWindow.try_programs`, signal `checked`), `update(program, ended)` (= `Context.update_program`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
-- `layoutstep.py` (v.8.24.0): `LayoutStep`, the setup's third step: a `LayoutCard` (a drawing; `core/picturecard.py`, shared with the
-  skins) per layout of `ALL_LAYOUTS`, chosen for all pages at once, and Compact | Roomy for the Player's list. A click sets Settings' own
+- `layoutstep.py` (v.8.24.0): `LayoutStep`, the setup's third step: a `LayoutCard` (`app/layoutcards.py`, shared with Settings) per layout of `ALL_LAYOUTS`, chosen for all pages at once, and Compact | Roomy for the Player's list. A click sets Settings' own
   control, so it is seen behind the window at once; no card is marked while the pages differ, and Continue alone changes nothing.
 - `options.py` (v.8.18.0): `OptionsStep`, the setup's fourth step. Each switch is a copy of the one in Settings (`SetupWindow(page=)`);
   Continue sets that one, which does the work, so both places always agree and closing the window changes nothing. What fails is said
@@ -948,8 +947,10 @@ soon as the setting does.
 - The status label's size policy is changed, never saved and put back: an empty label does not say "higher when narrower" yet.
 - Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
   from "only just moved". The Tab key's order is the same in every layout.
-- **Use for all pages** writes every page's own choice (`everywhere`: Classic where the layout is not offered); nothing else is
-  saved. While the pages differ (also with the Player on Bottom bar, which is not offered there) it is empty. The mouse wheel changes none of these drop-downs.
+- **The four cards** (`app/layoutcards.py`, v.8.30.0; until then a drop-down "Use for all pages") write every page's own choice (`everywhere`:
+  Classic where the layout is not offered); nothing else is saved. While the pages differ (also with the Player on Bottom bar, which has no
+  card) none is marked. `paint_layout` draws the pictures from tables of places in a page of 160 x 100: `LIST_PAGE`, and `DOWNLOAD` and
+  `PLAYER` for the two pages that look different. A layout that changes there changes its row in the table too.
 - A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages); a sentence of its own under a layout in Settings:
   `LAYOUT_NOTES_OWN` (`page.layout`). Tests:
   `tools/converter/tests/test_button_layouts.py` (what all pages share), and the files of the same name in the other tools.
@@ -1003,7 +1004,10 @@ drawing, a hidden box or motion off jump to the end. The style sheet's `::indica
 leaves the drawing to this style (a colour there would take it back). `polish` marks each `QComboBox` and adds one
 shared `_Opener` filter; at the list's first opening (mouse press or key) `round_popup` sets `ComboItems` (draws a check
 beside the current item), makes Qt's popup window frameless, without the system shadow and see-through (so the style
-sheet's 8 px corners are really round) and adds `_FitWidth` (widens the list to its longest item). Kept out on
+sheet's 8 px corners are really round). **v.8.30.0:** `combobox-popup: 0` in the style sheet and `drop_from` put the list under its box, or
+over it without room below, as wide as its longest item; `LIST_ROWS` rows before it scrolls. The shared `_Wheel` filter makes every
+drop-down leave the wheel to the page (a number box follows it only with the focus, and the wheel no longer gives it that). Menus out
+of a button open with `widgets.drop_menu`, which keeps them off the button the same way. Kept out on
 purpose: `pixelMetric` (Python there cost ~25 ms at start-up: Qt asks thousands of times). Tests: `tests/test_controls.py`.
 v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboBox` and `QAbstractSpinBox`
 (`HOVER_FADES`; not the text box inside an editable drop-down or a number box), stepping `hin`/`hout` for their outline

@@ -106,6 +106,32 @@ def opens_menu(widget: QAbstractButton, show):
     widget.pressed.connect(press)
 
 
+def add_menu_heading(menu, text: str):
+    """A small quiet line at the top of a menu that says what its entries are. It cannot be chosen."""
+    from PySide6.QtWidgets import QWidgetAction
+    line = QWidgetAction(menu)
+    words = QLabel(text)
+    words.setProperty('role', 'menuhead')
+    line.setDefaultWidget(words)
+    line.setText(text)                          # (for screen readers)
+    line.setEnabled(False)
+    menu.addAction(line)
+
+
+def drop_menu(menu, button: QWidget, *, up: bool = False, right: bool = False, gap: int = 0):
+    """Open ``menu`` out of ``button``: under it, or over it (``up``, or when there is no room below), never on it. ``right``:
+    their right edges meet."""
+    from PySide6.QtCore import QPoint
+    size, corner = menu.sizeHint(), button.mapToGlobal(QPoint(0, 0))
+    screen = button.screen().availableGeometry()
+    under, over = corner.y() + button.height() + gap, corner.y() - size.height() - gap
+    if up and over < screen.top():
+        up = False
+    elif not up and under + size.height() > screen.bottom() + 1 and over >= screen.top():
+        up = True
+    menu.popup(QPoint(corner.x() + (button.width() - size.width() if right else 0), over if up else under))
+
+
 def shortcut_text(keys: str | QKeySequence) -> str:
     """How a shortcut is written on this computer: "Ctrl+O" on Windows, "⌘O" on a Mac."""
     return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
@@ -1316,11 +1342,7 @@ class MenuButton(QPushButton):
         return action
 
     def show_menu(self):
-        from PySide6.QtCore import QPoint
-        size = self.menu.sizeHint()
-        x = self.width() - size.width() if self.align == 'right' else 0
-        y = -size.height() - 4 if self.up else self.height() + 4
-        self.menu.popup(self.mapToGlobal(QPoint(x, y)))
+        drop_menu(self.menu, self, up=self.up, right=self.align == 'right', gap=4)
 
 
 class SplitButton(QWidget):

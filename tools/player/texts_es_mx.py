@@ -4,7 +4,7 @@ from core.language import Plural
 
 # ----- the sidebar tooltip and the ▾ menu -----
 DESCRIPTION = 'Reproduce canciones y videos (solo el sonido) desde una lista. Nunca cambia tus archivos.'
-SIDEBAR_RECENT = 'Carpetas recientes'
+SIDEBAR_RECENT = 'Carpetas abiertas recientemente'
 SIDEBAR_NONE = 'Aún no hay carpetas agregadas'
 SIDEBAR_NONE_TIP = 'Las carpetas que agregues en el Reproductor aparecen aquí.'
 DOCK_OPEN_TIP = 'Ir al Reproductor.'

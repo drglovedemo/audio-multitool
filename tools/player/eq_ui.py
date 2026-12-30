@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QInpu
 from core import motion, theme
 from core.flow import FlowRow
 from core.unfold import folded, unfold
-from core.widgets import FoldButton, Switch, button, label, opens_menu, set_icon, set_role
+from core.widgets import FoldButton, Switch, button, drop_menu, label, opens_menu, set_icon, set_role
 
 from . import texts
 from .eq_presets import (BANDS, CUSTOM, MAX_BANDS, MAX_GAIN, MAX_OWN, MIN_BANDS, PRESETS, check_name, free_frequency,
@@ -622,7 +622,7 @@ class EqPanel(QWidget):
     # ----- the "⋯" menu: the owner's presets -----
     def _show_preset_menu(self):
         self._fill_preset_menu()
-        self.preset_menu.popup(self.preset_more.mapToGlobal(self.preset_more.rect().bottomLeft()))
+        drop_menu(self.preset_menu, self.preset_more)
 
     def _fill_preset_menu(self):
         """Save as preset…, then Rename and Delete for the owner's preset the list shows (greyed for a built-in one)."""

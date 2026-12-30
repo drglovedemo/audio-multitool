@@ -247,35 +247,58 @@ def test_one_button_layout_for_all_pages(window):
     from app import texts
     from core.settings import BUTTON_LAYOUT
     rows, settings = window.settings_page.layout_rows, window.ctx.settings
-    every, note = rows.all_box, rows.all_row.note_labels[0]
+    cards, note = rows.cards.cards, rows.all_row.note_labels[0]
 
     def shown():
         return {page: parts(window.tool_widgets[page]).wanted() for page in rows.boxes}
-    assert every.currentData() == 'classic' and note.text() == texts.LAYOUT_ALL_SAME
+
+    def marked():
+        return [layout for layout, card in cards.items() if card.isChecked()]
+    assert list(cards) == ['classic', 'top', 'side', 'minimal'] and marked() == ['classic'] and note.text() == texts.LAYOUT_ALL_SAME
     changes = []
     settings.on_change(changes.append)
-    every.setCurrentIndex(every.findData('minimal'))
+    cards['minimal'].click()
     assert set(shown().values()) == {'minimal'} and {box.currentData() for box in rows.boxes.values()} == {'minimal'}
-    assert changes == [BUTTON_LAYOUT]                       # saved once, not once per page
+    assert changes == [BUTTON_LAYOUT] and marked() == ['minimal']       # saved once, not once per page
     rows.boxes['converter'].setCurrentIndex(rows.boxes['converter'].findData('side'))
-    assert every.currentIndex() == -1 and every.placeholderText() == texts.LAYOUT_DIFFERENT     # they differ now ...
-    assert note.text() == texts.LAYOUT_ALL_DIFFERENT
+    assert marked() == [] and note.text() == texts.LAYOUT_ALL_DIFFERENT                         # they differ now ...
     assert shown() == {**dict.fromkeys(rows.boxes, 'minimal'), 'converter': 'side'}             # ... and stay as they are
-    every.setCurrentIndex(every.findData('top'))
+    cards['top'].click()
     assert shown() == {**dict.fromkeys(rows.boxes, 'top'), 'library': 'classic'}                # Library has no Top bar
-    assert every.currentData() == 'top' and texts.LAYOUT_PAGES['library'] in note.text()
-    every.setCurrentIndex(every.findData('classic'))
+    assert marked() == ['top'] and texts.LAYOUT_PAGES['library'] in note.text()
+    cards['classic'].click()
     assert set(shown().values()) == {'classic'} and note.text() == texts.LAYOUT_ALL_SAME
 
 
-def test_the_wheel_scrolls_past_the_button_layouts(window):
-    """Scrolling through Settings with the mouse over a drop-down must not change what was chosen."""
-    from PySide6.QtCore import QPoint, QPointF
-    from PySide6.QtGui import QWheelEvent
-    from PySide6.QtWidgets import QApplication
+def test_every_layout_of_every_page_has_a_picture_of_its_own(window):
+    """v.8.30.0: beside the drop-down the chosen one, in its open list all of them; other colours with another look."""
+    from app.layoutcards import SMALL
+    from core import theme
     rows = window.settings_page.layout_rows
-    for box in (rows.all_box, *rows.boxes.values()):
-        event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.MouseButton.NoButton,
-                            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
-        QApplication.sendEvent(box, event)
-        assert box.currentData() == 'classic'
+
+    def look(page, number):
+        return rows.boxes[page].itemIcon(number).pixmap(SMALL).toImage()
+    seen = {}
+    for page, box in rows.boxes.items():
+        pictures = [look(page, number) for number in range(box.count())]
+        assert all(not picture.isNull() for picture in pictures)
+        assert all(a != b for n, a in enumerate(pictures) for b in pictures[n + 1:]), page
+        seen[page] = pictures[0]
+        before = rows.pictures[page].pixmap().toImage()
+        box.setCurrentIndex(box.count() - 1)
+        assert rows.pictures[page].pixmap().toImage() != before
+    assert seen['player'] != seen['converter'] != seen['downloader']            # these two pages look different
+    theme.apply('dark')
+    assert look('player', 0) != seen['player']
+
+
+def test_a_click_on_a_card_does_not_fold_the_row(qtbot, window):
+    page = window.settings_page
+    window.show_tool('settings')
+    page.overview.open('look')
+    row, cards = page.layout_rows.all_row, page.layout_rows.cards
+    assert cards.isVisible() and not row.is_open()
+    qtbot.mouseClick(cards.cards['side'], Qt.MouseButton.LeftButton)
+    assert not row.is_open() and page.layout_rows.same == 'side'
+    row.chevron.click()
+    assert row.is_open() and page.layout_rows.boxes['player'].isVisible()

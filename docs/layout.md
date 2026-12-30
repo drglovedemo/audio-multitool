@@ -55,7 +55,8 @@ audio-multitool/
 │   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: every setting's row and what it does, a method per section
 │   ├── settings_overview.py Its overview (sections and how things stand in them), opening a section, the search (v.8.29.0)
-│   ├── layout_rows.py       Settings → Look → Button layout: one drop-down for all pages, folded under it one per page
+│   ├── layout_rows.py       Settings → Look → Button layout: a card per layout for all pages, folded under them a row per page
+│   ├── layoutcards.py       The pictures of the layouts (also of the Player's and Download's own), the cards (setup too)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
@@ -166,6 +167,8 @@ audio-multitool/
                              the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
                              Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J;
                              test_settings_overview.py: overview, sections, search);
+                             movement (test_motion.py, test_rowshift.py: lists and covers, test_unfold.py, test_nav_arrow.py),
+                             drop-downs, menus and the wheel (test_drop_downs.py);
                              languages (test_language.py: every text in both, fallback, language step, Restart now;
                              test_layout.py's 960×600 page checks run in English and Spanish);
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,

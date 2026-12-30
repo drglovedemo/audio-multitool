@@ -14,7 +14,7 @@ from core.language import Plural
 
 # ----- the sidebar tooltip and the ▾ menu -----
 DESCRIPTION = 'Plays songs and videos (sound only) from a list. Never changes your files.'
-SIDEBAR_RECENT = 'Recent folders'
+SIDEBAR_RECENT = 'Recently opened folders'
 SIDEBAR_NONE = 'No folders added yet'
 SIDEBAR_NONE_TIP = 'Folders you add in the Player show up here.'
 DOCK_OPEN_TIP = 'Go to the Player.'

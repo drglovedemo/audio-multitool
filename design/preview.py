@@ -98,6 +98,22 @@ def bpm_key(window, music, temp):
     scenes.wait(lambda: not tab.busy() and tab.entries and all(e.result or e.error for e in tab.entries.values()), 240)
 
 
+ALONE = ('nylon', 'rose gold ice', 'Phoenix Nights', 'Skeletrix Island', 'Confetti', 'MOTHERLAND')
+
+
+def dj_set(window, music, temp):
+    """The same songs, put in order for mixing; without the few that fit none of the others."""
+    bpm_key(window, music, temp)
+    from design import scenes_lists as scenes
+    tab = window.tool_widgets['analyzer']
+    tab.table.clearSelection()
+    for entry in tab.entries.values():
+        if not any(title in entry.path.stem for title in ALONE):
+            tab.table.song_for(entry).setSelected(True)
+    tab.set_button.click()
+    scenes.wait(lambda: len(tab.set_view.set) > 0, 20)
+
+
 def convert(window, music, temp):
     from PySide6.QtCore import Qt
     from core.widgets import PROGRESS_ROLE
@@ -126,7 +142,7 @@ def convert(window, music, temp):
 # file in docs/screenshots: scene, skin, light or dark
 PICTURES = {'player': (player, 'mono', 'dark'), 'library': (library, 'silver', 'light'), 'bpm-key': (bpm_key, 'silver', 'dark'),
             'equalizer': (equalizer, 'pocket', 'light'), 'convert': (convert, 'jukebox', 'dark'),
-            'playlist-98': (skin, 'playlist', 'dark')}
+            'playlist-98': (skin, 'playlist', 'dark'), 'dj-set': (dj_set, 'silver', 'light')}
 
 
 # ----- nothing of this computer in a picture -----
