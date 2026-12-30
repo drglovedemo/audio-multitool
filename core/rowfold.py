@@ -4,7 +4,8 @@
 keyboard), the list changes at once; for ``motion.NORMAL`` pictures of it lie on top, in which the songs are uncovered from
 under their folder's row and the rows below move down (or back up). The arrow turns with them, down when open, and gets a
 light ground and a clearer colour under the mouse. Pressed again half-way, it turns round from there. Folders that the app
-opens itself (a search, the list drawn again) are open at once.
+opens itself (a search, the list drawn again) are open at once. With ``reveals`` a folder that the person opens near the bottom
+also goes up as far as its songs need to be seen (v.8.31.0), in the same movement.
 """
 from __future__ import annotations
 
@@ -63,6 +64,7 @@ class _Slide(QWidget):
         super().__init__(view.viewport())
         self.view, self.row, self.shut, self.open, self.opening = view, row, shut, open_, opening
         self.part = 0.0 if opening else 1.0         # how far it is open
+        self.place: int | None = None               # where the list was scrolled to before this folder was opened
         self.ensurePolished()                       # first: the style sheet would take the last of these off again
         for attribute in (Qt.WidgetAttribute.WA_TransparentForMouseEvents, Qt.WidgetAttribute.WA_NoSystemBackground,
                           Qt.WidgetAttribute.WA_OpaquePaintEvent):
@@ -121,6 +123,7 @@ class FoldingRows:
     _bare = None                    # the folder whose arrow is left out of a picture
     _arrow_down = False             # the mouse went down on an arrow and is still down
     _pointed = None                 # the folder whose arrow is under the mouse
+    reveals = False                 # scroll so that the songs of a folder just opened can be seen
     _hover: list = ()               # [(folder, 0-1)]: arrows with some of the hover look
 
     # ----- opening and closing -----
@@ -132,16 +135,26 @@ class FoldingRows:
         again = slide is not None and slide.row == index
         if slide is not None and not again:
             self.end_slide()
-        if not (index.isValid() and self.model().hasChildren(index) and motion.enabled() and self.isVisible()):
+        if not (index.isValid() and self.model().hasChildren(index) and self.isVisible()):
             yield
             return
         row = QPersistentModelIndex(index)
         was = self.isExpanded(index)
+        if not motion.enabled():
+            yield
+            if row.isValid() and self.isExpanded(row) and not was:
+                self._reveal(row)
+            return
         before = None if again else self._look(row)
         yield
         opening = row.isValid() and self.isExpanded(row)
         if not row.isValid() or opening == was:
             return
+        place = self.verticalScrollBar().value()
+        if opening:
+            self._reveal(row)
+        elif again and slide.place is not None:         # turned round half-way: back to where the list was
+            self.verticalScrollBar().setValue(slide.place)
         if not again or self._slide is None:
             after = self._look(row) if before is not None else None
             if after is None or not all(0 < look.bottom <= self.viewport().height() + self.arrow_slot(row).height()
@@ -150,9 +163,30 @@ class FoldingRows:
                 return                              # its row is not in sight
             shut, open_ = (before, after) if opening else (after, before)
             self._slide = slide = _Slide(self, row, shut, open_, opening)
+            slide.place = place if opening else None
             slide.show()
         slide.opening = opening
         motion.tween(self, 'fold', slide.part, float(opening), slide.step, done=self.end_slide)
+
+    def _reveal(self, row):
+        """Scroll down until the folder just opened ends in sight, but never its own row out at the top."""
+        if not self.reveals:
+            return
+        self.executeDelayedItemsLayout()
+        bar, height, before = self.verticalScrollBar(), self.viewport().height(), self.verticalScrollBar().value()
+
+        def hidden() -> int:
+            return min(self._end(row) - height, self.visualRect(row).top())
+        if self.verticalScrollMode() == self.ScrollMode.ScrollPerPixel:
+            bar.setValue(before + max(0, hidden()))
+        else:                                       # a row at a time, as this list scrolls
+            while hidden() > 0 and bar.value() < bar.maximum():
+                bar.setValue(bar.value() + 1)
+        if bar.value() != before:
+            self.revealed(row)
+
+    def revealed(self, row):
+        """The list was scrolled for this folder."""
 
     def end_slide(self, *_):
         slide, self._slide = self._slide, None

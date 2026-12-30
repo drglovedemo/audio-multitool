@@ -6,6 +6,7 @@ It is decided while drawing, for the rows on screen only: another song changes n
 """
 from __future__ import annotations
 
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QColor
 
 from core import theme
@@ -31,6 +32,9 @@ def draw_line(painter, rect):
 class QueueTree(FolderTree):
     """The Player's list: it knows which song plays."""
 
+    reveals = True                      # a folder opened near the bottom shows its songs (core/rowfold.py)
+    folder_shown = Signal(object)       # the list was scrolled for the folder row just opened
+
     def __init__(self, columns, accessible_name):
         super().__init__(columns, accessible_name)
         self.playing = None                 # the current song
@@ -40,6 +44,9 @@ class QueueTree(FolderTree):
         for changed in (model.rowsInserted, model.rowsRemoved, model.layoutChanged, model.modelReset):
             changed.connect(self._forget_covers)
         theme.bind(self, lambda: self.setAlternatingRowColors(not theme.skin().plain_queue))
+
+    def revealed(self, row):
+        self.folder_shown.emit(self.itemFromIndex(row.model().index(row.row(), 0, row.parent())))
 
     def _forget_covers(self, *_args):
         self._covers.clear()
