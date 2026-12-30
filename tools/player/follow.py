@@ -1,7 +1,8 @@
 """The Player's list follows the playing song (v.8.20.0).
 
 When another song starts, the list scrolls to it, unless the person has scrolled the playing song out of sight: then the list
-stays where they are looking until they come back to it, by scrolling or with "Go to the playing song". A closed folder is not
+stays where they are looking until they come back to it, by scrolling or with "Go to the playing song". A folder they open that makes
+the list scroll counts as looking there, unless the playing song is in it. A closed folder is not
 opened by itself: the list goes to its row, which has the play mark.
 """
 from __future__ import annotations
@@ -31,6 +32,7 @@ class Follower(QObject):
         self.bar.valueChanged.connect(self.look_soon)
         self.table.itemExpanded.connect(self.look_soon)
         self.table.itemCollapsed.connect(self.look_soon)
+        self.table.folder_shown.connect(self._folder_shown)
         for part in (self.table, self.table.viewport(), self.bar):
             part.installEventFilter(self)
 
@@ -43,6 +45,11 @@ class Follower(QObject):
             self._back = self._back or kind == QEvent.Type.Show
             self.look_soon()
         return False
+
+    def _folder_shown(self, group):
+        if not self.table.holds_playing(group):
+            self._by_hand = True
+        self.look_soon()
 
     def look_soon(self, *_):
         self._soon.start()

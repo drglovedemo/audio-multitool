@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.31.0 — 30 December 2026
+
+- **A folder you open near the bottom of the Player's list moves up so you see its songs,** in the same movement as it opens and only as far as
+  needed. If it is longer than the list, its own row stays at the top. Closing one, searching and the start of the app do not scroll.
+
 ## v.8.30.0 — 30 December 2026
 
 - **Pictures of the button layouts in Settings → Look.** Four cards show what each layout looks like; a click gives it to every page. Open the row
