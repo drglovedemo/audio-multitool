@@ -616,6 +616,7 @@ def test_nothing_newer_says_so(qtbot, isolated_settings, installed, monkeypatch)
 @pytest.mark.gui
 def test_the_quiet_check_asks_github_once_a_day_and_never_shows_its_problems(qtbot, isolated_settings, installed,
                                                                              monkeypatch):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)
     source = FakeSource([], fail='Could not reach api.github.com (no connection).')
     monkeypatch.setattr(prepare, 'source', lambda log=None: source)
     lines = []
@@ -643,6 +644,7 @@ def test_the_quiet_check_asks_github_once_a_day_and_never_shows_its_problems(qtb
 
 @pytest.mark.gui
 def test_an_app_that_stays_open_checks_again_after_a_day(qtbot, isolated_settings, installed, github, monkeypatch):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)
     monkeypatch.setattr(runner, 'QUIET_CHECK_MS', 0)
     monkeypatch.setattr(runner, 'AGAIN_MS', 30)
     isolated_settings.set(runner.CHECKED_KEY, time.time())
@@ -673,6 +675,7 @@ def test_a_release_found_earlier_shows_without_asking_again(qtbot, isolated_sett
 @pytest.mark.gui
 def test_update_runs_as_a_job_and_cancel_brings_update_back(qtbot, isolated_settings, installed, github,
                                                             no_start_check):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)
     page = make_page(isolated_settings)
     qtbot.addWidget(page)
     box, updates = page.updates_box, page.updates
@@ -910,6 +913,7 @@ def test_an_update_left_for_later_is_still_ready_at_the_next_start(qtbot, isolat
 @pytest.mark.gui
 def test_a_newer_version_replaces_the_one_that_was_ready(qtbot, isolated_settings, installed, monkeypatch,
                                                          no_start_check):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)
     made_ready(installed)
     isolated_settings.set(runner.FOUND_KEY, dataclasses.asdict(release_of()))
     monkeypatch.setattr(prepare, 'source', lambda log=None: FakeSource([a_release('99.6')]))
@@ -936,6 +940,7 @@ def test_why_the_last_try_did_not_finish_stays_readable_next_to_restart_now(qtbo
 @pytest.mark.gui
 def test_a_folder_that_cannot_be_replaced_offers_the_releases_page(qtbot, isolated_settings, installed, github,
                                                                    monkeypatch):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)
     monkeypatch.setattr(prepare, 'cannot_write', lambda copy: texts.NOT_WRITABLE.format(folder=copy.folder,
                                                                                       reason='Access is denied'))
     page = make_page(isolated_settings)
@@ -981,6 +986,7 @@ def ready_window(qtbot, window):
 
 @pytest.mark.gui
 def test_the_bottom_bar_note_opens_settings_updates(qtbot, isolated_settings, installed, github, window):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)
     updates = window.settings_page.updates
     updates.check_now()
     checked(qtbot, updates)
