@@ -14,6 +14,8 @@ class Bus(QObject):
     play = Signal(list, bool)      # ([paths], start now?): ask the Player to play or queue songs
     play_set = Signal(list)        # [paths]: ask the Player to play a DJ set, in this order also with shuffle on
 
+    hush = Signal()                # something else makes sound now: the Player pauses
+
     def __init__(self, parent=None):
         super().__init__(parent)
         # The window's ``route_files(target, paths)``: hands the files to the tool and returns None when it took them,

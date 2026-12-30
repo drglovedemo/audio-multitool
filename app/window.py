@@ -487,6 +487,7 @@ class MainWindow(QMainWindow):
         self.bus.offers = self.takes_files
         self.bus.play.connect(self.route_play)
         self.bus.play_set.connect(self.route_set)
+        self.bus.hush.connect(lambda: self._to_player('hush'))
         # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
         # tag reading started with the app and froze the window for 100-300 ms. The settings note follows "Ready".
         self._programs_missing: list | None = None      # the start-up check's answer, once it came

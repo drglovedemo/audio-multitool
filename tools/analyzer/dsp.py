@@ -349,3 +349,29 @@ def estimate_key(signal: np.ndarray) -> Key:
     best, second = (divmod(int(i), 12) for i in order[:2])
     return Key(best[1], bool(best[0]), float(scores[best]), float(scores[best] - scores[second]),
                (second[1], bool(second[0])), round(tuning * 100, 1))
+
+
+# ---------------------------------------------------------------- energy
+
+def estimate_energy(signal: np.ndarray) -> float:
+    """How much drive a song has, 1 (calm) to 10 (full power): the app's own estimate, there is no standard for it. Half of it
+    is how loud the loud parts are, the rest how much starts per second and how bright the sound is."""
+    step = RATE // 5
+    if len(signal) < 5 * step:
+        return 1.0
+    blocks = np.sqrt(np.mean(np.square(signal[:len(signal) // step * step], dtype=np.float64).reshape(-1, step), axis=1))
+    loud = 20 * np.log10(max(1e-6, float(np.percentile(blocks, 80))))
+    curve = _together(onset_curves(signal))
+    peaks = (curve[1:-1] > 1.0) & (curve[1:-1] >= curve[:-2]) & (curve[1:-1] > curve[2:])
+    busy = peaks.sum() / (len(signal) / RATE)
+    freqs, weight, total = np.fft.rfftfreq(ONSET_SIZE, 1 / RATE), 0.0, 0.0
+    for block in _spectra(signal, ONSET_SIZE, ONSET_SIZE * 4):
+        power = np.square(block, dtype=np.float64).sum(axis=0)
+        weight, total = weight + float((power * freqs).sum()), total + float(power.sum())
+    bright = weight / total if total > 0 else 0.0
+    parts = (0.5 * _part(loud, -26.0, -9.0), 0.3 * _part(busy, 0.5, 6.0), 0.2 * _part(bright, 250.0, 2500.0))
+    return round(1 + 9 * sum(parts), 1)
+
+
+def _part(value: float, low: float, high: float) -> float:
+    return min(1.0, max(0.0, (value - low) / (high - low)))

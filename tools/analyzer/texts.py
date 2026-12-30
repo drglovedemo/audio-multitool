@@ -70,7 +70,7 @@ SET_ADDED = Plural('Added {count} song to the DJ set, where it fits best.', 'Add
 SET_HAS_THEM = 'These songs are in the DJ set already.'
 
 SET_BACK = 'Back to the songs'
-SET_BACK_TIP = 'The list with every song. The set stays as it is until you close the app.'
+SET_BACK_TIP = 'The list with every song. The set stays as it is, also after a restart.'
 SET_NEW = 'New set'
 SET_NEW_TIP = 'Choose songs for another set. Undo brings this one back.'
 SET_UNDO = 'Undo'
@@ -94,7 +94,7 @@ SET_UP = 'Move up'
 SET_DOWN = 'Move down'
 SET_COUNT_AS = 'Count as {bpm} BPM'
 
-SET_COLUMNS = ('#', 'Song', 'BPM', 'Key', 'Change to the next song')
+SET_COLUMNS = ('#', 'Song', 'BPM', 'Key', 'Energy', 'Change to the next song')
 SET_CHANGE_SHORT = 'Change'
 SET_LIST_NAME = 'DJ set, songs in the order they play'
 SET_EMPTY = 'The set is empty. Go back and choose songs, or press Undo.'
@@ -151,6 +151,61 @@ SETSAVE_NO_TAGS = 'this kind of file has no place for BPM and key; copied as it 
 SETSAVE_TAGS_FAILED = 'copied without the new tags ({reason})'
 SETSAVE_LOST = '(an MP3 cannot hold: {names})'
 SETSAVE_SHORT = 'The MP3 did not come out as long as the song.'
+
+SAVE_SET = 'Save set…'
+SAVE_SET_SHORT = 'Save…'
+SAVE_SET_TIP = 'Copy the songs into a folder in this order, with a playlist and a track list, for any DJ program or a USB stick.'
+SAVESET_TITLE = 'Save DJ set'
+SAVESET_SUMMARY = Plural('{count} song, {size}, in a new folder', '{count} songs, {size}, in a new folder')
+SAVESET_WHAT = ('Copies numbered in this order (01 - 8A - 128 - Artist - Title), with BPM, key and track number in their tags, a playlist '
+                'and a track list to print. Your own files stay as they are.')
+SAVESET_NAME = 'Name'
+SAVESET_KEYS = 'Key in the tags'
+SAVESET_KEYS_TIP = 'Most DJ programs read Am. The file names always have the Camelot code.'
+SAVESET_MP3 = Plural('Make an MP3 of {count} song that DJ players may not open', 'Make MP3s of {count} songs that DJ players may not open')
+SAVESET_MP3_TIP = 'Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC. The other songs become MP3s with 320 kbps.'
+SAVESET_WHERE = 'The folder goes into “{folder}”. For a USB stick, copy the whole folder there.'
+SAVESET_MISSING = Plural('{count} song is left out because its file is gone: {name}.', '{count} songs are left out because their files are gone: {name}…')
+SAVESET_ASIDE = Plural('{count} song that is not placed is left out.', '{count} songs that are not placed are left out.')
+SAVESET_FULL = 'There is not enough room on the drive: {size} needed, {free} free.'
+SAVESET_DO = 'Save set'
+SAVESET_JOB = Plural('Save a DJ set of {count} song', 'Save a DJ set of {count} songs')
+SAVESET_PROGRESS = '{done} of {total}: {name}'
+SAVESET_SAVING = Plural('Saving {count} song…', 'Saving {count} songs…')
+SAVESET_DONE = Plural('Saved {count} song in “{folder}”.', 'Saved {count} songs in “{folder}”.')
+SAVESET_FAILED = Plural(' {count} could not be saved: {first}', ' {count} could not be saved: {first} …')
+SAVESET_NOTES = Plural(' {count} came out a little different; see Activity.', ' {count} came out a little different; see Activity.')
+SAVESET_STOPPED = 'Stopped. Nothing was saved.'
+SAVESET_OPEN = 'Open folder'
+SAVESET_OPEN_TIP = 'Open the folder of the set that was saved last.'
+SAVED_SETS = 'Saved sets'
+SAVED_SETS_TIP = 'Open a set you saved before. Undo brings this one back.'
+SAVED_NONE = 'No saved sets yet'
+SAVED_LINE = Plural('{name}  ({count} song)', '{name}  ({count} songs)')
+SAVED_OPENED = 'Opened “{name}”.'
+SAVED_GONE = 'The songs of “{name}” cannot be found any more.'
+SET_NOT_KEPT = 'The set could not be remembered for the next start: {reason}'
+
+SHAPE_NAME = 'Order'
+SHAPES = {'tempo': 'Slow to fast', 'rising': 'Energy rises', 'peak': 'Peak near the end'}
+SHAPE_TIP = ('What the whole set does. Slow to fast goes by BPM. The other two go by energy: always up, or up to a peak and calmer at the '
+             'end. Keys and tempo still have to fit.')
+ENERGY_TIP = 'Energy {energy} of 10: the app’s own estimate from how loud, busy and bright the song is.'
+ENERGY_NONE = 'Energy not known yet'
+ENERGY_FINDING = Plural('Listening for the energy of {count} song…', 'Listening for the energy of {count} songs…')
+ENERGY_FOUND = 'The energy of the songs is there now.'
+
+LISTEN = 'Listen'
+LISTEN_MENU = 'Listen to the change after this song'
+LISTEN_STOP = 'Stop'
+LISTEN_TIP = 'Hear how the selected song goes into the next: its end, both together with the beats matched, then the next one’s beginning.'
+LISTEN_NEEDS = 'Click a song that has another one after it.'
+LISTEN_JOB = 'Prepare a change to listen to'
+LISTEN_PREPARING = 'Preparing the change…'
+LISTEN_PLAYING = '“{one}” into “{other}”.'
+LISTEN_LOOSE = ' Their speeds are too far apart to match the beats.'
+CLIP_UNREADABLE = '“{name}” could not be read.'
+CLIP_TOO_SHORT = 'These songs are too short to hear the change.'
 
 SWAP_TITLE = 'Better as number {number}'
 SWAP_NOW = 'Now: {name}'

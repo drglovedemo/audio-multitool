@@ -735,6 +735,7 @@ class AnalyzerTab(QWidget):
         """The button: the set there is, or a new one."""
         if self._has_set():
             self._show_page(self.set_view)
+            self.set_view.opened()
             self.set_view.table.setFocus()
         else:
             self.make_set()

@@ -1,30 +1,38 @@
 """The DJ set on the BPM & Key page (v.8.26.0): a view that takes the list's place. The app puts the chosen songs in a good
-order for mixing; the person moves, pins, swaps and takes out, and plays the set. Nothing is written: a set lives until the
-app closes, and a speed chosen here counts only here.
+order for mixing; the person moves, pins, swaps and takes out, listens to a change, plays the set and saves it as a folder. The
+songs themselves are only read, and a speed chosen here counts only here. The set is remembered for the next start.
 
-``setlist.py`` holds the set, ``setorder.py`` finds the order (in the background), ``setrows.py`` and ``swappanel.py`` show them.
+``setlist.py`` holds the set, ``setorder.py`` finds the order (in the background), ``setrows.py`` and ``swappanel.py`` show them,
+``setstore.py`` remembers it, ``setsave.py`` and ``savewindow.py`` save it, ``transition.py`` makes the change to listen to.
 One line over the list always says what to do next.
 """
 from __future__ import annotations
 
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QTreeWidgetItem, QVBoxLayout, QWidget
+from pathlib import Path
 
-from core import icons, motion, theme
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QMenu, QTreeWidgetItem, QVBoxLayout, QWidget
+
+from core import icons, motion, safety, theme
 from core.bus import play_note
 from core.buttonlayout import ButtonLayout, Groups
 from core.flow import FlowRow
-from core.widgets import EmptyState, add_shortcut, button, expanding, footer, label, page, set_role, set_words
+from core.clip import ClipPlayer, good_rate
+from core.errors import MultitoolError
+from core.widgets import (EmptyState, MenuButton, add_shortcut, button, expanding, footer, label, open_folder, page, set_icon,
+                          set_role, set_words)
 
-from . import logic, setlist, setorder, swappanel, tagging, texts
+from . import logic, memory, savewindow, setlist, setorder, setsave, setstore, swappanel, tagging, texts, transition
 from .setrows import SONG_ROLE, SetRows, why_aside
 
 PAGE_MARGIN = 28
 LEAST_LIST = 430                # px the list keeps beside the Swap panel; with less, the panel takes its place
 PIN_KEYS, SWAP_KEYS, ORDER_KEYS = 'Ctrl+P', 'Ctrl+E', 'Ctrl+R'
+LISTEN_KEYS, SAVE_KEYS = 'Ctrl+T', 'Ctrl+S'
+KEEP_MS = 700                   # a changed set is remembered this long after the last change
 UP_KEYS, DOWN_KEYS, UNDO_KEYS = 'Alt+Up', 'Alt+Down', 'Ctrl+Z'
 CLASH = 0.6                     # more hard changes than this share: the songs do not go together at all
 
@@ -49,6 +57,17 @@ class SetView(QWidget):
         self.set = setlist.SetList()
         self.busy = False
         self._speeds_changed = False            # … since the set was ordered last
+        self.store = setstore.Store()
+        self.set.songs, self.set.aside = self.store.current()       # as it was when the app closed
+        self._restored = bool(self.set.everything())    # … its files were not looked for yet
+        self._saved_name, self.last_saved = '', None
+        self._keep = QTimer(self)
+        self._keep.setSingleShot(True)
+        self._keep.setInterval(KEEP_MS)
+        self._keep.timeout.connect(self._remember)
+        self.clip = ClipPlayer(self)
+        self.clip.ended.connect(self._clip_ended)
+        self._listening = 0                     # counts the changes asked for: only the newest is played
 
         across = QHBoxLayout(self)
         across.setContentsMargins(0, 0, 0, 0)
@@ -66,6 +85,15 @@ class SetView(QWidget):
         self.back_button = button(texts.SET_BACK, self.back.emit, 'ghost', texts.SET_BACK_TIP, icon='back')
         self.new_button = button(texts.SET_NEW, self.new_wanted.emit, 'ghost', texts.SET_NEW_TIP, icon='plus')
         self.undo_button = button(texts.SET_UNDO, self.undo, 'ghost', texts.SET_UNDO_NONE, icon='undo')
+        self.saved_button = MenuButton(texts.SAVED_SETS, 'ghost', texts.SAVED_SETS_TIP)
+        self.saved_button.menu.aboutToShow.connect(self._fill_saved)
+        self.shape_box = QComboBox()
+        self.shape_box.setAccessibleName(texts.SHAPE_NAME)
+        self.shape_box.setToolTip(texts.SHAPE_TIP)
+        for shape in setorder.SHAPES:
+            self.shape_box.addItem(texts.SHAPES[shape], shape)
+        self.shape_box.setCurrentIndex(max(0, self.shape_box.findData(logic.options()['set_shape'])))
+        self.shape_box.currentIndexChanged.connect(self._shape_chosen)
         self.order_button = button(texts.SET_ORDER, self.order_again, None, texts.SET_ORDER_TIP, icon='sort')
 
         self.summary = label('', 'dim', wrap=True)
@@ -85,6 +113,7 @@ class SetView(QWidget):
         EmptyState(self.table, texts.SET_EMPTY, 'list_music')
         self.table.speed_chosen.connect(self.count_as)
         self.table.moved.connect(self.move)
+        self.table.listen_wanted.connect(self.listen)
         self.table.itemSelectionChanged.connect(self._selected)
         self.table.itemDoubleClicked.connect(self._double_clicked)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -106,19 +135,30 @@ class SetView(QWidget):
         self.pin_button = button(texts.SET_PIN, self.pin, None, texts.SET_PIN_TIP, icon='pin')
         self.swap_button = button(texts.SET_SWAP, self.swap, None, texts.SET_SWAP_TIP, icon='converter')
         self.out_button = button(texts.SET_OUT, self.take_out, None, texts.SET_OUT_TIP, icon='remove')
+        self.listen_button = button(texts.LISTEN, self.listen, None, texts.LISTEN_TIP, icon='speaker')
+        self.save_button = button(texts.SAVE_SET, self.save_set, None, texts.SAVE_SET_TIP, icon='save')
+        self.folder_button = button(texts.SAVESET_OPEN, self._open_saved, None, texts.SAVESET_OPEN_TIP, icon='folder_open')
+        self.folder_button.setVisible(False)            # until a set was saved
         self.play_button = button(texts.SET_PLAY, self.play, 'primary', texts.SET_PLAY_TIP, icon='play')
         self.status = label('', 'dim', wrap=True)
         foot.addLayout(actions)
         foot.addWidget(self.status)
         page_box.addWidget(strip)
         self.buttons = ButtonLayout(self, ctx.settings, 'analyzer', Groups(
-            add=[self.back_button], edit=[self.new_button], results=[self.pin_button, self.swap_button, self.out_button],
-            own=[self.undo_button, self.order_button], finish=[self.play_button]),
+            add=[self.back_button], edit=[self.new_button, self.saved_button],
+            results=[self.pin_button, self.swap_button, self.out_button, self.listen_button, self.save_button, self.folder_button],
+            own=[self.undo_button, self.shape_box, self.order_button], choices={self.shape_box: self.shape_box}, finish=[self.play_button],
+            plain=[self.pin_button, self.swap_button, self.out_button, self.folder_button],
+            short={self.save_button: texts.SAVE_SET_SHORT},
+            narrow_top=[[self.undo_button], [self.new_button], [self.order_button]],
+            narrow_foot=[[self.folder_button], [self.pin_button, self.swap_button, self.out_button], [self.listen_button]]),
             across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
 
         add_shortcut(self, UNDO_KEYS, self.undo, what=texts.SET_UNDO)
         add_shortcut(self, 'Escape', self.close_swap, what=texts.SWAP_CLOSE_WHAT)
         add_shortcut(self, ORDER_KEYS, self.order_again, shown_on=self.order_button)
+        add_shortcut(self, SAVE_KEYS, self.save_set, shown_on=self.save_button)
+        add_shortcut(self, LISTEN_KEYS, self.listen, shown_on=self.listen_button)
         for keys, slot, shown_on, what in ((PIN_KEYS, self.pin, self.pin_button, ''), (SWAP_KEYS, self.swap, self.swap_button, ''),
                                            ('Delete', self.take_out, None, texts.SET_OUT), ('Return', self.play_here, None, texts.SET_PLAY_HERE),
                                            ('Enter', self.play_here, None, texts.SET_PLAY_HERE),
@@ -127,17 +167,19 @@ class SetView(QWidget):
             add_shortcut(self.table, keys, slot, shown_on=shown_on, what=what).setContext(Qt.ShortcutContext.WidgetShortcut)
         theme.bind(self, self._draw_hint_sign)
         self.refresh()
+        QApplication.instance().aboutToQuit.connect(self._leave)
 
     # ----- making a set, and ordering it again: in the background -----
     def make(self, songs: list[setlist.SetSong]):
         """A new set of these songs. The one before comes back with Undo."""
         self.close_swap()
+        self._restored, shape = False, self.shape()
 
         def work(job):
             looked = _look(songs, job.token)
-            placed = [one for one in looked if one.can_be_placed]
             job.token.check()
-            return looked, setlist.propose(placed)
+            looked = _with_energy(looked, shape, job)
+            return looked, setlist.propose([one for one in looked if one.can_be_placed], shape)
 
         def done(found):
             self.set.start(*found)
@@ -148,24 +190,54 @@ class SetView(QWidget):
             self.refresh(words)
             self.table.scrollToTop()
             self.table.setFocus()               # the arrow keys and Alt+arrow work at once
+            self._find_energy()
         self._run(len(songs), work, done)
 
     def order_again(self):
         if self.busy or len(self.set) < 2:
             return
-        songs = self.set.songs
+        songs, shape = self.set.songs, self.shape()
 
-        def done(order):
+        def work(job):
+            known = _with_energy(songs, shape, job)
+            return known, setlist.propose(known, shape)
+
+        def done(found):
+            known, order = found
+            self.set.know({one.id: {'found': one.found} for one in known if one.found.energy is not None})
             better = self.set.order(order)
             self._speeds_changed = False
             self.refresh(texts.SET_ORDERED if better else texts.SET_ORDERED_SAME)
             self.table.setFocus()
-        self._run(len(songs), lambda job: setlist.propose(songs), done)
+        self._run(len(songs), work, done)
+
+    def shape(self) -> str:
+        return self.shape_box.currentData()
+
+    def _shape_chosen(self, *_):
+        logic.save_options(set_shape=self.shape())
+        self.order_again()
+
+    def _find_energy(self):
+        """The energy of songs that were analyzed before the app knew it: found quietly, the set can be used meanwhile."""
+        wanted = {one.path for one in self.set.songs if one.energy is None and not one.missing}
+        if not wanted:
+            return
+
+        def done(energy):
+            if energy:
+                self.set.know({one.id: {'found': replace(one.found, energy=energy[one.path])} for one in self.set.everything()
+                               if one.path in energy and one.energy is None})
+                self.refresh()
+        self.ctx.jobs.submit(texts.ENERGY_FINDING.format(count=len(wanted)), 'BPM & Key', lambda job: memory.fill_energy(
+            sorted(wanted), cancel=job.token, on_song=lambda count: job.report(count / len(wanted) * 100)), on_done=done,
+            ask_before_close=False)
 
     def add(self, songs: list[setlist.SetSong]):
         """More songs from the page, each where it fits best."""
         def done(looked):
             self.set.add(looked)
+            self._find_energy()
             self.refresh(texts.SET_ADDED.format(count=len(looked)))
             self.table.go_to([one.id for one in looked])
         self._run(len(songs), lambda job: _look(songs, job.token), done)
@@ -236,12 +308,174 @@ class SetView(QWidget):
                 self._speeds_changed = False
             self.refresh(texts.SET_UNDONE.format(what=texts.SET_UNDO_WHAT[what]))
 
+    # ----- remembered for the next start -----
+    def opened(self):
+        """The page is shown: a set from the last start is looked at once, for files that are gone."""
+        if not self._restored:
+            return
+        self._restored = False
+        songs = self.set.everything()
+
+        def done(there):
+            self.set.know({one.id: {'missing': not here} for one, here in zip(songs, there or ()) if one.missing == here})
+            self.refresh()
+            self._find_energy()
+        self.ctx.jobs.submit(texts.JOB_SET.format(count=len(songs)), 'BPM & Key', lambda job: [one.path.is_file() for one in songs],
+                             on_done=done, ask_before_close=False)
+
+    def _remember(self):
+        try:
+            if self.store.keep(self.set.songs, self.set.aside):
+                self.store.save()
+        except OSError as error:
+            self.ctx.log(texts.SET_NOT_KEPT.format(reason=error))
+
+    def _leave(self):
+        """The app closes."""
+        try:
+            self.clip.stop()
+            self._remember()
+        except RuntimeError:                    # the window is gone already
+            pass
+
+    # ----- saving it as a folder -----
+    def save_set(self):
+        if self.busy or not len(self.set):
+            return
+        guard = self.ctx.guard()
+        window = savewindow.SaveWindow(self, self.set.songs, len(self.set.aside), guard.root, self._saved_name)
+        accepted = window.exec() == QDialog.DialogCode.Accepted
+        window.deleteLater()
+        if accepted and not self.busy:
+            self.save_as(window.name, window.plan.items, window.key_style)
+
+    def save_as(self, name: str, items: list, key_style: str):
+        guard = self.ctx.guard()
+        self._saved_name = name
+        failed = []
+
+        def work(job):
+            saved = setsave.save(items, name, guard, key_style=key_style, cancel=job.token, progress=lambda done, total, song: job.report(
+                done / total * 100, texts.SAVESET_PROGRESS.format(done=done, total=total, name=song)))
+            for line in (*saved.notes, *(f'{song.name}: {why}' for song, why in saved.failed)):
+                job.log(line)
+            return saved
+
+        def done(saved):
+            self._set_busy(False)
+            if saved is None:
+                self._say(failed[0] if failed else texts.SAVESET_STOPPED, error=bool(failed))
+                return
+            self.last_saved = saved.folder
+            self.folder_button.setVisible(True)
+            self.store.add(name, saved.folder, saved.files)
+            try:
+                self.store.save()
+            except OSError as error:
+                self.ctx.log(texts.SET_NOT_KEPT.format(reason=error))
+            words = texts.SAVESET_DONE.format(count=len(saved.files), folder=f'{safety.DJ_SETS}/{saved.folder.name}')
+            if saved.failed:
+                words += texts.SAVESET_FAILED.format(count=len(saved.failed), first=f'{saved.failed[0][0].name} ({saved.failed[0][1]})')
+            if saved.notes:
+                words += texts.SAVESET_NOTES.format(count=len(saved.notes))
+            self._say(words, error=bool(saved.failed))
+            self._set_enabled()
+        self._set_busy(True)
+        self._say(texts.SAVESET_SAVING.format(count=len(items)))
+        self.ctx.jobs.submit(texts.SAVESET_JOB.format(count=len(items)), 'BPM & Key', work, on_done=done,
+                             on_failed=lambda message: failed.append(str(message)))
+
+    def _open_saved(self):
+        if self.last_saved is not None:
+            open_folder(self.last_saved, self)
+
+    def _fill_saved(self):
+        menu = self.saved_button.menu
+        menu.clear()
+        saved = self.store.saved()
+        for name, when, folder, count in saved[:20]:
+            action = menu.addAction(texts.SAVED_LINE.format(name=name, count=count).replace('&', '&&'))
+            action.setToolTip(f'{when.replace("T", " ")}\n{folder}')
+            action.setEnabled(not self.busy)
+            action.triggered.connect(lambda _=False, name=name, folder=folder: self.open_saved(name, folder))
+        if not saved:
+            menu.addAction(texts.SAVED_NONE).setEnabled(False)
+
+    def open_saved(self, name: str, folder: Path):
+        """A set that was saved before, in its own order. Undo brings the one before back."""
+        def work(job):
+            songs = self.store.open(folder)
+            return [replace(one, missing=not one.path.is_file()) for one in songs]
+
+        def done(songs):
+            if not songs or all(one.missing for one in songs):
+                self._say(texts.SAVED_GONE.format(name=name), error=True)
+                return
+            self.set.start(songs, list(range(sum(one.can_be_placed for one in songs))))
+            self._saved_name, self.last_saved = name, folder
+            self.folder_button.setVisible(True)
+            self.refresh(texts.SAVED_OPENED.format(name=name))
+            self._find_energy()
+        self.close_swap()
+        self._run(1, work, done)
+
+    # ----- listening to one change -----
+    def listen(self, number: int | None = None):
+        """The change after song ``number`` (counted from 0), or after the selected one; again: stop."""
+        if self.clip.playing and number in (None, False, self.table.heard):
+            self.clip.stop()
+            return
+        if number is None or number is False:
+            number = self.set.place(self.table.current_id() or 0)
+        if self.busy or number is None or number + 1 >= len(self.set):
+            self._say(texts.LISTEN_NEEDS)
+            return
+        self.clip.stop()
+        one, other = self.set.songs[number], self.set.songs[number + 1]
+        self._listening += 1
+        asked, failed = self._listening, []
+
+        def done(clip):
+            if asked != self._listening or not self.isVisible():
+                return
+            if clip is None:
+                self._say(failed[0] if failed else '', error=bool(failed))
+                return
+            self.ctx.bus.hush.emit()
+            try:
+                self.clip.play(clip.samples, clip.rate, clip.seconds)
+            except MultitoolError as error:
+                self._say(str(error), error=True)
+                return
+            self.table.set_heard(self.set.place(one.id))
+            self._say(texts.LISTEN_PLAYING.format(one=one.name, other=other.name) + ('' if clip.matched else texts.LISTEN_LOOSE))
+            self._show_listening()
+        self._say(texts.LISTEN_PREPARING)
+        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, rate=good_rate(), cancel=job.token),
+                             on_done=done, on_failed=lambda message: failed.append(str(message)), ask_before_close=False)
+
+    def _clip_ended(self):
+        self.table.set_heard(None)
+        self._say('')
+        self._show_listening()
+
+    def _show_listening(self):
+        playing = self.clip.playing
+        set_icon(self.listen_button, 'pause' if playing else 'speaker')
+        self.buttons.say(self.listen_button, texts.LISTEN_STOP if playing else texts.LISTEN)
+        self._set_enabled()
+
+    def hideEvent(self, event):             # noqa: N802 (Qt's name)
+        super().hideEvent(event)
+        self.clip.stop()
+
     # ----- playing -----
     def play(self, begin: int = 0):
         """The set in the Player, in this order, from song number ``begin`` on."""
         songs = self.set.songs[begin or 0:]
         if self.busy or not songs:
             return
+        self.clip.stop()
         paths = [str(one.path) for one in songs]
         missing = set(self.ctx.bus.play_in_order(paths))
         self.set.know({one.id: {'missing': str(one.path) in missing} for one in songs if one.missing != (str(one.path) in missing)})
@@ -354,6 +588,7 @@ class SetView(QWidget):
         if self.panel.isVisibleTo(self):
             self._selected()
         self._set_enabled()
+        self._keep.start()
         self.changed.emit()
 
     def _show_hint(self, counts: dict, changes: int):
@@ -421,6 +656,10 @@ class SetView(QWidget):
         self.swap_button.setEnabled(free and len(placed) == 1 and len(self.set) > 1)
         self.out_button.setEnabled(free and bool(ids))
         self.play_button.setEnabled(free and bool(len(self.set)))
+        self.save_button.setEnabled(free and bool(len(self.set)))
+        self.saved_button.setEnabled(free)
+        self.shape_box.setEnabled(free)
+        self.listen_button.setEnabled(self.clip.playing or free and len(placed) == 1 and placed[0] is not self.set.songs[-1])
         unpin = bool(placed) and all(one.pinned for one in placed)
         self.buttons.say(self.pin_button, texts.SET_UNPIN if unpin else texts.SET_PIN)
         self.buttons.fit()
@@ -444,6 +683,7 @@ class SetView(QWidget):
         if song is not None:
             place = self.set.place(song.id)
             line(texts.SET_PLAY_HERE, lambda: self.play(place), on=place is not None)
+            line(texts.LISTEN_MENU, lambda: self.listen(place), LISTEN_KEYS, place is not None and place + 1 < len(self.set))
             menu.addSeparator()
             line(texts.SET_UNPIN if song.pinned else texts.SET_PIN, self.pin, PIN_KEYS, place is not None)
             line(texts.SET_SWAP, self.swap, SWAP_KEYS, self.swap_button.isEnabled())
@@ -455,7 +695,7 @@ class SetView(QWidget):
             line(texts.SET_DOWN, lambda: self.step(1), DOWN_KEYS)
             menu.addSeparator()
             line(texts.SET_OUT, self.take_out, 'Delete')
-        self.buttons.add_lines(menu, without=(self.pin_button, self.swap_button, self.out_button) if song is not None else ())
+        self.buttons.add_lines(menu, without=(self.pin_button, self.swap_button, self.out_button, self.listen_button) if song is not None else ())
         if not menu.isEmpty():
             menu.exec(self.table.viewport().mapToGlobal(point))
 
@@ -463,6 +703,15 @@ class SetView(QWidget):
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange and self.panel.isVisibleTo(self):
             self._selected()
+
+
+def _with_energy(songs, shape: str, job) -> list[setlist.SetSong]:
+    """The songs with their energy, where the set's shape needs it now (else it is found later, ``_find_energy``)."""
+    wanted = [one.path for one in songs if one.energy is None and not one.missing and one.can_be_placed]
+    if shape == setorder.SLOW_TO_FAST or not wanted:
+        return list(songs)
+    energy = memory.fill_energy(wanted, cancel=job.token, on_song=lambda count: job.report(count / len(wanted) * 100))
+    return [replace(one, found=replace(one.found, energy=energy[one.path])) if one.path in energy and one.energy is None else one for one in songs]
 
 
 def _look(songs, cancel) -> list[setlist.SetSong]:

@@ -50,8 +50,12 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 - **Unsure BPM:** the row shows both speeds. Click the right one, then Order again. It counts only in this set.
 - **Not placed:** songs without a BPM or key stand at the end of the list. Drag one into the set to use it anyway.
 - **Play the set** plays it in the Player in this order, also with shuffle on. Double-click a song to begin there.
+- **Listen** (or the sign between two songs) plays just that change: the end of the first song, both together with the beats matched, then the beginning of the next. It is a listening help, not a finished mix.
+- **Order:** slow to fast, energy that rises, or a peak near the end. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
+- **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
+- **Saved sets** opens one again.
 
-The set stays until you close the app. To add songs later, go back to the list, right-click them and choose **Add to the DJ set**.
+The set is still there after a restart. To add songs later, go back to the list, right-click them and choose **Add to the DJ set**.
 
 ### Player
 
@@ -96,7 +100,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
 | Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player) |
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
-| Ctrl+P / Ctrl+E / Ctrl+R | Pin / Swap… / Order again (DJ set in BPM & Key) |
+| Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Swap… / Order again / Listen (DJ set in BPM & Key) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
 | Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |
 | Ctrl+J (Mac: ⌘J) | Show or hide Activity |
@@ -109,7 +113,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | F1 | The list of all keyboard shortcuts |
 | Delete | Take the selected songs or files off the list (Library & Tags, Convert, BPM & Key, Player); nothing is deleted |
 | Ctrl+I | Details of the selected row: the full message, ready to copy (Download, Convert, BPM & Key, Activity) |
-| Ctrl+S | Save all changes (Library & Tags) |
+| Ctrl+S | Save all changes (Library & Tags); Save set… (DJ set) |
 
 Space and Left / Right work for the control you have moved onto with Tab. For example, Space presses a button, and Left / Right move a slider (volume, equalizer, seek bar) or open and close a folder in the list. In the seek bar, Left / Right move 5 seconds, Page Up / Page Down 30 seconds, and Home goes to the start.
 
@@ -117,7 +121,7 @@ Space and Left / Right work for the control you have moved onto with Tab. For ex
 
 By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` (Mac) in your user folder. You can change it in Settings. Inside it:
 
-`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Playlists` · `Reports`
+`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Playlists` · `DJ Sets` · `Reports`
 
 ## Look and language
 

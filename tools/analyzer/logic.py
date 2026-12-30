@@ -28,8 +28,9 @@ CANCELLED_RMS = 3e-3     # a mono mix this quiet: maybe the left and right sides
 AUTOMATIC = 'Automatic'
 RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
           '80–160': (80, 160), '90–180': (90, 180)}
-# key_style: how Save to tags writes a key (tagging.py); set_made: a DJ set was made once (no invitation any more)
-DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False}
+# key_style: how Save to tags writes a key (tagging.py); set_made: a DJ set was made once (no invitation any more);
+# set_shape: how sets are ordered (setorder.SHAPES)
+DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False, 'set_shape': 'tempo'}
 
 # Key names as DJ software writes them, and the Camelot wheel (1A–12A minor, 1B–12B major).
 MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -122,6 +123,7 @@ class Result:
     seconds: float = 0.0
     partial: bool = False           # only a part was analyzed: the first MAX_SECONDS, or …
     places: int = 0                 # … PLACE_SECONDS at each of this many places
+    energy: float | None = None     # 1-10 (dsp.estimate_energy); None: remembered from before v.8.27.0
 
     @property
     def bpm_sure(self) -> bool:
@@ -292,7 +294,8 @@ def analyze_samples(path: Path, samples, places: int = 0) -> Result:
     key = dsp.estimate_key(samples)
     result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
                     key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
-                    seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5, places=places)
+                    seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5, places=places,
+                    energy=dsp.estimate_energy(samples))
     if tempo.changes:
         result.bpm_slowest, result.bpm_fastest = tempo.changes
     if key.tonic is not None:
@@ -300,6 +303,12 @@ def analyze_samples(path: Path, samples, places: int = 0) -> Result:
         if key.runner_up is not None:
             result.key_alternative = key_name(*key.runner_up)
     return result
+
+
+def energy_of(path, *, cancel=None) -> float:
+    """Only the energy of a song whose tempo and key are known."""
+    samples, _places = decode(path, cancel=cancel)
+    return _dsp().estimate_energy(samples)
 
 
 def analyze(path, *, cancel=None) -> Result:

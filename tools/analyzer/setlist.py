@@ -39,6 +39,10 @@ class SetSong:
         return replace(self.found, bpm=self.found.bpm * self.times)
 
     @property
+    def energy(self) -> float | None:
+        return self.found.energy
+
+    @property
     def name(self) -> str:
         return self.title or self.path.stem
 
@@ -251,9 +255,9 @@ class SetList:
         return easy or better
 
 
-def propose(songs) -> list[int]:
+def propose(songs, shape: str = setorder.SLOW_TO_FAST) -> list[int]:
     """The best order for these songs of a set (slow for a long one: in the background). Pinned ones stay."""
-    return setorder.propose([one.result for one in songs], [n for n, one in enumerate(songs) if one.pinned])
+    return setorder.propose([one.result for one in songs], [n for n, one in enumerate(songs) if one.pinned], shape)
 
 
 def _cost(results, places) -> float:

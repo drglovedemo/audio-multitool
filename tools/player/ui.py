@@ -1112,6 +1112,11 @@ class PlayerTab(QWidget):
         moment later, and a quick second press must turn the first one round, not repeat it (v.8.14.0)."""
         return (self._wanted or self.state) in ('playing', 'connecting')
 
+    def hush(self):
+        """Another part of the app is about to make sound (``Bus.hush``): pause if something plays."""
+        if self.is_playing:
+            self.toggle_play()
+
     def toggle_play(self):
         if not len(self.queue):
             self._say(texts.NO_SONGS)

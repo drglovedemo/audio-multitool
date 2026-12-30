@@ -400,7 +400,7 @@ def test_no_song_loses_its_name(qtbot, view, tab, width, skin, looks):
         QApplication.processEvents()
     QApplication.processEvents()
     table = view.table
-    qtbot.waitUntil(lambda: sum(table.columnWidth(column) for column in range(5)) <= table.viewport().width() + 1, timeout=2000)
+    qtbot.waitUntil(lambda: sum(table.columnWidth(column) for column in range(6)) <= table.viewport().width() + 1, timeout=2000)
     assert table.columnWidth(setrows.SONG) >= 120
 
 
@@ -444,3 +444,90 @@ def test_a_long_set_is_shown_quickly(qtbot, view):
     view.refresh()
     QApplication.processEvents()
     assert time.process_time() - began < 1.5 and view.table.topLevelItemCount() == 300
+
+
+# ----- saving, opening again, shapes and listening (v.8.27.0) -----
+
+def test_the_set_is_there_after_a_restart(qtbot, view, tab, isolated_settings):
+    view.move([view.set.songs[4].id], 0)
+    view._leave()
+    again = ui.AnalyzerTab(tab.ctx)
+    qtbot.addWidget(again)
+    assert names(again.set_view) == 'e a b c d' and again.set_button.text() in (texts.OPEN_SET, texts.SET_SHORT)
+    again.set_view.set.songs[1].path.unlink()
+    again.show()
+    again.set_button.click()
+    qtbot.waitUntil(lambda: again.set_view.set.songs[1].missing, timeout=10000)
+
+
+def test_saving_the_set_and_opening_it_again(qtbot, view, tab, monkeypatch, tmp_path):
+    from tools.analyzer import setsave
+    monkeypatch.setattr(setsave, 'edit_copy', lambda *a, **k: None)             # (the songs here are no real sound; test_setsave.py has some)
+    view.save_as('Friday', setsave.plan(view.set.songs).items, 'name')
+    ready(qtbot, view)
+    assert view.last_saved.name == 'Friday' and view.folder_button.isVisibleTo(view), view.status.text()
+    assert sorted(path.name for path in view.last_saved.iterdir())[0] == '01 - 1A - 120 - a.wav'
+    view.move([view.set.songs[4].id], 0)
+    view.saved_button.menu.aboutToShow.emit()
+    [line] = view.saved_button.menu.actions()
+    assert line.text() == texts.SAVED_LINE.format(name='Friday', count=5)
+    line.trigger()
+    ready(qtbot, view)
+    assert names(view) == 'a b c d e' and view.status.text() == texts.SAVED_OPENED.format(name='Friday')
+    view.undo()
+    assert names(view) == 'e a b c d'
+
+
+def test_the_save_window(qtbot, view, tmp_path):
+    from tools.analyzer.savewindow import SaveWindow
+    window = SaveWindow(view, view.set.songs, 1, tmp_path)
+    qtbot.addWidget(window)
+    assert window.save_button.isEnabled() and not window.mp3.isVisibleTo(window)
+    assert texts.SAVESET_ASIDE.format(count=1) in window.problems.text()
+    window.name_box.setText('  ')
+    assert not window.save_button.isEnabled()
+
+
+def test_choosing_a_shape_orders_the_set_again(qtbot, view, tab):
+    for one, energy in zip(view.set.songs, (9, 2, 5, 3, 7)):
+        view.set.know({one.id: {'found': setlist.replace(one.found, energy=float(energy), camelot='8A', bpm=120.0)}})
+    view.refresh()
+    view.shape_box.setCurrentIndex(view.shape_box.findData(setorder.RISING))
+    ready(qtbot, view)
+    assert [one.energy for one in view.set.songs] == [2, 3, 5, 7, 9] and logic.options()['set_shape'] == setorder.RISING
+
+
+@pytest.fixture
+def heard(view, monkeypatch):
+    """The clips that would be played; nothing is heard in tests."""
+    from tools.analyzer import setview, transition
+    played = []
+    monkeypatch.setattr(setview, 'good_rate', lambda: 44100)
+    monkeypatch.setattr(transition, 'make', lambda one, other, **_k: transition.Clip(f'{one.name}>{other.name}'.encode(), 44100, 60, True))
+    monkeypatch.setattr(view.clip, '_open', lambda samples, rate: played.append(samples.decode()) or (Silent(), Silent()))
+    return played
+
+
+class Silent:
+    def stop(self): pass
+    def deleteLater(self): pass
+
+
+def test_listening_to_one_change(qtbot, view, tab, heard):
+    paused = []
+    tab.ctx.bus.hush.connect(lambda: paused.append(1))
+    pick(view, 'b')
+    view.listen_button.click()
+    qtbot.waitUntil(lambda: view.clip.playing, timeout=10000)
+    assert heard == ['b>c'] and paused == [1] and view.table.heard == 1 and view.listen_button.toolTip()
+    view.listen_button.click()
+    assert not view.clip.playing and view.table.heard is None
+    sign = QPoint(view.table.columnViewportPosition(setrows.CHANGE) + 20, view.table._change_cell(3).center().y())
+    QTest.mouseClick(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, sign)     # the sign between two songs
+    qtbot.waitUntil(lambda: view.clip.playing, timeout=10000)
+    assert heard[-1] == 'd>e'
+    view.back_button.click()
+    assert not view.clip.playing                                                # the page is left: silence
+    tab.open_set()
+    pick(view, 'e')
+    assert not view.listen_button.isEnabled()                                   # nothing comes after the last one

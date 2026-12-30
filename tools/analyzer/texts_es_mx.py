@@ -64,7 +64,7 @@ SET_ADDED = Plural('Se agregó {count} canción al set de DJ, donde mejor queda.
 SET_HAS_THEM = 'Estas canciones ya están en el set de DJ.'
 
 SET_BACK = 'Volver a las canciones'
-SET_BACK_TIP = 'La lista con todas las canciones. El set se queda como está hasta que cierres la app.'
+SET_BACK_TIP = 'La lista con todas las canciones. El set se queda como está, también después de reiniciar.'
 SET_NEW = 'Set nuevo'
 SET_NEW_TIP = 'Elige canciones para otro set. Deshacer recupera este.'
 SET_UNDO = 'Deshacer'
@@ -88,7 +88,7 @@ SET_UP = 'Subir'
 SET_DOWN = 'Bajar'
 SET_COUNT_AS = 'Contar como {bpm} BPM'
 
-SET_COLUMNS = ('#', 'Canción', 'BPM', 'Tonalidad', 'Cambio a la siguiente')
+SET_COLUMNS = ('#', 'Canción', 'BPM', 'Tonalidad', 'Energía', 'Cambio a la siguiente')
 SET_CHANGE_SHORT = 'Cambio'
 SET_LIST_NAME = 'Set de DJ, canciones en el orden en que suenan'
 SET_EMPTY = 'El set está vacío. Vuelve y elige canciones, o presiona Deshacer.'
@@ -144,6 +144,61 @@ SETSAVE_NO_TAGS = 'este tipo de archivo no tiene lugar para el BPM y la tonalida
 SETSAVE_TAGS_FAILED = 'copiada sin las etiquetas nuevas ({reason})'
 SETSAVE_LOST = '(un MP3 no puede guardar: {names})'
 SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
+
+SAVE_SET = 'Guardar set…'
+SAVE_SET_SHORT = 'Guardar…'
+SAVE_SET_TIP = 'Copia las canciones a una carpeta en este orden, con una lista de reproducción y una lista para imprimir, para cualquier programa de DJ o una USB.'
+SAVESET_TITLE = 'Guardar set de DJ'
+SAVESET_SUMMARY = Plural('{count} canción, {size}, en una carpeta nueva', '{count} canciones, {size}, en una carpeta nueva')
+SAVESET_WHAT = ('Copias numeradas en este orden (01 - 8A - 128 - Artista - Título), con BPM, tonalidad y número de pista en sus etiquetas, una '
+                'lista de reproducción y una lista para imprimir. Tus archivos quedan como están.')
+SAVESET_NAME = 'Nombre'
+SAVESET_KEYS = 'Tonalidad en las etiquetas'
+SAVESET_KEYS_TIP = 'La mayoría de los programas de DJ leen Am. Los nombres de los archivos siempre llevan el código Camelot.'
+SAVESET_MP3 = Plural('Hacer un MP3 de {count} canción que los reproductores de DJ quizá no abran', 'Hacer MP3 de {count} canciones que los reproductores de DJ quizá no abran')
+SAVESET_MP3_TIP = 'Los reproductores de cabina abren MP3, AAC, WAV, AIFF, FLAC y ALAC. Las demás canciones se vuelven MP3 de 320 kbps.'
+SAVESET_WHERE = 'La carpeta va dentro de “{folder}”. Para una USB, copia ahí la carpeta completa.'
+SAVESET_MISSING = Plural('Queda fuera {count} canción porque ya no está su archivo: {name}.', 'Quedan fuera {count} canciones porque ya no están sus archivos: {name}…')
+SAVESET_ASIDE = Plural('Queda fuera {count} canción sin colocar.', 'Quedan fuera {count} canciones sin colocar.')
+SAVESET_FULL = 'No hay suficiente espacio en el disco: se necesitan {size} y hay {free} libres.'
+SAVESET_DO = 'Guardar set'
+SAVESET_JOB = Plural('Guardar un set de DJ de {count} canción', 'Guardar un set de DJ de {count} canciones')
+SAVESET_PROGRESS = '{done} de {total}: {name}'
+SAVESET_SAVING = Plural('Guardando {count} canción…', 'Guardando {count} canciones…')
+SAVESET_DONE = Plural('Se guardó {count} canción en “{folder}”.', 'Se guardaron {count} canciones en “{folder}”.')
+SAVESET_FAILED = Plural(' No se pudo guardar {count}: {first}', ' No se pudieron guardar {count}: {first} …')
+SAVESET_NOTES = Plural(' {count} quedó un poco distinta; mira Actividad.', ' {count} quedaron un poco distintas; mira Actividad.')
+SAVESET_STOPPED = 'Se detuvo. No se guardó nada.'
+SAVESET_OPEN = 'Abrir carpeta'
+SAVESET_OPEN_TIP = 'Abre la carpeta del último set que guardaste.'
+SAVED_SETS = 'Sets guardados'
+SAVED_SETS_TIP = 'Abre un set que guardaste antes. Deshacer recupera este.'
+SAVED_NONE = 'Todavía no hay sets guardados'
+SAVED_LINE = Plural('{name}  ({count} canción)', '{name}  ({count} canciones)')
+SAVED_OPENED = 'Se abrió “{name}”.'
+SAVED_GONE = 'Ya no se encuentran las canciones de “{name}”.'
+SET_NOT_KEPT = 'No se pudo recordar el set para el próximo inicio: {reason}'
+
+SHAPE_NAME = 'Orden'
+SHAPES = {'tempo': 'De lento a rápido', 'rising': 'La energía sube', 'peak': 'Clímax casi al final'}
+SHAPE_TIP = ('Lo que hace el set completo. De lento a rápido va por BPM. Los otros dos van por energía: siempre hacia arriba, o hasta un clímax y '
+             'más tranquilo al final. La tonalidad y el tempo siguen teniendo que combinar.')
+ENERGY_TIP = 'Energía {energy} de 10: estimación propia de la app, según lo fuerte, movida y brillante que es la canción.'
+ENERGY_NONE = 'Todavía no se conoce la energía'
+ENERGY_FINDING = Plural('Escuchando la energía de {count} canción…', 'Escuchando la energía de {count} canciones…')
+ENERGY_FOUND = 'Ya está la energía de las canciones.'
+
+LISTEN = 'Escuchar'
+LISTEN_MENU = 'Escuchar el cambio después de esta canción'
+LISTEN_STOP = 'Detener'
+LISTEN_TIP = 'Escucha cómo la canción seleccionada pasa a la siguiente: su final, las dos juntas con el ritmo igualado y el inicio de la otra.'
+LISTEN_NEEDS = 'Haz clic en una canción que tenga otra después.'
+LISTEN_JOB = 'Preparar un cambio para escucharlo'
+LISTEN_PREPARING = 'Preparando el cambio…'
+LISTEN_PLAYING = '“{one}” hacia “{other}”.'
+LISTEN_LOOSE = ' Sus velocidades son demasiado distintas para igualar el ritmo.'
+CLIP_UNREADABLE = 'No se pudo leer “{name}”.'
+CLIP_TOO_SHORT = 'Estas canciones son muy cortas para escuchar el cambio.'
 
 SWAP_TITLE = 'Mejor como número {number}'
 SWAP_NOW = 'Ahora: {name}'
