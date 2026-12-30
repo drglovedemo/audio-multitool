@@ -58,7 +58,7 @@ FIND_SETTING_TIP = 'Escribe cualquier palabra de un ajuste, por ejemplo portada 
 FIND_SETTING_CLEAR = 'Borrar la búsqueda'
 FIND_SETTING_NONE = 'Ningún ajuste tiene “{text}”. Prueba con otra palabra, o con menos.'
 FIND_WORDS = {
-    'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar',
+    'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar automática segundo plano descargar buscar',
     'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
     'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',

@@ -32,7 +32,7 @@ from .settings_overview import Overview
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
 from .setup import texts as setup_texts
-from .update.panel import UpdatesBox
+from .update.panel import UpdatesBox, setting_rows
 from .update.runner import Updates
 
 COLUMN_WIDTH = 860         # px: the page's one column (redesign step 4)
@@ -125,6 +125,8 @@ class SettingsPage(QWidget):
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
                            (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs')):
             overview.also_found_by(row, texts.FIND_WORDS[words])
+        for row in self.update_rows:
+            overview.also_found_by(row, texts.FIND_WORDS['updates'])
         overview.finish()
         overview.refresh()
         ctx.settings.on_change(self._setting_changed)
@@ -158,6 +160,7 @@ class SettingsPage(QWidget):
         # Updates (V7.45): the packaged app updates itself; the source version is updated with git
         self.updates = Updates(ctx, self)
         self.updates_box = group.add(UpdatesBox(self.updates))
+        self.update_rows = [group.add(row) for row in setting_rows(self.updates)]
         self.shortcuts_button = button(texts.SHORTCUTS_SHOW, self.shortcuts_wanted.emit)
         group.add(SettingRow(texts.SHORTCUTS, texts.SHORTCUTS_SETTING_NOTE.format(key=shortcut_text(keys_window.KEY)),
                                  self.shortcuts_button))

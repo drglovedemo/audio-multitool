@@ -11,7 +11,18 @@ SOURCE_COPY = ('This copy runs from the project folder and is updated with git (
                'from here.')
 NO_DOWNLOADS_HERE = 'There is no ready-made Audio Multitool for this computer, so it cannot update itself here.'
 BUTTON_CHECK = 'Check for updates'
-CHECK_TIP = 'Ask GitHub whether a newer Audio Multitool has been published. Nothing is downloaded yet.'
+CHECK_TIP = 'Ask GitHub whether a newer Audio Multitool has been published.'
+
+# ----- the two settings under it (v.8.34.0) -----
+EVERY = 'Look for updates'
+EVERY_NOTE = 'How often the app looks by itself. “Check for updates” always works.'
+EVERY_CHOICES = {'start': 'Every time the app starts', 'day': 'Every day', 'week': 'Every 7 days', 'month': 'Every month',
+                 'never': 'Never'}
+THEN = 'When there is an update'
+THEN_NOTE = ('“Get it ready” downloads and tests it in the background, then asks you to restart. The app never restarts by '
+             'itself.')
+THEN_CHOICES = {'ready': 'Get it ready', 'tell': 'Just tell me'}
+
 BUTTON_UPDATE = 'Update'
 UPDATE_TIP = ('Download the new version, check it and test that it starts. Your settings, programs, music and output '
               'folder are not touched.')
@@ -52,6 +63,8 @@ RESTART_TITLE = 'Update ready'
 RESTART_QUESTION = ('Version {version} is downloaded and tested. Restart to finish the update?\n\nAudio Multitool '
                     'closes and opens again in a few seconds. If anything goes wrong, version {old} is put back.')
 BUTTON_LATER = 'Later'
+STRIP_READY = 'Version {version} is ready. Restart when it suits you.'     # when it was made ready in the background
+LATER_TIP = 'Restart now stays in Settings → General → Updates.'
 
 # ----- the bottom bar -----
 NOTE_AVAILABLE = 'New version {version}'              # short: the bottom bar shares its line; the tooltip says where
@@ -106,6 +119,8 @@ RESULT_UNKNOWN = 'The finishing step ended in an unexpected way ({code}).'
 LOG_CHECKED = 'Updates: newest published version {newest}; this is {current}.'
 LOG_NOTHING_NEWER = 'Updates: no newer version for this computer (this is {current}).'
 LOG_CHECK_FAILED = 'Updates: could not check ({reason}).'
+LOG_LATER = 'Updates: version {version} could not be made ready in the background ({reason}). The next check tries again.'
+LOG_ONLY_TOLD = 'Updates: version {version} is available but cannot be installed from here: {reason}'
 LOG_SOURCE = 'Downloading {file} from {url}'
 LOG_RETRY = 'Updates: could not reach GitHub ({reason}); trying again in {seconds} s.'
 LOG_GAVE_UP = 'Updates: could not reach GitHub ({reason}); gave up after {tries} tries.'

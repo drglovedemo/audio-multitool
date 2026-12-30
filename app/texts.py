@@ -63,7 +63,7 @@ FIND_SETTING_TIP = 'Type any word of a setting, for example cover or folder ({ke
 FIND_SETTING_CLEAR = 'Clear the search'
 FIND_SETTING_NONE = 'No setting has “{text}”. Try another word, or fewer.'
 FIND_WORDS = {
-    'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade',
+    'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade automatic background download check',
     'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
     'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',

@@ -154,14 +154,19 @@ computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Pro
 example with winget or Homebrew) are used as they are. Later starts open the window only when a program is missing.
 Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again).
 
-**Updating (version 7.45 and later):** Settings → General → **Updates** → **Check for updates**. When a newer version is
+**Updating by itself (version 8.34 and later):** the app looks for a new version every day, a few seconds after it starts, downloads and tests it
+in the background and then shows a strip at the bottom: **Restart now** or **Later**. It never restarts by itself. Settings → General:
+**Look for updates** says how often (every start, every day, every 7 days, every month, never), **When there is an update** whether it gets it
+ready or just tells you.
+
+**Updating by hand:** Settings → General → **Updates** → **Check for updates**. When a newer version is
 published, the group shows what is new; press **Update**. The app downloads it, checks it and test-starts it in the
 background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
 update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
 wrong, the old version is put back and the next start says why. If you choose **Later**, press **Restart now** in Settings →
 General → **Updates** whenever you like, also after closing and opening the app; nothing is downloaded twice. Settings, installed programs, music and the output
-folder are not touched. The app also checks quietly once a day, a few seconds after it starts, and then shows
-**Update available** in the bottom bar. It needs a folder it may change (the ones above are fine; Program Files or
+folder are not touched. With **Just tell me** a found update only
+shows as **New version** in the bottom bar. Updating needs a folder it may change (the ones above are fine; Program Files or
 `/Applications` on a Mac account without admin rights are not): there it offers **Open the releases page** instead.
 **Version 7.35 and older have no Update button:** update them once by hand: quit the app (tray icon → Quit), delete the
 old folder (Windows) or app (Mac), and install the new download as above. Your settings stay.

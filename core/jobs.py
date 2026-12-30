@@ -36,6 +36,7 @@ class Job(QObject):
         self.title = title
         # False for quick background checks that can simply be stopped when the window closes.
         self.ask_before_close = ask_before_close
+        self.quiet = False              # True: the app does it by itself; Activity lists it, the bottom bar says nothing about it
         self.tool = tool
         self.fn = fn
         self.token = CancelToken()

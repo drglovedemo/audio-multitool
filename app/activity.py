@@ -425,7 +425,7 @@ class BottomBar(QFrame):
         self.refresh()
 
     def _last_finished(self):
-        finished = [j for j in self.manager.jobs if not j.active]
+        finished = [j for j in self.manager.jobs if not j.active and not j.quiet]
         return finished[-1] if finished else None
 
     def show_message(self, text: str, error: bool = False, announce: bool = True):
@@ -470,7 +470,7 @@ class BottomBar(QFrame):
         return texts.ACTIVITY
 
     def refresh(self):
-        active = self.manager.active()
+        active = [job for job in self.manager.active() if not job.quiet]
         opened = self._opened
         if active:
             self._clear_dot()

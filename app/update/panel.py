@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser, QWidget
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser, QWidget
 
 from core import __version__, shown_version
-from core.widgets import SettingRow, button, keep_until_closed, label, set_icon, set_role
+from core.widgets import SettingRow, button, footer, keep_until_closed, label, set_icon, set_role
 
+from ..activity import tell_reader
 from ..parts import StatusLabel, box_icon
 from . import releases, runner, texts
 
@@ -120,6 +121,59 @@ class UpdatesBox(SettingRow):
         """As tall as the notes need, up to ``NOTES_HEIGHT`` (then they scroll)."""
         wanted = int(size.height()) + 2 * self.notes.frameWidth() + 2
         self.notes.setFixedHeight(max(NOTES_MIN_HEIGHT, min(NOTES_HEIGHT, wanted)))
+
+
+def choice(settings, key: str, choices: dict, shown: str, name: str) -> QComboBox:
+    """A drop-down for one of the two settings; saved at once."""
+    box = QComboBox()
+    for value, words in choices.items():
+        box.addItem(words, value)
+    box.setCurrentIndex(box.findData(shown))
+    box.setAccessibleName(name)
+    box.currentIndexChanged.connect(lambda: settings.set(key, box.currentData()))
+    return box
+
+
+def setting_rows(updates: runner.Updates) -> list[SettingRow]:
+    """How often the app looks for updates and what it does then (v.8.34.0). None for a copy that cannot update itself."""
+    if not updates.supported:
+        return []
+    settings = updates.ctx.settings
+    every = choice(settings, runner.EVERY_KEY, texts.EVERY_CHOICES, updates.every, texts.EVERY)
+    then = choice(settings, runner.THEN_KEY, texts.THEN_CHOICES, updates.then, texts.THEN)
+    return [SettingRow(texts.EVERY, texts.EVERY_NOTE, every, buddy=every), SettingRow(texts.THEN, texts.THEN_NOTE, then, buddy=then)]
+
+
+class RestartStrip(QWidget):
+    """The restart question for an update made ready in the background (v.8.34.0): a strip above the bottom bar. It takes no
+    focus, covers nothing and waits for as long as it likes; Later puts it away."""
+
+    def __init__(self, updates: runner.Updates):
+        super().__init__()
+        self.updates = updates
+        strip, inner = footer()
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(strip)
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        self.words = label('', wrap=True)
+        line.addWidget(self.words, 1)
+        self.later_button = button(texts.BUTTON_LATER, self.hide, None, texts.LATER_TIP)
+        line.addWidget(self.later_button)
+        self.restart_button = button(texts.BUTTON_RESTART, updates.restart_now, 'primary', texts.RESTART_TIP, icon='refresh')
+        line.addWidget(self.restart_button)
+        inner.addLayout(line)
+        updates.changed.connect(self._changed)
+
+    def ask(self):
+        self.words.setText(texts.STRIP_READY.format(version=self.updates.prepared.release.version))
+        self.show()
+        tell_reader(self.words, self.words.text())
+
+    def _changed(self):
+        if self.updates.state not in (runner.READY, runner.CHECKING):       # a newer one was found meanwhile
+            self.hide()
 
 
 def ask_restart(parent, updates: runner.Updates) -> QMessageBox:

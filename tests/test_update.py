@@ -20,6 +20,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from PySide6.QtWidgets import QComboBox
 
 from app.update import prepare, releases, runner, swap, texts, where
 from core import __version__, shown_version, system
@@ -585,6 +586,7 @@ def test_the_source_version_only_says_it_is_updated_with_git(qtbot, isolated_set
 
 @pytest.mark.gui
 def test_check_for_updates_shows_the_new_version_its_notes_and_update(qtbot, isolated_settings, installed, github):
+    isolated_settings.set(runner.THEN_KEY, releases.TELL)       # (the usual choice would go on by itself)
     page = make_page(isolated_settings)
     qtbot.addWidget(page)
     box, updates = page.updates_box, page.updates
@@ -695,6 +697,186 @@ def test_update_runs_as_a_job_and_cancel_brings_update_back(qtbot, isolated_sett
     assert leftovers(installed.folder.parent) == [updates.prepared.work.name]
 
 
+def test_how_often_it_looks():
+    now = 1_800_000_000
+    assert list(releases.EVERY) == list(texts.EVERY_CHOICES) and list(releases.THEN) == list(texts.THEN_CHOICES)
+    assert not releases.due(now - 6 * 86400, now, releases.EVERY['week']) and releases.due(now - 7 * 86400, now, releases.EVERY['week'])
+    assert not releases.due(now - 29 * 86400, now, releases.EVERY['month']) and releases.due(now - 30 * 86400, now, releases.EVERY['month'])
+
+
+def new_page(qtbot, isolated_settings, lines=None, **saved):
+    for key, value in saved.items():
+        isolated_settings.set(key, value)
+    page = make_page(isolated_settings, lines)
+    qtbot.addWidget(page)
+    return page
+
+
+def settled(qtbot):
+    qtbot.waitUntil(lambda: not [t for t in threading.enumerate() if t.name.startswith('update-')], timeout=10000)
+    qtbot.wait(50)
+
+
+@pytest.mark.gui
+def test_every_start_checks_once_and_not_again_on_the_timer(qtbot, isolated_settings, installed, github):
+    updates = new_page(qtbot, isolated_settings, update_every='start', update_then='tell', update_checked=time.time()).updates
+    for _ in range(3):
+        updates.quiet_check()
+        settled(qtbot)
+    assert github.asked == 1 and updates.state == runner.AVAILABLE
+    updates = new_page(qtbot, isolated_settings).updates                # the next start
+    updates.quiet_check()
+    settled(qtbot)
+    assert github.asked == 2
+
+
+@pytest.mark.gui
+def test_never_looks_by_itself_but_the_button_works(qtbot, isolated_settings, installed, github):
+    page = new_page(qtbot, isolated_settings, update_every='never', update_then='tell')
+    page.updates.quiet_check()
+    settled(qtbot)
+    assert github.asked == 0 and page.updates.state == runner.IDLE
+    page.updates_box.check_button.click()
+    checked(qtbot, page.updates)
+    assert github.asked == 1 and page.updates.state == runner.AVAILABLE
+
+
+@pytest.mark.gui
+def test_wrong_saved_choices_are_the_usual_ones(qtbot, isolated_settings, installed):
+    updates = new_page(qtbot, isolated_settings, update_every='hourly', update_then=7).updates
+    assert (updates.every, updates.then) == ('day', 'ready')
+
+
+@pytest.mark.gui
+def test_the_two_settings_are_saved_and_can_be_searched(qtbot, isolated_settings, installed):
+    page = new_page(qtbot, isolated_settings)
+    every, then = (row.findChild(QComboBox) for row in page.update_rows)
+    assert (every.currentData(), then.currentData()) == ('day', 'ready')
+    every.setCurrentIndex(every.findData('month'))
+    then.setCurrentIndex(then.findData('tell'))
+    assert isolated_settings.get('update_every') == 'month' and isolated_settings.get('update_then') == 'tell'
+
+
+@pytest.mark.gui
+def test_get_it_ready_is_the_default_and_asks_without_a_window(qtbot, isolated_settings, installed, github, no_start_check):
+    page = new_page(qtbot, isolated_settings)
+    updates, asked = page.updates, []
+    updates.ready.connect(lambda: asked.append('window'))
+    updates.ready_quietly.connect(lambda: asked.append('quietly'))
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.state == runner.READY, timeout=10000)
+    assert asked == ['quietly'] and not updates.job.ask_before_close
+    assert isolated_settings.get(runner.UNDER_WAY_KEY) == ''
+
+
+@pytest.mark.gui
+def test_a_background_problem_is_logged_and_waits_for_the_next_check(qtbot, isolated_settings, installed, github, no_start_check,
+                                                                     monkeypatch):
+    tries, lines, real = [], [], prepare.prepare
+
+    def broken(*args, **more):
+        tries.append(True)
+        raise prepare.UpdateFailed('the line dropped')
+    monkeypatch.setattr(prepare, 'prepare', broken)
+    page = new_page(qtbot, isolated_settings, lines)
+    updates = page.updates
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: bool(tries) and updates.state == runner.AVAILABLE, timeout=10000)
+    for _ in range(3):
+        updates.quiet_check()                   # not time yet
+        settled(qtbot)
+    assert len(tries) == 1 and any('the line dropped' in line and 'next check' in line for line in lines)
+    assert page.updates_box.status.text() == texts.STATUS_AVAILABLE.format(version=NEWER) and not page.updates_box.update_button.isHidden()
+    monkeypatch.setattr(prepare, 'prepare', real)
+    isolated_settings.set(runner.CHECKED_KEY, time.time() - 25 * 3600)
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.state == runner.READY, timeout=10000)
+
+
+@pytest.mark.gui
+def test_where_the_app_cannot_be_replaced_it_only_tells(qtbot, isolated_settings, installed, github, monkeypatch):
+    monkeypatch.setattr(prepare, 'cannot_write', lambda copy: 'Access is denied.')
+    page = new_page(qtbot, isolated_settings)
+    page.updates.quiet_check()
+    qtbot.waitUntil(lambda: page.updates.blocked, timeout=10000)
+    assert page.updates.job is None and page.updates.state == runner.AVAILABLE and page.updates.message_role == 'ok'
+    assert page.updates.note == texts.NOTE_AVAILABLE.format(version=NEWER) and not page.updates_box.releases_button.isHidden()
+
+
+@pytest.mark.gui
+def test_one_cut_off_by_closing_goes_on_at_the_next_start_even_with_never(qtbot, isolated_settings, installed, github, no_start_check):
+    page = new_page(qtbot, isolated_settings)
+    updates = page.updates
+    github.on_piece = lambda: time.sleep(0.05)
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.state == runner.RUNNING, timeout=10000)
+    updates.ctx.jobs.stop(10)                   # the app closes
+    assert isolated_settings.get(runner.UNDER_WAY_KEY) == NEWER
+    github.on_piece = None
+    updates = new_page(qtbot, isolated_settings, update_every='never').updates
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.state == runner.READY, timeout=10000)
+    assert github.asked == 1 and isolated_settings.get(runner.UNDER_WAY_KEY) == ''
+
+
+@pytest.mark.gui
+def test_a_cancelled_one_does_not_come_back_by_itself(qtbot, isolated_settings, installed, github, no_start_check):
+    updates = new_page(qtbot, isolated_settings).updates
+    github.on_piece = lambda: time.sleep(0.05)
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.state == runner.RUNNING, timeout=10000)
+    updates.cancel()
+    qtbot.waitUntil(lambda: updates.state == runner.AVAILABLE, timeout=10000)
+    updates.quiet_check()
+    settled(qtbot)
+    assert updates.state == runner.AVAILABLE and isolated_settings.get(runner.UNDER_WAY_KEY) == ''
+
+
+@pytest.mark.gui
+def test_choosing_get_it_ready_starts_with_the_one_already_found(qtbot, isolated_settings, installed, github, no_start_check):
+    updates = new_page(qtbot, isolated_settings, update_then='tell').updates
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.state == runner.AVAILABLE, timeout=10000)
+    settled(qtbot)
+    assert updates.job is None
+    isolated_settings.set('update_then', 'ready')
+    qtbot.waitUntil(lambda: updates.state == runner.READY, timeout=10000)
+
+
+@pytest.mark.gui
+def test_the_bottom_bar_is_silent_about_a_background_problem(qtbot, isolated_settings, installed, github, no_start_check, window,
+                                                             monkeypatch):
+    def broken(*args, **more):
+        raise prepare.UpdateFailed('the line dropped')
+    monkeypatch.setattr(prepare, 'prepare', broken)
+    updates = window.settings_page.updates
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: updates.job is not None and not updates.job.active and updates.state == runner.AVAILABLE, timeout=10000)
+    qtbot.wait(50)
+    assert 'dropped' not in window.bottom_bar.text.text() and updates.job in window.jobs.jobs
+
+
+@pytest.mark.gui
+def test_the_strip_takes_no_focus_and_later_puts_it_away(qtbot, isolated_settings, installed, github, no_start_check, window, monkeypatch):
+    updates = window.settings_page.updates
+    window.setFocus()
+    before = window.focusWidget()
+    updates.quiet_check()
+    qtbot.waitUntil(lambda: window.restart_strip is not None, timeout=10000)
+    strip = window.restart_strip
+    assert strip.isVisible() and window.update_question is None and window.focusWidget() is before
+    assert NEWER in strip.words.text() and window.isVisible()
+    strip.later_button.click()
+    assert not strip.isVisible() and updates.state == runner.READY
+    wanted = []
+    monkeypatch.setattr(window, 'restart_for_update', lambda: wanted.append(True))
+    updates.restart_wanted.disconnect()
+    updates.restart_wanted.connect(window.restart_for_update)
+    strip.ask()
+    strip.restart_button.click()
+    assert wanted == [True]
+
+
 def next_start(qtbot, isolated_settings):
     """Settings as the next start builds it, after its first quiet check."""
     page = make_page(isolated_settings)
@@ -785,6 +967,8 @@ class FakeHelper:
 
 
 def ready_window(qtbot, window):
+    """With Just tell me and the Update button."""
+    window.settings.set(runner.THEN_KEY, releases.TELL)
     updates = window.settings_page.updates
     updates.check_now()
     checked(qtbot, updates)

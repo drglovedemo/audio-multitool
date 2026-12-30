@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.34.0 — 30 December 2026
+
+- **Updates get themselves ready.** When there is a new version, the app now downloads and tests it in the background and then asks you to
+  restart, in a strip at the bottom that covers nothing and does not take the keyboard. It never restarts by itself; **Later** puts the
+  strip away. A download that fails is noted in Activity's log and tried again at the next check.
+- **Two new settings** in Settings → General: **Look for updates** (every time the app starts, every day, every 7 days, every month, never) and
+  **When there is an update** (get it ready, or just tell me, as until now). **Check for updates** always works.
+- Closing the app while it gets an update ready is no problem: it goes on at the next start.
+
 ## v.8.33.0 — 30 December 2026
 
 - **The Player's list in any size.** Above the covers, left of the word "Title", there is a small grip with two lines. Drag it down for
