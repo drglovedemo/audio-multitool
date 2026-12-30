@@ -12,6 +12,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.29.1 — 30 December 2026
+
+- The top edge of Activity no longer wobbles by a pixel as it closes.
+
 ## v.8.29.0 — 30 December 2026
 
 - **Settings is tidy now.** It opens with an overview of six sections (General, Look, Player, Files, Windows or Mac, Advanced), and each says in a
