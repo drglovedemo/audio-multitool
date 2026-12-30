@@ -31,6 +31,8 @@ FAST = 0.12                     # s: time constant of the return after a single 
 SLOW = 1.0                      # s: how long the usual need of the song is remembered
 NOTHING = 0.001                 # dB: less than this is no turning down at all
 
+OFF = -1.0                      # the need of a block that is let through as it is
+
 
 class Limiter:
     """For one stream at ``rate`` with ``channels`` channels. ``fresh``: the sound starts here, so the very first
@@ -62,15 +64,13 @@ class Limiter:
     @property
     def quiet(self) -> bool:
         """Nothing is being turned down, or about to be."""
-        return (self._last == 0 and self._level == 0 and not any(self._needs)
+        return (self._last == 0 and self._level == 0 and max(self._needs, default=0.0) <= 0
                 and (self._recent is None or not any(self._recent)))
 
     def process(self, sound: np.ndarray, active: bool = True) -> np.ndarray:
         """``(frames, channels)`` in; out comes what is ready (all but the last few ms). Not ``active``: loud samples of
         this chunk are let through."""
         self._active = active
-        if not active:
-            self._slow = 0.0                                    # the song needs nothing any more: let go within ``FAST``
         known = len(self._needs)
         self._sound = np.concatenate([self._sound, sound]) if len(self._sound) else np.array(sound)
         whole = len(self._sound) // BLOCK
@@ -98,7 +98,7 @@ class Limiter:
     def _needed(sound: np.ndarray, active: bool) -> list[float]:
         peaks = np.abs(sound).reshape(-1, BLOCK * sound.shape[1]).max(axis=1)
         if not active:
-            return [0.0] * len(peaks)
+            return [OFF] * len(peaks)
         return (20 * np.log10(np.maximum(np.nan_to_num(peaks), CEILING) / CEILING)).tolist()
 
     def _hand_out(self, blocks: int) -> np.ndarray:
@@ -107,7 +107,9 @@ class Limiter:
             return self._sound[:0]
         ends = [self._last]
         for _ in range(blocks):
-            need = self._release(max(self._window()))
+            if self._needs[0] == OFF:
+                self._slow = 0.0                                # nothing is limited any more: let go within ``FAST``
+            need = self._release(max(0.0, *self._window()))
             if self._recent is None:                            # the very start: at the right level from sample one
                 self._recent = deque([need] * self._ahead, self._ahead)
                 ends[0] = need
