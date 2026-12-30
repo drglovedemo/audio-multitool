@@ -131,9 +131,13 @@ def is_use(event: QEvent) -> bool:
                                or event.key() not in _MODIFIERS and not event.isAutoRepeat())
 
 
-def settle():
-    """Everything finds its place now, before a picture is taken of it (one place moves the next, so three rounds)."""
-    for _round in range(3):
+def settle(changed: QWidget | None = None):
+    """Everything finds its place now, before a picture is taken of it or it is painted. One place moves the next, one round
+    for each: three do for a page as a whole. ``changed``: the part whose size changed; then as many as it lies deep."""
+    rounds = 3
+    while changed is not None and not changed.isWindow():
+        changed, rounds = changed.parentWidget(), rounds + 1
+    for _round in range(rounds):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
 
 

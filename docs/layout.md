@@ -116,6 +116,8 @@ audio-multitool/
 │   │                        (add_stretch: right-hand part); resizable/hideable columns
 │   ├── buttonlayout.py      Classic, Top bar, Side column, Minimal: places a page's buttons (not the Player's; v.8.16.0)
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
+│   ├── unfold.py            A part of a page that opens and closes in place (fold-out rows, More options, EQ bands)
+│   ├── rowfold.py           Folder rows that open and close smoothly, and their arrow (FoldingRows)
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); blend
 │   │                        (page change), popup_in (menus and drop-down lists opening)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)

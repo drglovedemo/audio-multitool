@@ -845,7 +845,8 @@ class PlayerTab(QWidget):
         """Enter in the list: play the focused song; on a folder row, open or close it."""
         item = self.table.currentItem()
         if isinstance(item, GroupItem):
-            item.setExpanded(not item.isExpanded())
+            with self.table.folding(self.table.currentIndex()):
+                item.setExpanded(not item.isExpanded())
         elif item is not None:
             self.play_track(item.payload)
 

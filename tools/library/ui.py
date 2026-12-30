@@ -27,6 +27,7 @@ from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.intake import not_added, show_skipped
 from core.narrow import SCROLL_BAR, OneLine
+from core.rowfold import FoldingRows
 from core.sendto import add_send_menu, send_files
 from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 from core.toolkit import Context
@@ -474,7 +475,7 @@ class TrackModel(QAbstractItemModel):
         return True
 
 
-class TrackView(QTreeView):
+class TrackView(FoldingRows, QTreeView):
     """The list of tracks. In reorder mode, tracks can be dragged (or moved with Alt+Up/Down) inside their folder."""
     move_requested = Signal(int)          # place (in the model's ``tracks``) the selected tracks should land before
 
@@ -489,6 +490,7 @@ class TrackView(QTreeView):
         self._kept: list = []                           # the selected rows while the list is put in another order
         self.setRootIsDecorated(True)
         self.setIndentation(20)
+        self.viewport().setMouseTracking(True)      # the arrows show when the mouse is on them
         self.setAllColumnsShowFocus(True)
         self.setExpandsOnDoubleClick(True)
 

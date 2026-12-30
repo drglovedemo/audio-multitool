@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QInpu
 
 from core import motion, theme
 from core.flow import FlowRow
+from core.unfold import folded, unfold
 from core.widgets import FoldButton, Switch, button, label, opens_menu, set_icon, set_role
 
 from . import texts
@@ -46,6 +47,7 @@ PAGE_STEP = 3                       # Page Up / Page Down, in dB
 PANEL_MARGIN = 12                   # px inside the fold-out's frame
 HELD_BACK_FROM = 3.0                # dB: from here on the page says that a boost turns the whole song down
 PANEL_GAP = 16                      # px between the bands, the divider and the tools
+HEADER_GAP = 8                      # px between the equalizer row and the fold-out under it
 
 
 def frequency_text(freq: int, unit: bool = False) -> str:
@@ -237,7 +239,7 @@ class EqPanel(QWidget):
         self._preferred = None                      # the owner's preset last chosen or saved: named first when it matches
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
+        layout.setSpacing(0)                # the fold-out brings the space above it (_fit_scroll)
 
         # one row: the Equalizer switch, the preset list and "Adjust bands ›" (wraps onto a second line when narrow). In some
         # of the page's button layouts it stands elsewhere, apart from the sliders (layouts.py)
@@ -324,8 +326,9 @@ class EqPanel(QWidget):
             tools.addWidget(widget)
         tools.addStretch()
         inside.addWidget(self.tools_widget)
-        layout.addWidget(self.bands_widget)
-        self.bands_widget.setVisible(False)
+        self.bands_fold = folded(self.bands_widget, HEADER_GAP)
+        layout.addWidget(self.bands_fold)
+        self.bands_fold.setVisible(False)
         self._sliders_shown = False
 
         self.columns: list[BandColumn] = []          # made as needed, kept for reuse (the first len(freqs) are shown)
@@ -484,6 +487,8 @@ class EqPanel(QWidget):
     def _fit_scroll(self):
         """The band block is as tall as the bands or the tools beside them (the sliders grow into that room), plus the
         sideways scroll bar only while they do not fit."""
+        under_header = self.layout().indexOf(self.header) >= 0      # (in some button layouts it stands elsewhere)
+        self.bands_fold.layout().setContentsMargins(0, HEADER_GAP if under_header else 0, 0, 0)
         side = self._arrange()
         room = self.width() - 2 * PANEL_MARGIN - (self._tools_width() + 2 * PANEL_GAP + 1 if side else 0)
         needed = self.columns_widget.minimumSizeHint().width() > self.bands_scroll.viewport().width() + 1 \
@@ -556,29 +561,19 @@ class EqPanel(QWidget):
     @property
     def bands_open(self) -> bool:
         """Are the sliders seen (also while they are just closing)?"""
-        return not self.bands_widget.isHidden()
+        return not self.bands_fold.isHidden()
 
     def toggle_sliders(self):
         """Show or hide the sliders. Since V5.2 they open and close over ``motion.NORMAL`` instead of the list below
         jumping; pressing again half-way turns round from where they are."""
         show = not self._sliders_shown
         self._sliders_shown = show
-        area = self.bands_widget
         self.toggle_button.set_open(show)
-        # turning round half-way starts from the height it has got to (its limit is the animated value)
-        start = area.maximumHeight() if motion.running(self, 'reveal') else (0 if show else area.height())
-        area.setVisible(True)
-        self.bands_shown.emit()
-        self._fit_scroll()
-        target = area.sizeHint().height() if show else 0
-        area.setMaximumHeight(start)
 
-        def done():
-            area.setMaximumHeight(16777215)          # QWIDGETSIZE_MAX: free again
-            area.setVisible(show)
+        def ready():
             self.bands_shown.emit()
-        motion.tween(self, 'reveal', start, target, lambda value: area.setMaximumHeight(round(value)),
-                     duration=motion.NORMAL, done=done)
+            self._fit_scroll()
+        unfold(self, self.bands_fold, show, ready=ready, done=self.bands_shown.emit)
 
     def _changed(self):
         self.changed.emit(*self.state())

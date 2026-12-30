@@ -571,7 +571,6 @@ QMenu::item:selected {{ background: {p['menu_hover']}; color: {p['text']}; }}
 QMenu::item:disabled {{ color: {p['faint']}; background: transparent; }}
 QMenu::separator {{ height: 1px; background: {p['line']}; margin: 4px 8px; }}
 QSplitter::handle {{ background: transparent; }}
-QSplitter::handle:vertical {{ height: 8px; }}
 QSplitter::handle:vertical:hover {{ background: {p['border']}; }}   /* Activity's height can be dragged */
 QMessageBox QLabel {{ min-width: 320px; }}
 

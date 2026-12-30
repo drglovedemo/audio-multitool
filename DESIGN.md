@@ -67,7 +67,10 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
   `LINE`, `RING`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
 - **Motion** (`core/motion.py`): 100 ms hover fades, 150-200 ms slides, ease-out, off with Reduce Motion. What changes as a
-  whole (a page, the Player's big view) goes over straight into the new look, never through an empty moment (v.8.13.1).
+  whole (a page, the Player's big view, the side menu) goes over straight into the new look, never through an empty moment
+  (v.8.13.1). What folds open is uncovered from the top (`core/unfold.py`), a folder's rows too (`core/rowfold.py`); nothing
+  in it or around it is squeezed or moves back on the way (v.8.25.1). A folder's arrow: › closed, down open, a light ground
+  under the mouse.
 - **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
   `widgets.button(..., icon='add_file')`). No emoji, no unicode glyphs as icons.
 

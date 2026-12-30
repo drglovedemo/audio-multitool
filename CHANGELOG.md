@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.25.1 — 30 December 2026
+
+- **Everything that folds open does so smoothly now:** the rows in Settings (Files created, Programs, Run tests), More options in Download,
+  the equalizer's bands and Activity. Before, the rows around them jumped back and forth while they opened.
+- **Folders in the Player's list open and close with a short animation**, and so do those in Library & Tags, Convert and BPM & Key.
+- **The arrow beside a folder is clearer:** it lights up under the mouse and turns down when the folder is open.
+- **The side menu goes over softly** into its narrow form and back.
+
 ## v.8.25.0 — 30 December 2026
 
 - **New: a narrow side menu.** The button beside the app's name (or Ctrl+Shift+B, ⇧⌘B on a Mac) leaves only the icons, so the pages get

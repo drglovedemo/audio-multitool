@@ -199,6 +199,15 @@ One exception to "nothing loops" (redesign mock-up, v.8.2.0): the playing song's
 while it plays, to show that sound is playing; they stand still when paused, without motion, and whenever the list is
 not on screen (`tools/player/levels.py`, ~30 frames a second, redrawing one cell).
 
+**Opening and closing in place (v.8.25.1):** Qt lets each layout tell the next one of a new size in a later round, and may
+paint between two rounds. A fold-out whose height was animated so was painted with the rows around it half-way: they
+sprang back and forth up to 22 times in 200 ms. So `core/unfold.py` lays the part out once at its full height, switches its
+layout off while it moves, and after every step has the whole page find its place first (`motion.settle(area)`: as many
+rounds as the part lies deep; the settings page needs more than the three of a page change). A new fold-out uses `unfold`, with
+`folded` when the page has a space above it. Folder rows (`core/rowfold.py`) use two pictures of the list instead: only a click,
+a double click or a key animates; what the app opens itself does not. Left as it is: in the Player's layouts other than
+Classic the space above the equalizer's bands (12 px) still goes in one step at the very end of closing.
+
 **Added in v.8.2.0 (the redesign's last ones):** text, drop-down and number boxes fade their hover outline in two steps
 over 100 ms (`theme.hover_steps`, `style._HoverFade`, as buttons since v.8.1.0; skipped while the box has the keyboard
 focus or its list open, whose amber outline wins at once). New list rows fade in over 200 ms

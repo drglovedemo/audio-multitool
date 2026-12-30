@@ -6,7 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, QSize
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from core import settings, theme
+from core import motion, settings, theme
 from core.widgets import add_shortcut, button, glyph_icon, shortcut_text
 
 from . import texts, titlebar
@@ -37,7 +37,8 @@ class SideMenu(QObject):
     def toggle(self):
         self.narrow = not self.narrow
         self.window.settings.set(settings.SIDE_MENU_NARROW, self.narrow)
-        self.show()
+        with motion.blend(self.window.centralWidget()):     # the whole window goes over into its new form at once
+            self.show()
 
     def show(self):
         """Put the sidebar in its present form (also after a page or the Player's panel was added to it)."""

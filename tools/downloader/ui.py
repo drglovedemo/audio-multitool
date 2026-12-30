@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from core import links, motion, proc, programs, safety, system, theme
+from core import links, proc, programs, safety, system, theme
 from core.bus import play_note
 from core.buttonlayout import ButtonLayout, Groups
 from core.details import add_details_action, add_details_key, show_details, table_row_text
@@ -22,6 +22,7 @@ from core.errors import Cancelled, MultitoolError, any_file_problem, explain
 from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.flow import FlowRow
+from core.unfold import folded, unfold
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
                           Segmented, SplitButton, StatusDelegate, button, confirm, fade_new_rows,
                           file_manager_name, footer, label, open_folder, page,
@@ -192,7 +193,10 @@ class DownloaderTab(QWidget):
         self.download_arrow = self.download.arrow
         self.album_action = self.download_arrow.add_action(
             texts.ALBUM_ACTION, self.start_album, texts.ALBUM_ACTION_TIP)
-        layout.addLayout(options)
+        under = QVBoxLayout()               # the row and what folds out under it: no space of its own between them
+        under.setSpacing(0)
+        under.addLayout(options)
+        layout.addLayout(under)
 
         # ----- More options: folds out under the row (remembered) -----
         self.more_panel = QFrame()
@@ -227,9 +231,10 @@ class DownloaderTab(QWidget):
         self.playlist_file.setChecked(bool(opts['playlist_file']))
         self.playlist_file.toggled.connect(lambda on: logic.save_options(playlist_file=on))
         more.addWidget(self.playlist_file)
-        layout.addWidget(self.more_panel)
+        self.more_fold = folded(self.more_panel, layout.spacing())
+        under.addWidget(self.more_fold)
         self._more_open = bool(opts['more_open'])
-        self.more_panel.setVisible(self._more_open)
+        self.more_fold.setVisible(self._more_open)
         self.more_button.set_open(self._more_open)
         self._artwork: ArtworkDialog | None = None
 
@@ -795,27 +800,12 @@ class DownloaderTab(QWidget):
         """Fold More options out or in (remembered between starts): it opens by height over ``motion.NORMAL``, or at
         once with Reduce Motion or the Animations setting off; pressing again half-way turns round from there."""
         show = bool(open_)
-        if show == self._more_open and motion.running(self, 'reveal') is None:
+        if show == self._more_open:
             return
         self._more_open = show
         logic.save_options(more_open=show)
         self.more_button.set_open(show)
-        panel = self.more_panel
-
-        def done():
-            panel.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
-            panel.setVisible(show)
-        if not self.isVisible():
-            motion.stop(self, 'reveal')
-            done()
-            return
-        start = panel.maximumHeight() if motion.running(self, 'reveal') else (0 if show else panel.height())
-        panel.setVisible(True)
-        wanted = panel.heightForWidth(self.urls.width())          # its options may wrap onto a second line
-        target = (wanted if wanted > 0 else panel.sizeHint().height()) if show else 0
-        panel.setMaximumHeight(start)
-        motion.tween(self, 'reveal', start, target, lambda value: panel.setMaximumHeight(round(value)),
-                     duration=motion.NORMAL, done=done)
+        unfold(self, self.more_fold, show)
 
     def artwork_dialog(self) -> ArtworkDialog:
         """The SoundCloud artwork window, made the first time it is needed."""
