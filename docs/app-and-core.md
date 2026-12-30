@@ -412,7 +412,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ''), `needed(unit)`, `broken` (set by Settings' check and `MainWindow.try_programs`, signal `checked`), `update(program, ended)` (= `Context.update_program`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
-- `options.py` (v.8.18.0): `OptionsStep`, the setup's third step. Each switch is a copy of the one in Settings (`SetupWindow(page=)`);
+- `layoutstep.py` (v.8.24.0): `LayoutStep`, the setup's third step: a `LayoutCard` (a drawing; `core/picturecard.py`, shared with the
+  skins) per layout of `ALL_LAYOUTS`, chosen for all pages at once, and Compact | Roomy for the Player's list. A click sets Settings' own
+  control, so it is seen behind the window at once; no card is marked while the pages differ, and Continue alone changes nothing.
+- `options.py` (v.8.18.0): `OptionsStep`, the setup's fourth step. Each switch is a copy of the one in Settings (`SetupWindow(page=)`);
   Continue sets that one, which does the work, so both places always agree and closing the window changes nothing. What fails is said
   in its row (`SettingsPage.option_problem`), once; the next Continue goes on. The Start menu's switch starts on until the step was
   passed once (`start_menu_offered`). `app/startmenu.py` makes the shortcut (`QFile.link`; from source a copy of the project's own).

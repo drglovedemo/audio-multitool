@@ -635,3 +635,14 @@ def test_removed_bands_still_leave_a_flat_equalizer():
     e.set_bands(eq.BANDS[:4], [0.0] * 4)
     e.process(np.zeros((4800, 2)))
     assert e.freqs == tuple(float(f) for f in eq.BANDS[:4]) and len(e._freqs) == 4 and e.idle
+
+
+@pytest.mark.parametrize('gain', (0, 12))
+def test_one_damaged_sample_does_not_hush_the_song(gain):
+    """A damaged file can hold a sample a billion times too loud: the limiter would turn the song down for seconds."""
+    x = sine(440, 1.0, 48000, amp=0.5)
+    damaged = x.copy()
+    damaged[4800] = 1e30
+    clean = through(eq.Equalizer(48000, 2, one_band(1, gain)), x)
+    out = through(eq.Equalizer(48000, 2, one_band(1, gain)), damaged)
+    assert np.isfinite(out).all() and abs(gain_db(out, clean, 36000)) < 1

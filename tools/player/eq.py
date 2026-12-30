@@ -49,6 +49,7 @@ SETTLED = 1e-10                 # a 0 dB band whose filter memory is below this 
 TINY = 1e-30                    # filter memory below this is silence; numbers near 1e-308 cost the processor 8x more
 SQUEEZE = 3.0                   # dB of a boost left to the limiter before the song is turned down (more is audible)
 BEND = 5.0                      # how gradually the volume slider flattens out where the room ends (``level_db``)
+WILD = 8.0                      # a damaged file can hold samples a billion times too loud: none counts for more than this
 FAINT = 1e-3                    # level changes that touch a level under this (mute) are linear, not in dB
 
 _sosfilt = None                 # scipy.signal.sosfilt once load_filters has imported it
@@ -139,7 +140,7 @@ class Equalizer:
     ``channels`` channels. ``freqs`` are the bands' frequencies in Hz, all different."""
 
     def __init__(self, rate: int, channels: int = 2, gains=None, *, freqs=BANDS, limiter: bool = True,
-                 volume: float = 1.0, ramp_seconds: float = RAMP_SECONDS):
+                 volume: float = 1.0, fade: float = 1.0, ramp_seconds: float = RAMP_SECONDS):
         self.rate, self.channels = int(rate), int(channels)
         self._ramp_steps = math.ceil(ramp_seconds * self.rate / STEP)
         freqs = self._check_freqs(freqs)
@@ -158,7 +159,7 @@ class Equalizer:
         self._limiter = bool(limiter)                     # the limiter asked for
         self._squeezer: Limiter | None = None             # the limiter at work
         self._started = False                             # some sound went through already
-        self._volume = min(1.0, max(0.0, float(volume)))
+        self._volume, self._fade = min(1.0, max(0.0, float(volume))), float(fade)
         self._level = self._level_from = self._level_to = self._wanted_level()     # factor for the whole sound
         self._level_pos = None                            # frames into the current level change, or None
 
@@ -250,13 +251,24 @@ class Equalizer:
         self._limiter = bool(on)
         self._aim()
 
-    def set_volume(self, volume: float):
-        """The volume (0..1, a factor); heard gradually over ``RAMP_SECONDS``, together with the room it gives or takes."""
-        self._volume = min(1.0, max(0.0, float(volume)))
+    def set_volume(self, volume: float, fade: float = 1.0):
+        """The volume (0..1, a factor); heard gradually over ``RAMP_SECONDS``, together with the room it gives or takes.
+        ``fade`` (the sleep timer) comes on top and gives no room, so it is heard evenly with a boost too."""
+        self._volume, self._fade = min(1.0, max(0.0, float(volume))), float(fade)
         self._aim()
 
+    @property
+    def level(self) -> float:
+        """The factor the whole sound is at now."""
+        return self._level
+
+    def settle_level(self) -> float:
+        """Go to the level asked for at once (nothing plays at the moment, so nothing can click); returns it."""
+        self._level_pos, self._level = None, self._level_to
+        return self._level
+
     def _wanted_level(self) -> float:
-        return self._volume * 10.0 ** (self.preamp / 20.0)
+        return self._volume * self._fade * 10.0 ** (self.preamp / 20.0)
 
     def _aim(self):
         """Start moving the level to where volume and boost now want it."""
@@ -282,6 +294,8 @@ class Equalizer:
             self._started = True
             return np.asarray(samples, dtype=np.float32)
         x = np.asarray(samples, dtype=np.float64)
+        if not np.abs(x).max(initial=0.0) <= WILD:        # (a sample that is no number too): it would ring on in the filters
+            x = np.clip(np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0), -WILD, WILD)
         mono = x.ndim == 1
         if mono:
             x = x[:, None]
@@ -343,12 +357,7 @@ class Equalizer:
         sos = self._filters(gains)
         if sos is not None:
             index = np.flatnonzero(self._in_use)
-            before = self._memory[index]
-            filtered, memory = load_filters()(sos, block, axis=0, zi=before)
-            if not np.isfinite(memory).all():
-                # a damaged file can hold samples that are no number; one would stay in the filters for good
-                filtered, memory = load_filters()(sos, np.nan_to_num(block, nan=0.0, posinf=0.0, neginf=0.0),
-                                                  axis=0, zi=before)
+            filtered, memory = load_filters()(sos, block, axis=0, zi=self._memory[index])
             memory[np.abs(memory) < TINY] = 0.0
             block, self._memory[index] = filtered, memory
         if self._ramp_pos is None:

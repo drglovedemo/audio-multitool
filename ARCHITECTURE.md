@@ -90,7 +90,7 @@ audio-multitool/
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
 │                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
 │                            blocked (a click on a window behind a question), intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
-│                            skins/ (one file per skin) + skinpicker, buttonlayout (where a page's buttons stand), icons/lucide (Lucide icons), language, texts*
+│                            skins/ (one file per skin) + skinpicker, picturecard, buttonlayout (where a page's buttons stand), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
 │                            texts*.py, tests/, and a file per larger part (list: docs/layout.md)

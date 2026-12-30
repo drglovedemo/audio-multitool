@@ -35,6 +35,7 @@ def options(page):
     setup = page.open_setup()
     setup.language_continue.click()
     setup.look_continue.click()
+    setup.layout_step.continue_button.click()
     return setup, setup.options_step
 
 

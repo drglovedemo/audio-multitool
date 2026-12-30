@@ -11,7 +11,15 @@ LANGUAGE_INTRO = 'Elige el idioma de Audio Multitool. Puedes cambiarlo después 
 LOOK_TITLE = 'Elige un tema'
 LOOK_INTRO = 'Elige cómo se ve Audio Multitool. Puedes cambiarlo después en Configuración → Aplicación.'
 
-# ----- its third step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
+# ----- its third step: the button layout (v.8.24.0); the names are those of Settings (app/texts.py) -----
+LAYOUT_TITLE = 'Elige dónde van los botones'
+LAYOUT_INTRO = ('Elige dónde van los botones en todas las páginas. En Configuración → Distribución de los botones cada página '
+                'puede tener la suya.')
+LAYOUT_NOTES = {'classic': 'Botones arriba y abajo de la lista.', 'top': 'Todos los botones en una barra arriba.',
+                'side': 'Todos los botones en una columna junto a la lista.',
+                'minimal': 'Solo los principales. Lo demás está en el menú “…”.'}
+
+# ----- its fourth step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Elige tus opciones'
 OPTIONS_INTRO = 'Activa lo que quieras. Puedes cambiar todo después en Configuración.'
 START_MENU_NOTE = 'Si quieres guardar la carpeta de la app en otro lugar, muévela primero.'
@@ -71,7 +79,7 @@ STATUS_PLACING = 'Instalando…'
 
 # ----- Settings → Programs -----
 RUN_SETUP_AGAIN = 'Repetir la configuración inicial'
-RUN_SETUP_AGAIN_TIP = 'Elige el idioma, el tema y las opciones, mira qué programas se encontraron e instala los que faltan.'
+RUN_SETUP_AGAIN_TIP = 'Elige el idioma, el tema, dónde van los botones y las opciones, mira qué programas se encontraron e instala los que faltan.'
 INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia de la app.'
 REINSTALL_TIP = ('Descarga {unit} de {publisher} otra vez. La copia que no funciona se reemplaza cuando la nueva ya está '
                  'revisada.')

@@ -13,7 +13,14 @@ LANGUAGE_INTRO = 'Choose the language for Audio Multitool. You can change it lat
 LOOK_TITLE = 'Choose a skin'
 LOOK_INTRO = 'Pick how Audio Multitool looks. You can change it later in Settings → App.'
 
-# ----- its third step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
+# ----- its third step: the button layout (v.8.24.0); the names are those of Settings (app/texts.py) -----
+LAYOUT_TITLE = 'Choose a button layout'
+LAYOUT_INTRO = 'Pick where the buttons stand on every page. In Settings → Button layout each page can have its own.'
+LAYOUT_NOTES = {'classic': 'Buttons over and under the list.', 'top': 'All buttons in one bar at the top.',
+                'side': 'All buttons in a column beside the list.',
+                'minimal': 'Only the main ones. The rest is in the “…” menu.'}
+
+# ----- its fourth step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Choose your options'
 OPTIONS_INTRO = 'Turn on what you like. You can change all of it later in Settings.'
 START_MENU_NOTE = 'If you want to keep the app’s folder somewhere else, move it there first.'
@@ -73,7 +80,7 @@ STATUS_PLACING = 'Installing…'
 
 # ----- Settings → Programs -----
 RUN_SETUP_AGAIN = 'Run setup again'
-RUN_SETUP_AGAIN_TIP = 'Choose the language, the skin and the options, see which programs are found and install the missing ones.'
+RUN_SETUP_AGAIN_TIP = 'Choose the language, the skin, the button layout and the options, see which programs are found and install the missing ones.'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
 REINSTALL_TIP = ('Download {unit} from {publisher} again. The copy that does not work is replaced once the new one is '
                  'checked.')

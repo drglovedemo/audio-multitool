@@ -678,7 +678,7 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 - **Not done on purpose:** compensating for neighbouring bands (solving the gains so +12/+12/+12 peaks at +12), which would change how
   every saved preset sounds; shrinking boosts near full volume (changes the curve).
 - **Damaged files and silence (v.8.10.0):** a sample that is no number (possible in a damaged float WAV) used to stay in the
-  filters and silence the rest of the song; the piece is filtered again with such samples as 0. Filter memory below `TINY`
+  filters and silence the rest of the song: it counts as 0, and none counts for more than `WILD` (v.8.24.0; the limiter would hush the song). Filter memory below `TINY`
   (1e-30) becomes 0: near-zero numbers cost the processor ~8x more during long silence.
 - Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
   below); their setting is kept.
@@ -728,7 +728,10 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 - **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
   and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. The equalizer exists while a song
   plays, on or off (off = flat bands), because it applies the volume (v.8.24.0: `volume` goes to `Equalizer.set_volume`; numpy is loaded
-  when the sound thread starts). `held_back` (dB) tells the page how far a boost lowers the song (`AudioOutput.held_back`).
+  when the sound thread starts). `held_back` (dB) tells the page how far a boost lowers the song (`AudioOutput.held_back`), worked
+  out from the settings, so also while stopped. The sleep timer's fade is a second factor, on top (`volume(value, fade)`).
+- **Quieter in a pause (v.8.24.0):** ~50 ms at the old volume wait in the paused sink; the sink itself plays that rest quieter
+  (`_quieter_in_a_pause`, `_old_until`), then goes back to full level. The only use of the sink's own volume.
 - **Frames held back (v.8.24.0):** the limiter keeps ~5 ms. `_feed` flushes them when the song's sound is over; before a join they stay in
   front of the next song (`_join_at` counts them), unless that one is late (`RUNNING_DRY`: 12 ms left in the sink).
   The `format` event becomes `AudioOutput.rate_changed(rate)`; the page passes it to `EqPanel.set_output_rate`.

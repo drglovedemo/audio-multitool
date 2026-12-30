@@ -357,6 +357,31 @@ def setup_options(window, temp):
     return setup
 
 
+def _setup_step(window, show):
+    from app.setup.window import SetupWindow
+    _reset(window)
+    setup = SetupWindow(window.settings_page.installs, None, page=window.settings_page)
+    _hidden(setup)
+    setup.resize(600, 420)
+    window._setup = setup
+    setup.show()
+    show(setup)
+    _settle()
+    setup.fit()         # Windows does not pass a new size on to a window that never shows: up to a few px were missing
+    _settle()
+    return setup
+
+
+def setup_look(window, temp):
+    """The setup's skin step, with light or dark under the cards."""
+    return _setup_step(window, lambda setup: setup.show_look())
+
+
+def setup_layout(window, temp):
+    """The setup's button layout step."""
+    return _setup_step(window, lambda setup: setup.show_layout())
+
+
 def settings_skins(window, temp):
     """Settings scrolled to the skin cards."""
     page = _settings(window, ALL_FOUND)
@@ -493,6 +518,8 @@ SCENES = {
     'app-setup-language': setup_language,
     'app-setup-look': setup_look,
     'app-setup-options': setup_options,
+    'app-setup-look': setup_look,
+    'app-setup-layout': setup_layout,
     'app-settings-skins': settings_skins,
     'app-setup-programs': setup_programs,
     'app-setup-installing': setup_installing,

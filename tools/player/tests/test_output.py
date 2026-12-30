@@ -1545,8 +1545,8 @@ def test_boosted_songs_still_follow_each_other_without_a_gap(fakes):
 
 def test_the_page_hears_how_far_a_boost_is_held_back(fakes):
     feeder, _, clock, events, _ = make(fakes)
-    feeder.post('eq', (0, 12) + (0,) * 8, True)
     feeder.post('volume', 0.08)
+    feeder.post('eq', (0, 12) + (0,) * 8, True)
     feeder.post('play', 'song.mp3')
     run(feeder, clock, 0.1)
     assert all(db < 0.05 for db in kinds(events, 'held_back'))           # room enough at a low volume
@@ -1556,3 +1556,61 @@ def test_the_page_hears_how_far_a_boost_is_held_back(fakes):
     feeder.post('eq', (0, 12) + (0,) * 8, False)
     feeder.tick()
     assert kinds(events, 'held_back')[-1] == 0
+
+
+@pytest.mark.parametrize('gains', (FLAT_GAINS, (0, 12) + (0,) * 8))
+def test_muted_in_a_pause_nothing_is_heard_when_play_goes_on(fakes, gains):
+    """Up to 50 ms at the old volume wait in the output."""
+    fakes.FakeDecoder.seconds = 3.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', gains, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('pause')
+    feeder.tick()
+    heard = len(backend.sink.played)
+    feeder.post('volume', 0.0)
+    feeder.post('resume')
+    run(feeder, clock, 0.4)
+    assert not np.frombuffer(bytes(backend.sink.played)[heard:], '<f4').any() and backend.sink.volume == 1.0
+    feeder.post('volume', 0.5)
+    run(feeder, clock, 0.4)
+    assert float(np.abs(np.frombuffer(bytes(backend.sink.played)[-8000:], '<f4')).max()) > 0.1
+
+
+def test_the_volume_going_down_in_a_pause_and_a_seek_there(fakes):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('pause')
+    feeder.post('volume', 0.2)
+    feeder.post('seek', 2.0)
+    feeder.tick()
+    heard = len(backend.sink.played)
+    feeder.post('resume')
+    run(feeder, clock, 0.4)
+    later = np.abs(np.frombuffer(bytes(backend.sink.played)[heard:], '<f4'))
+    assert later.max() <= 0.101 and later[-4000:].max() == pytest.approx(0.1, abs=0.002) and backend.sink.volume == 1.0
+
+
+def test_the_note_about_a_boost_is_right_while_nothing_plays(fakes):
+    feeder, _, _, events, _ = make(fakes)
+    feeder.post('eq', (12,) * 10, True)
+    feeder.tick()
+    assert kinds(events, 'held_back')[-1] > 12
+    feeder.post('eq', (1,) * 10, True)
+    feeder.tick()
+    assert kinds(events, 'held_back')[-1] < 1
+
+
+def test_the_sleep_fade_is_heard_evenly_with_a_boost_too(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', (0, 12) + (0,) * 8, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.4)
+    feeder.post('volume', 1.0, 0.5)
+    run(feeder, clock, 0.4)
+    assert feeder.volume == 0.5
+    before, after = rms(played_floats(backend.sink, 0.2, 0.35)), rms(played_floats(backend.sink, 0.6, 0.75))
+    assert after == pytest.approx(before / 2, rel=0.02)
