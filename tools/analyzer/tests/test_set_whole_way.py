@@ -39,5 +39,19 @@ def test_from_songs_to_a_playing_set(qtbot, isolated_settings, tmp_path, synth):
     qtbot.waitUntil(lambda: len(player.queue) == 3, timeout=20000)
     assert [track.path.stem for track in player.queue.tracks] == ['first', 'third', 'second'] and played
     assert [track.path.stem for track in player.queue.play_order()] == ['first', 'third', 'second']
-    assert {path: path.read_bytes() for path in folder.iterdir()} == before     # nothing was written
+    # one change to listen to (made for real, not played)
+    clips = []
+    view.clip.play = lambda samples, rate, seconds: clips.append((len(samples), rate, seconds))
+    view.listen(0)
+    qtbot.waitUntil(lambda: bool(clips), timeout=30000)
+    assert clips[0][2] > 5 and all(one.energy for one in view.set.songs)
+    # … and the set as a folder
+    from core import tags
+    from tools.analyzer import setsave
+    view.save_as('Friday', setsave.plan(view.set.songs).items, 'camelot')
+    qtbot.waitUntil(lambda: not view.busy, timeout=30000)
+    saved = sorted(path for path in view.last_saved.iterdir() if path.suffix == '.wav')
+    assert [path.name[:8] for path in saved] == ['01 - 8A ', '02 - 10A', '03 - 9A ']
+    assert [tags.read_tags(path).fields['key'] for path in saved] == ['8A', '10A', '9A']
+    assert {path: path.read_bytes() for path in folder.iterdir()} == before     # the songs themselves: untouched
     assert window.tabs.currentWidget() is page
