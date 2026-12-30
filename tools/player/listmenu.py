@@ -18,7 +18,7 @@ from core.foldertree import GroupItem
 from core.sendto import add_send_menu
 from core.widgets import file_manager_name, shortcut_text, show_file
 
-from . import texts
+from . import fileinfo, texts
 
 UP_KEYS, DOWN_KEYS, UNDO_KEYS = 'Alt+Up', 'Alt+Down', 'Ctrl+Z'
 MOST_UNDOS = 20
@@ -51,6 +51,7 @@ class ListMenu:
         self.undos: list[Removed | Moved] = []
         self.menu = QMenu(tab)
         self.send_menu = None
+        self.info_window = None
 
     # ----- the menu -----
     def show(self, point):
@@ -85,10 +86,17 @@ class ListMenu:
             self.send_menu = add_send_menu(menu, tab.ctx.bus, 'player', tab.send_selected)
             add(texts.MENU_SHOW.format(manager=file_manager_name()), lambda: show_file(songs[0].path, tab),
                 enabled=len(songs) == 1)
+            add(texts.INFO_ACTION, self.file_info, fileinfo.KEYS, len(songs) == 1)
             menu.addSeparator()
             add(texts.REMOVE, tab.remove_selected, 'Delete')
         if self.undos:
             add(self.undo_words(), self.undo, UNDO_KEYS)
+
+    def file_info(self):
+        """The technical side of the selected song; with none selected (the shortcut), of the one playing."""
+        songs = self.tab.selected_tracks() or [track for track in [self.tab.queue.current] if track is not None]
+        if len(songs) == 1:
+            self.info_window = fileinfo.show(self.tab, songs[0].path)
 
     # ----- what plays next -----
     def play_next(self):

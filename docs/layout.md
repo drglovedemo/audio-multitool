@@ -39,6 +39,7 @@ audio-multitool/
 │   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
 │   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
+│   ├── sidemenu.py          the narrow side menu: only icons (v.8.25.0)
 │   ├── keys_window.py       F1: the list of every keyboard shortcut, page by page (v.8.10.0)
 │   ├── placement.py         Where the window opens: size, place, maximized, last page (v.8.10.0)
 │   ├── fullscreen.py        F11 seen as a movement: a sheet over the screen, both looks in a moving frame (Windows)
@@ -140,7 +141,8 @@ audio-multitool/
 │                            layouts.py (the page's button layouts), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
-│                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, moving, Undo), dragging.py, find.py,
+│                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, moving, Undo), fileinfo.py (File info),
+│                            dragging.py, find.py,
 │                            listhead.py (search, "Next: …", times), follow.py (the list follows the playing song),
 │                            rowlook.py (tint, past songs), rowbuttons.py (Play next and Remove under the mouse),
 │                            remember.py + reopen.py (the last list at the next start), mediakeys.py (Windows), sleep.py; tests/ has a fake sound card

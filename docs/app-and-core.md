@@ -178,6 +178,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     update's helper waits 60 s for the app) while `safety.swap_running()`. `app.main.leave` calls it again after the event
     loop (sign-out or Cmd+Q with the window hidden in the tray closes no window) and ends the program with `os._exit` if a
     job still hangs, because Python would wait for its pool threads for ever.
+- **Narrow side menu (v.8.25.0; `app/sidemenu.py`, `SideMenu`):** the button in the name's row, or Ctrl+Shift+B; setting `side_menu_narrow`.
+  64 px, so the icons keep their places (80 on a Mac: the coloured window buttons). `Navigator.set_narrow` takes the names off (they go
+  into the tooltips) and hides the ▾ arrows (a right-click opens their menu too); `SidebarPanel.set_narrow` leaves cover and Play.
 - **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
   uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
   Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.

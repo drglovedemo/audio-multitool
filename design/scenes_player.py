@@ -248,6 +248,19 @@ def player_list_menu(window, temp):
     return tab.list_menu.menu
 
 
+def player_file_info(window, temp):
+    """The technical side of one song."""
+    player_playing(window, temp)
+    tab = _tab(window)
+    _select(tab, 'Lady and Man')
+    from PySide6.QtCore import Qt
+    from tools.player import fileinfo
+    dialog = fileinfo.FileInfo(tab, tab.selected_tracks()[0].path)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
 def player_find(window, temp):
     """Finding in the list: two songs match, the rest are hidden."""
     tab = _fill(window, temp)
@@ -348,6 +361,7 @@ SCENES = {
     'player-big': player_big,
     'player-big-long': player_big_long,
     'player-undo': player_undo,
+    'player-file-info': player_file_info,
     'player-find': player_find,
     'player-sleep': player_sleep,
     'player-sleep-menu': player_sleep_menu,

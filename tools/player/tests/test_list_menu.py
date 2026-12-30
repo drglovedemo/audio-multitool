@@ -256,7 +256,7 @@ def test_the_menu(tab, monkeypatch, tmp_path):
     select(tab, '7')
     tab.list_menu.fill(tab.list_menu.menu)
     assert list(entries()) == ['Play', 'Play next', 'Move to top', 'Move up', 'Move down', 'Edit tags', 'Send to',
-                               f'Show in {listmenu.file_manager_name()}', 'Remove']
+                               f'Show in {listmenu.file_manager_name()}', 'File info…', 'Remove']
     entries()['Play'].trigger()
     assert playing_title(tab) == '7'
     tab.list_menu.fill(tab.list_menu.menu)

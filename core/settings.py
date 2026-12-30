@@ -29,6 +29,7 @@ ROWS_COMPACT, ROWS_ROOMY = PLAYER_ROWS = ('compact', 'roomy')     # 'folder_rows
 BUTTON_LAYOUT = 'button_layout'
 LAYOUT_CLASSIC, LAYOUT_TOP, LAYOUT_SIDE, LAYOUT_MINIMAL = ALL_LAYOUTS = ('classic', 'top', 'side', 'minimal')
 LAYOUT_BOTTOM = 'bottom'                    # the Player's own
+SIDE_MENU_NARROW = 'side_menu_narrow'   # the side menu shows only its icons (app/sidemenu.py)
 BUTTON_LAYOUTS = {'downloader': ALL_LAYOUTS,             # page -> the layouts it can have, in the sidebar's order
                   'library': (LAYOUT_CLASSIC, LAYOUT_SIDE, LAYOUT_MINIMAL),     # (too many buttons for one bar)
                   'converter': ALL_LAYOUTS, 'analyzer': ALL_LAYOUTS,
@@ -61,6 +62,7 @@ DEFAULTS = {
     SAVE_TO_ORIGINALS: False,
     ASK_ORIGINALS: True,
     BUTTON_LAYOUT: dict.fromkeys(BUTTON_LAYOUTS, LAYOUT_CLASSIC),
+    SIDE_MENU_NARROW: False,
     # Self-update of the packaged app (app/update, V7.45): when GitHub was last asked (seconds since 1970; at most once
     # a day at start-up), and the newer release found then (None: none).
     'update_checked': 0,

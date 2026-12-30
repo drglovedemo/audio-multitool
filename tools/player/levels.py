@@ -29,7 +29,7 @@ from core.folders import songs_text
 from core.widgets import CELL_PAD
 
 from . import covers
-from .rowlook import PAST_COVER, SongDelegate
+from .rowlook import SongDelegate
 
 PERIOD = 0.9                    # s: one rise (or fall)
 OFFSETS = (0.0, 0.3, 0.6)       # s: how far each bar is ahead
@@ -218,9 +218,7 @@ class LevelDelegate(SongDelegate):
         playing = self.view.holds_playing(item) if folder else bool(index.data(LEVEL_ROLE))
         square = QRectF(room.left(), option.rect.top() + (option.rect.height() - side) // 2, side, side)
         cover = self.thumbs.get(track, side, painter.device().devicePixelRatioF()) if track is not None else None
-        painter.setOpacity(PAST_COVER if not folder and id(track) in self.view.past else 1.0)
         colour = covers.draw(painter, square, cover, playing)
-        painter.setOpacity(1.0)
         if playing:
             # an open folder's marks stand still: the song's own move
             paint_marks(painter, square, heights(0.0 if folder and item.isExpanded() else self.clock.seconds), colour)

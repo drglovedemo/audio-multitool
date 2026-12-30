@@ -323,6 +323,14 @@ def setup_language(window, temp):
     return setup
 
 
+def side_menu(window, temp):
+    """The side menu with only its icons, a song playing in its small panel."""
+    from design.scenes_player import dock_playing
+    dock_playing(window, temp)
+    if not window.side_menu.narrow:
+        window.side_menu.toggle()
+
+
 def setup_options(window, temp):
     """The setup window's options step, as on a first start (nothing on this computer is read or changed)."""
     from app import startmenu
@@ -505,6 +513,7 @@ SCENES = {
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
     'app-setup-options': setup_options,
+    'app-side-menu': side_menu,
     'app-setup-look': setup_look,
     'app-setup-layout': setup_layout,
     'app-settings-skins': settings_skins,

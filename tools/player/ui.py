@@ -30,7 +30,7 @@ from core.toolkit import Context
 from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, opens_menu, page, set_icon,
                           set_role, shortcut_text, show_file)
 
-from . import logic, look, mediakeys
+from . import fileinfo, logic, look, mediakeys
 from . import mini_texts, texts
 from . import mini_texts as T
 from core.columns import Columns
@@ -334,6 +334,7 @@ class PlayerTab(QWidget):
         self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, what is next, how long it lasts
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.list_menu.show)
+        add_shortcut(self, fileinfo.KEYS, self.list_menu.file_info, what=texts.INFO_TITLE)
         for keys, step, what in ((UP_KEYS, -1, texts.MENU_UP), (DOWN_KEYS, 1, texts.MENU_DOWN)):
             add_shortcut(self.table, keys, lambda step=step: self.list_menu.move(step), what=what).setContext(
                 Qt.ShortcutContext.WidgetShortcut)
@@ -1072,7 +1073,7 @@ class PlayerTab(QWidget):
         self._look_ahead()
 
     def _show_order(self):
-        """What the list says about the order of play: what is next, the time left, which songs are past."""
+        """What the list says about the order of play: what is next, the time left, which song plays."""
         self.list_head.refresh()
         self.table.show_order(self.queue)
 

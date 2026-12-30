@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.25.0 — 30 December 2026
+
+- **New: a narrow side menu.** The button beside the app's name (or Ctrl+Shift+B, ⇧⌘B on a Mac) leaves only the icons, so the pages get
+  more room. The name of each stands in its tooltip, a playing song keeps its cover and Play button there, and the app opens the way
+  you left it.
+- **New: File info.** Right-click a song in the Player → File info… (or Ctrl+I): file type, codec, bit rate, sample rate, bit depth,
+  channels, size, folder, the size of its cover and more. **Copy details** copies it all.
+- **Songs in the Player's list are no longer gray once the music has gone past them.** It looked as if they could not be played.
+
 ## v.8.24.0 — 29 December 2026
 
 - **The equalizer is much stronger.** Until now the Player turned the whole song down by as much as you boosted, so "more bass" mostly

@@ -353,13 +353,6 @@ class Queue:
         order = self._shuffled if self.shuffle else self._tracks
         return sum(t.length or 0 for t in order[self._index(self._current, order) + 1:])
 
-    def behind(self) -> list[PlayerTrack]:
-        """The songs before the current one in the order of play: the music has gone past them."""
-        if self._current is None:
-            return []
-        order = self._shuffled if self.shuffle else self._tracks
-        return order[:self._index(self._current, order)]
-
     def _index(self, track, within=None) -> int | None:
         if track is None:
             return None
