@@ -36,20 +36,23 @@ class CoverView(QWidget):
         self.setAccessibleName(name)
         self._image = QImage()
         self._scaled: tuple[tuple, QPixmap] | None = None     # (size key, picture) of the last drawing
-        self._before: QPixmap | None = None                   # the previous cover while the new one fades in (V5.2)
+        self._before: QPixmap | None = None                   # what was seen before, while the new cover fades in over it
+        self._now: QPixmap | None = None                      # the new look, whole (made once per fade and size)
         self._fade = 1.0                                      # how far the new cover has faded in (0..1)
 
     def sizeHint(self) -> QSize:
         return QSize(COVER_MIN, COVER_MIN)
 
     def set_image(self, image: QImage | None, animate: bool = False):
-        """Show this cover (None: the quiet square). ``animate``: cross-fade from what is shown now (V5.2)."""
-        before = self.picture() if animate else None
+        """Show this cover (None: the quiet square). ``animate``: go over from what is seen now (V5.2), also half-way
+        through another fade, straight into the new one (v.8.28.0: it went through the grey square under them)."""
+        before = self._seen() if animate and self.isVisible() and motion.enabled() else None
+        nothing = not self.has_image()
         self._image = image if image is not None and not image.isNull() else QImage()
         self._scaled = None
-        if animate and (before is not None or self.has_image()):
-            self._before = before
-            motion.tween(self, 'cover', 0.0, 1.0, self._faded, duration=motion.NORMAL, done=self._fade_done)
+        if before is not None and not (nothing and not self.has_image()):
+            self._before, self._now, self._fade = before, None, 0.0
+            motion.tween(self, 'cover', 0.0, 1.0, self._faded, duration=motion.COVER, done=self._fade_done, easing=motion.EVEN)
         else:
             motion.stop(self, 'cover')
             self._fade_done()
@@ -60,7 +63,7 @@ class CoverView(QWidget):
         self.update()
 
     def _fade_done(self):
-        self._before, self._fade = None, 1.0
+        self._before, self._now, self._fade = None, None, 1.0
         self.update()
 
     def has_image(self) -> bool:
@@ -84,12 +87,38 @@ class CoverView(QWidget):
             self._scaled = (key, scaled)
         return self._scaled[1]
 
+    def _seen(self, whole: bool = False) -> QPixmap:
+        """The square as it is on the screen at this moment (``whole``: as it will be when the fade is over)."""
+        square, ratio = self.square(), self.devicePixelRatioF()
+        side = max(1, round(square.width() * ratio))
+        pixmap = QPixmap(side, side)
+        pixmap.setDevicePixelRatio(ratio)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.translate(-square.topLeft())
+        (self._paint_look if whole else self._paint)(painter, square)
+        painter.end()
+        return pixmap
+
     def paintEvent(self, _event):
-        painter = QPainter(self)
+        self._paint(QPainter(self), self.square())
+
+    def _paint(self, painter: QPainter, square: QRectF):
+        if self._before is None:
+            self._paint_look(painter, square)
+            return
+        if self._now is None or self._now.width() != round(square.width() * self.devicePixelRatioF()):
+            self._now = self._seen(whole=True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawPixmap(square, self._before, QRectF(self._before.rect()))       # stays whole under the new one: no dip
+        painter.setOpacity(self._fade)
+        painter.drawPixmap(square, self._now, QRectF(self._now.rect()))
+
+    def _paint_look(self, painter: QPainter, square: QRectF):
+        """The cover, or the quiet square."""
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        square = self.square()
         picture = self.picture()
-        if picture is None or picture.width() != picture.height() or self._before is not None:
+        if picture is None or picture.width() != picture.height():
             # no cover (or a cover that is not square): a quiet square, a disc icon in its middle, no text
             blank = self._blank() if self._blank else {'fill': theme.PALETTE['surface'],
                                                        'line': theme.PALETTE['line'], 'mark': theme.PALETTE['muted']}
@@ -97,16 +126,12 @@ class CoverView(QWidget):
             painter.setPen(QPen(QColor(blank['line']), 1) if blank['line'] else Qt.PenStyle.NoPen)
             painter.setBrush(QColor(blank['fill']))
             painter.drawRoundedRect(square.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
-            if picture is None and self._before is None:
+            if picture is None:
                 side = max(16, min(64, round(square.width() * 0.4)))
                 mark = icons.line_icon('disc', blank['mark'], side)
                 if mark is not None:
                     painter.drawPixmap(QRectF(square.center().x() - side / 2, square.center().y() - side / 2, side,
                                               side), mark, QRectF(mark.rect()))
-        if self._before is not None:                         # the old cover fading out under the new one
-            painter.setOpacity(1.0 - self._fade)
-            self._draw(painter, square, self._before)
-            painter.setOpacity(self._fade)
         if picture is not None:
             self._draw(painter, square, picture)
 

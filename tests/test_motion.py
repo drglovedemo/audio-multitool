@@ -101,7 +101,8 @@ def test_nothing_moves_while_the_window_opens(qtbot, window):
 
 
 def test_1_the_cover_cross_fades_to_the_next_songs(qtbot, window):
-    view = window.tool_widgets['player'].big_cover
+    window.show_tool('player')
+    view = window.tool_widgets['player'].cover
     view.set_image(picture('#ff0000'))
     view.set_image(picture('#0000ff'), animate=True)
     animation = motion.running(view, 'cover')

@@ -75,6 +75,8 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   (v.8.13.1). What folds open is uncovered from the top (`core/unfold.py`), a folder's rows too (`core/rowfold.py`); nothing
   in it or around it is squeezed or moves back on the way (v.8.25.1). A folder's arrow: › closed, down open, a light ground
   under the mouse. The sidebar's small arrow too: down while its menu is open (`widgets.MenuArrow`, v.8.26.0).
+  Rows that join, leave or move in a list (`core/rowshift.py`, v.8.28.0): 250 ms, new ones fade in, gone ones fade out, the others
+  glide. The playing song's cover: 350 ms, even speed, the new one over the old one, never through the empty square.
   The open page's outline slides between neighbours and fades over where the way is empty (Settings, v.8.27.0).
 - **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
   `widgets.button(..., icon='add_file')`). No emoji, no unicode glyphs as icons.

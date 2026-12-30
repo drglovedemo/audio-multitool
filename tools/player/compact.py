@@ -214,7 +214,7 @@ class CompactPlayer(QWidget):
         self.seek_slider.setRange(0, int((length or 0) * 1000))
         image = tab.cover_image if track else None
         key = image.cacheKey() if image is not None and not image.isNull() else None
-        if key != self._cover_key:
+        if key != self._cover_key and not (track and tab.cover_coming):     # (being read: the old one stays till it is here)
             self._cover_key = key
             self.cover.set_image(image, animate=self.isVisible())
         for widget in (self.previous_button, self.play_button, self.next_button):

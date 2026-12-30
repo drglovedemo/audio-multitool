@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.28.0 — 30 December 2026
+
+- **The Player's list moves smoothly.** A song you add fades in, a song you take out fades away, and the others glide to their new places;
+  the same for Undo, Clear, Play next and songs you move. Songs you take out of Convert and BPM & Key do it too.
+- **Covers go softly over into the next song's.** The fade is slower and more even, no longer dips to grey on the way, and goes on from
+  what you see when you skip quickly. The small cover in the side menu showed the empty square for a moment between two songs: not any more.
+- All of it is off when Animations are off in Settings or your computer asks for less motion.
+
 ## v.8.27.0 — 30 December 2026
 
 - **Save a DJ set as a folder.** **Save set…** copies the songs, numbered in the order of the set (01 - 8A - 128 - Artist - Title), with BPM,

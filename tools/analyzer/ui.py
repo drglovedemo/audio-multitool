@@ -19,6 +19,7 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.intake import not_added, show_skipped
+from core.rowshift import shifts
 from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, fade_new_rows,
@@ -561,6 +562,7 @@ class AnalyzerTab(QWidget):
             self.job.cancel()
 
     # ----- list actions -----
+    @shifts
     def remove_selected(self):
         if self._busy:                          # the Delete key: the button is dimmed too
             return
@@ -573,6 +575,7 @@ class AnalyzerTab(QWidget):
         self.mix_bar.refresh()
         self._set_enabled()
 
+    @shifts
     def clear_list(self):
         self.mix_bar.show_all()
         self.table.clear_all()

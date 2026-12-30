@@ -24,6 +24,7 @@ from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow
 from core.foldertree import GroupItem, folder_icon
+from core.rowshift import shifts
 from core.sendto import send_files
 from core.settings import ROWS_ROOMY
 from core.toolkit import Context
@@ -671,6 +672,7 @@ class PlayerTab(QWidget):
         for group in self._folder_rows:
             group.setExpanded(group.folder in self._open_folders)
 
+    @shifts
     def _show_added(self, before, tracks):
         """Show songs just put in the queue (``before``: the list as it was). Songs that went in at the end get rows
         added after the others; songs put anywhere else (after the playing song, among a selection opened from
@@ -865,6 +867,7 @@ class PlayerTab(QWidget):
         elif item is not None:
             self.play_track(item.payload)
 
+    @shifts
     def remove_selected(self):
         rows = self._selected_indexes()
         if not rows:
@@ -964,6 +967,7 @@ class PlayerTab(QWidget):
         start = next(i for i, group in enumerate(self._folder_rows) if group is top)
         return tracks[-1].folder, {group.folder: group for group in self._folder_rows[start:]}, {}
 
+    @shifts
     def clear_list(self):
         gone = self.queue.tracks
         if gone:
@@ -1375,9 +1379,10 @@ class PlayerTab(QWidget):
         self._shown_track = track
         if not same:                            # the same song again (repeat one, Previous) keeps its cover
             self._cover_image = QImage()
+            self.cover_coming = track is not None and track.has_cover
             if track is None or not track.has_cover:
                 for view in (self.cover, self.big_cover):
-                    view.set_image(None, animate=track is not None)
+                    view.set_image(None, animate=True)
             # a cover being read: the old one stays until it arrives, then they cross-fade (V5.2, _show_cover)
         self.big_title.set_full_text(track.title if track is not None else T.NOTHING)
         self.big_artist.set_full_text(track.artist if track is not None else '')
@@ -1420,7 +1425,7 @@ class PlayerTab(QWidget):
         if track is not self.queue.current:
             return
         image = image if image is not None else QImage()
-        self._cover_image = image
+        self._cover_image, self.cover_coming = image, False
         for view in (self.cover, self.big_cover):
             view.set_image(image, animate=True)     # the old cover (or the quiet square) cross-fades to this one
         self.shown.emit()

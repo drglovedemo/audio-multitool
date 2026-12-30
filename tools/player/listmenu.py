@@ -15,6 +15,7 @@ from PySide6.QtCore import QItemSelection, QItemSelectionModel
 from PySide6.QtWidgets import QMenu
 
 from core.foldertree import GroupItem
+from core.rowshift import shifts
 from core.sendto import add_send_menu
 from core.widgets import file_manager_name, shortcut_text, show_file
 
@@ -52,6 +53,10 @@ class ListMenu:
         self.menu = QMenu(tab)
         self.send_menu = None
         self.info_window = None
+
+    @property
+    def table(self):
+        return self.tab.table
 
     # ----- the menu -----
     def show(self, point):
@@ -99,6 +104,7 @@ class ListMenu:
             self.info_window = fileinfo.show(self.tab, songs[0].path)
 
     # ----- what plays next -----
+    @shifts
     def play_next(self):
         tab = self.tab
         songs = [t for t in tab.selected_tracks() if t is not tab.queue.current]
@@ -158,6 +164,7 @@ class ListMenu:
                 if only is None or id(song) in only:
                     song.folder = row.folder if isinstance(row, GroupItem) else None
 
+    @shifts
     def move(self, step: int):
         """Move the selected rows one row up (-1) or down (+1)."""
         rows = self._chosen_rows() if self.can_move() else []
@@ -236,6 +243,7 @@ class ListMenu:
             self._on_its_own(row)
         self._take_order(order)
 
+    @shifts
     def move_to_top(self):
         rows = self._chosen_rows() if self.can_move() else []
         if not rows:
@@ -256,6 +264,7 @@ class ListMenu:
         home = row.folder.parent if isinstance(row, GroupItem) else row.payload.path.parent
         return home == parent.folder
 
+    @shifts
     def move_to(self, parent: GroupItem | None, at: int) -> bool:
         """The selected rows go before the row ``at`` of ``parent`` (None: the list itself). False if nothing changed."""
         rows = self._chosen_rows() if self.can_move() else []
@@ -355,6 +364,7 @@ class ListMenu:
         last = self.undos[-1]
         return texts.UNDO_MOVE if isinstance(last, Moved) else texts.UNDO_REMOVE.format(count=len(last.gone))
 
+    @shifts
     def undo(self):
         """Put the songs removed last back where they were. If the music stopped with them, that song waits, paused."""
         if not self.undos:

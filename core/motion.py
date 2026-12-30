@@ -1,7 +1,7 @@
 """Restrained animation (V5.2): one place for durations, the easing curve, the on/off check and small helpers.
 
 Rules (docs/design.md, "Motion"): only to remove a visible jump (something appearing, disappearing or moving);
-120-250 ms; ease-out with no overshoot or bounce; never looping or idle (one exception: the Player's level marks move
+120-250 ms (a cover 350); ease-out with no overshoot or bounce; never looping or idle (one exception: the Player's level marks move
 while a song plays, ``tools/player/levels.py``); no glow, pulse or shimmer; never what the person is dragging; never at
 start-up. An animation that is interrupted (pressing a toggle quickly twice) starts again from where the first one had
 got to and always ends in the right final state.
@@ -25,8 +25,10 @@ NORMAL = 200                    # ms: a panel or a picture
 LONG = 250                      # ms: the largest movement (a drawer)
 HOVER = 100                     # ms: a button's colours when the mouse comes or goes (redesign step 6)
 MENU = 120                      # ms: a menu or drop-down list opening: fades in and moves 4 px
+COVER = 350                     # ms: the playing song's cover going over into the next one (a large picture; v.8.28.0)
 PAGE = 160                      # ms: one page going over into the next (``blend``)
 EASING = QEasingCurve.Type.OutCubic     # fast start, gentle stop; never past the end
+EVEN = QEasingCurve.Type.InOutSine      # for a picture that only fades: with a fast start it looks like a jump
 SETTING = 'animations'          # settings key (default on)
 ENV = 'AUDIO_MULTITOOL_MOTION'  # 'off' or 'on': overrides the setting (tests)
 
@@ -53,7 +55,7 @@ def enabled() -> bool:
     return settings.current().get(SETTING) is not False and not system_reduces_motion()
 
 
-def tween(owner: QObject, key: str, start: float, end: float, step, *, duration: int = NORMAL, done=None):
+def tween(owner: QObject, key: str, start: float, end: float, step, *, duration: int = NORMAL, done=None, easing=EASING):
     """Move a number from ``start`` to ``end`` over ``duration`` ms (ease-out), calling ``step(value)`` for each frame and
     ``done()`` at the end. One per ``owner`` and ``key``: a new one stops the old one (its ``done`` is not called; the new
     one should start from where the old one got to). Without animation: ``step(end)`` and ``done()`` at once.
@@ -68,7 +70,7 @@ def tween(owner: QObject, key: str, start: float, end: float, step, *, duration:
     animation.setStartValue(float(start))
     animation.setEndValue(float(end))
     animation.setDuration(duration)
-    animation.setEasingCurve(EASING)
+    animation.setEasingCurve(easing)
     animation.valueChanged.connect(lambda value: step(float(value)))
     slot = (id(owner), key)
 
