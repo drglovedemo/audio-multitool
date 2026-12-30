@@ -155,6 +155,16 @@ def fake_start_menu(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def plain_look():
+    """No test leaves its skin or its dark look to the next ones (v.8.29.0: one did, and a test an hour later failed at GitHub)."""
+    yield
+    theme = sys.modules.get('core.theme')
+    if theme is not None and (theme.is_dark() or theme.skin().key != 'silver'):
+        theme.apply('light', skin='silver')
+        theme.plain()
+
+
+@pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
     """Every test gets its own settings file and output folder, with English chosen as the language (as after the
     first start; tests of the language step clear it) and in use."""

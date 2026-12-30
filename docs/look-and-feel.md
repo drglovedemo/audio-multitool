@@ -96,7 +96,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 
 The look has two palettes with the same role names ("Hi-fi silver" light, "Hi-fi graphite" dark), both in `core/theme.py`
 (`LIGHT`, `DARK`); `theme.PALETTE` is the live one and `theme.apply(mode)` switches it. The choice (System, Light, Dark) is
-the setting `appearance` (Settings → App → Appearance); System follows Qt's `colorSchemeChanged`. How a part stays live:
+the setting `appearance` (Settings → Look → Appearance); System follows Qt's `colorSchemeChanged`. How a part stays live:
 the app style sheet is rebuilt (`theme._restyle`, v.8.6.1: the old sheet is taken off before the new one is set, because
 changing a running app's sheet makes Qt restyle every widget once per level of boxes above it, ~10 times here, while
 off-then-on restyles it twice; 0.95 s → 0.35 s on the Windows PC; v.8.13.4: `theme._Aside` leaves out two kinds of work Qt

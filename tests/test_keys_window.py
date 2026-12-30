@@ -39,7 +39,7 @@ def test_every_shortcut_of_the_window_has_words(window):
 def test_the_list_goes_page_by_page(window):
     found = listed(window)
     assert list(found) == [texts.SHORTCUTS_EVERYWHERE, 'Download', 'Library & Tags', 'Convert', 'BPM & Key', 'Player',
-                           'Activity', 'Mini player']
+                           'Settings', 'Activity', 'Mini player']
     everywhere = found[texts.SHORTCUTS_EVERYWHERE]
     assert everywhere['Library & Tags'] == shortcut_text('Ctrl+2') and everywhere['Settings'] == shortcut_text('Ctrl+6')
     assert everywhere['Activity'] == shortcut_text('Ctrl+J') and everywhere[texts.SHORTCUTS] == 'F1'
@@ -75,7 +75,7 @@ def test_f1_opens_it_and_esc_closes_it(qtbot, window):
     window.activateWindow()
     qtbot.keyClick(window, Qt.Key.Key_F1)
     dialog = window.findChild(keys_window.ShortcutsDialog)
-    assert dialog.isVisible() and dialog.tree.topLevelItemCount() == 8
+    assert dialog.isVisible() and dialog.tree.topLevelItemCount() == 9
     assert dialog.width() <= 960 and dialog.height() <= 600
     qtbot.keyClick(dialog, Qt.Key.Key_Escape)
     qtbot.waitUntil(lambda: window.findChild(keys_window.ShortcutsDialog) is None)

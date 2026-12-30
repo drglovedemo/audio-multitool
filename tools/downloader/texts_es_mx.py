@@ -285,7 +285,7 @@ ARTWORK_OPEN_FOLDER_TIP = 'Abre la carpeta “Artwork”.'
 ARTWORK_GET = 'Obtener portadas'
 
 # ----- problems yt-dlp reports -----
-BROWSER_SETTING = 'Configuración → Usar la sesión del navegador'
+BROWSER_SETTING = 'Configuración → Archivos → Usar la sesión del navegador'
 ERRORS = {
     'rate': 'El sitio está limitando las descargas en este momento. Espera como una hora y reintenta.',
     'live': 'Está en vivo ahora, así que todavía no tiene final. Inténtalo de nuevo cuando termine la transmisión.',
@@ -307,7 +307,7 @@ ERRORS = {
     'premium': 'Necesita una suscripción de pago',
     'no_playlist': 'Esta lista no existe (quizá es privada o la borraron)',
     'disk': 'El disco está lleno. Libera espacio y reintenta.',
-    'ffmpeg': 'No se encontró FFmpeg. Instálalo en Configuración → Programas y reintenta.',
+    'ffmpeg': 'No se encontró FFmpeg. Instálalo en Configuración → Avanzado y reintenta.',
     'network': 'Falló la descarga. Revisa la conexión a internet y reintenta.',
 }
 COOKIE_ERRORS = {

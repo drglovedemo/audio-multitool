@@ -46,7 +46,7 @@ GitHub (first build): window up in 0.88 s (Windows) and 0.97 s (macOS), off-scre
 
 ## 3. External programs: not bundled, installed on first start (V7.3)
 
-ffmpeg/ffprobe, yt-dlp and deno stay separate programs (`core/proc.exe` finds them: a path set in Settings → Programs,
+ffmpeg/ffprobe, yt-dlp and deno stay separate programs (`core/proc.exe` finds them: a path set in Settings → Advanced,
 then the app's own programs folder, then PATH). Since V7.3 the app installs missing ones itself (section 3.1). Reasons for
 not bundling ffmpeg:
 - **Licence:** the usual ffmpeg builds (gyan.dev, BtbN, Homebrew's) are GPL; handing them out inside the app means
@@ -55,7 +55,7 @@ not bundling ffmpeg:
 - **Size:** +150–250 MB per system (two programs on Windows; on the Mac Homebrew's ffmpeg uses ~40 shared libraries).
 - **Updates:** a bundled ffmpeg is only updated with a new build of the app; winget/Homebrew keep it current today.
 - **Update yt-dlp** keeps working because yt-dlp is still its own program (also the app-installed one).
-  Since v.8.10.0 Download's button does what Settings → Programs → Update does (section 3.1): the app's own copy is swapped
+  Since v.8.10.0 Download's button does what Settings → Advanced → Update does (section 3.1): the app's own copy is swapped
   only after the new one was checked. `yt-dlp -U` is left for a path the user set in Settings (`docs/tools.md` 8.1).
 On a Mac, an app opened from Finder gets no Homebrew PATH; `system.add_program_dirs` already adds `/opt/homebrew/bin`
 and friends, the same as for the source version's `.app`.
@@ -63,7 +63,7 @@ and friends, the same as for the source version's `.app`.
 ### 3.1 First-time setup (`app/setup/`, V7.3)
 
 **Decided (10 December 2026):** the setup window opens at start-up *whenever* a needed program (ffmpeg +
-ffprobe, yt-dlp, deno) is missing, not only the first time; nothing missing = no window. Settings → Programs has an
+ffprobe, yt-dlp, deno) is missing, not only the first time; nothing missing = no window. Settings → Advanced has an
 Install button per missing program and Run setup again. Programs are installed per user into `programs` next to
 settings.json (no admin rights, no winget/Homebrew), not into the app's zip. English only; every text is in
 `app/setup/texts.py` so a Spanish (Mexico) translation can be added later.
@@ -76,7 +76,7 @@ hidden `.setup-…` folder inside `programs` (`core.net`: IPv6 and IPv4 race, ce
 take only the needed program out of the zip under the app's own name, `chmod 755` (Mac), check the publisher's signature
 (Mac ffmpeg), start it with its version option, then move it in (`os.rename` on Windows, `os.link` on a Mac: both refuse
 to replace a file). A failure or Cancel deletes the temporary folder and anything this install already moved in.
-**Repair and update (v.8.10.0):** Settings → Programs and the setup window offer **Reinstall** for a copy of the app's own
+**Repair and update (v.8.10.0):** Settings → Advanced and the setup window offer **Reinstall** for a copy of the app's own
 that does not start, and Settings offers **Update** for one that works. Both take the same path as an install, same sources,
 mirror and checks (`install(..., replace=True)`); the old copy is only touched after the new one was downloaded, checked and
 started: it is renamed into `.setup-old-…`, the new one moves in, then the old one is deleted. If moving in fails, it is put
@@ -143,7 +143,7 @@ changes. `app/startcheck.py` also builds the setup window and counts the trusted
 
 ### 3.2 Self-update (`app/update/`, V7.45)
 
-**Decided (11 December 2026):** an **Update** button in Settings → Updates, plus a quiet check at most
+**Decided (11 December 2026):** an **Update** button in Settings → General → Updates, plus a quiet check at most
 once a day a few seconds after start-up that shows a small note in the bottom bar. Only the packaged app updates
 itself; the source version says it is updated with git. English only; every text is in `app/update/texts.py`.
 
@@ -212,7 +212,7 @@ window and start the packaged app from it; the log says the test folder is used.
 **Tests:** `tests/test_update.py`: versions, fake release lists (newer, older, drafts, missing zips, missing checksums),
 once a day, wrong checksum, no checksum, cancel, unsafe zips, the new copy's start check (a stand-in program), the
 environment for a new copy, unwritable folders, leftovers, the helper itself on a fake app folder (swap, roll back after
-a crash, app does not close, folder in use on Windows), Settings → Updates, the bottom-bar note, Restart now and Later.
+a crash, app does not close, folder in use on Windows), Settings → General → Updates, the bottom-bar note, Restart now and Later.
 `--online` reads the real release list.
 
 ## 4. What is different inside a packaged copy

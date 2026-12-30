@@ -145,7 +145,7 @@ def test_the_programs_folder_is_next_to_the_test_settings_never_the_real_one(iso
 
 
 def test_lookup_order_is_settings_path_then_programs_folder_then_path(isolated_settings, empty_path, tmp_path):
-    with pytest.raises(ToolMissing, match='Settings → Programs'):
+    with pytest.raises(ToolMissing, match='Settings → Advanced'):
         proc.exe('ffmpeg')
     on_path = make_program(empty_path / programs.file_name('ffmpeg'))
     assert Path(proc.exe('ffmpeg')) == on_path

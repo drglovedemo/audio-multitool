@@ -1,10 +1,10 @@
-"""Every text of the app's self-update (V7.45): Settings → Updates, the bottom-bar note, the restart question, the
+"""Every text of the app's self-update (V7.45): Settings → General → Updates, the bottom-bar note, the restart question, the
 reasons an update stopped, and the log lines. English; the Spanish (Mexico) texts are in ``texts_es_mx.py``
 (``core.language``, v.8.4.0). Words in braces are filled in by the code.
 """
 from core import language
 
-# ----- Settings → Updates -----
+# ----- Settings → General → Updates -----
 GROUP_TITLE = 'Updates'
 THIS_VERSION = 'This copy: {version}'
 SOURCE_COPY = ('This copy runs from the project folder and is updated with git (git pull in that folder), not '
@@ -58,7 +58,7 @@ NOTE_AVAILABLE = 'New version {version}'              # short: the bottom bar sh
 NOTE_READY = 'Version {version} is ready'
 NOTE_UPDATED = 'Updated to {version}'
 NOTE_NOT_FINISHED = 'Update to {version} not finished'
-NOTE_TIP = 'Open Settings → Updates.'
+NOTE_TIP = 'Open Settings → General.'
 
 # ----- why an update cannot start or stopped (nothing is changed in any of these cases) -----
 NOT_WRITABLE = ('Audio Multitool cannot replace itself in {folder} ({reason}). Download the new version from the '

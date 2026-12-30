@@ -86,7 +86,7 @@ In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a co
 ## Keyboard shortcuts
 
 On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut, or press **F1** for the whole list
-(also in Settings → App → Keyboard shortcuts).
+(also in Settings → General → Keyboard shortcuts).
 
 | Keys | What it does |
 |---|---|
@@ -123,14 +123,21 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 `Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Playlists` · `DJ Sets` · `Reports`
 
+## Settings
+
+Settings opens with six sections: **General** (language, updates, keyboard shortcuts, setup), **Look** (light or dark, button layout, animations,
+skins), **Player**, **Files** (output folder, your originals, downloading), **Windows** or **Mac** (opening songs, starting and closing) and
+**Advanced** (ffmpeg and the other programs, files at once, tests). Under each name you see how things stand. Click one to open it; **All
+settings** or Esc goes back. Or type in **Find a setting** (Ctrl+F, ⌘F on a Mac): the settings that have your words appear, ready to be changed.
+
 ## Look and language
 
-**Look:** eight skins, each light or dark. **Settings → App → Skin** shows a small picture of each (Hi-fi silver, Monochrome,
-Tag desk, Playlist 98, Jukebox, Pocket synth, Two-ink print, Tracker 87); **Appearance**, below it, has System (follows Windows or macOS), Light and
+**Look:** eight skins, each light or dark. **Settings → Look → Skin** shows a small picture of each (Hi-fi silver, Monochrome,
+Tag desk, Playlist 98, Jukebox, Pocket synth, Two-ink print, Tracker 87); **Appearance**, at the top of the same section, has System (follows Windows or macOS), Light and
 Dark. Both change at once, no restart. The setup window also asks for a skin the first time the app starts.
 
 **Language:** English or Español (México). The first time the app starts, a small window asks which one you want
-(your computer's language is picked to begin with). Change it later in **Settings → App → Language**; the new language
+(your computer's language is picked to begin with). Change it later in **Settings → General → Language**; the new language
 shows after a restart (**Restart now** does it). Every page is translated: the setup window, Settings,
 updates, the sidebar, the five tools and the messages. (File-safety messages and technical log lines stay in English.)
 
@@ -144,9 +151,9 @@ its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multi
 `~/Library/Application Support/Audio Multitool/programs` on a Mac); no admin password is needed and nothing else on the
 computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Programs that are already installed (for
 example with winget or Homebrew) are used as they are. Later starts open the window only when a program is missing.
-Later: Settings → Programs → **Install** or **Run setup again** (it starts with the language again).
+Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again).
 
-**Updating (version 7.45 and later):** Settings → **Updates** → **Check for updates**. When a newer version is
+**Updating (version 7.45 and later):** Settings → General → **Updates** → **Check for updates**. When a newer version is
 published, the group shows what is new; press **Update**. The app downloads it, checks it and test-starts it in the
 background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
 update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
@@ -160,7 +167,7 @@ old folder (Windows) or app (Mac), and install the new download as above. Your s
 
 ## Browser sign-in for downloads
 
-Leave **Settings → Use sign-in from browser** set to **None** for links that do not need an account.
+Leave **Settings → Files → Use sign-in from browser** set to **None** for links that do not need an account.
 For a link that needs sign-in, first sign in to that site in the selected browser.
 
 On Windows, Brave, Chrome and Edge can lock their sign-in data while running. If the download
@@ -186,12 +193,12 @@ On Windows, if some songs from a selection arrive late, they join the queue in n
 Neither Windows nor macOS lets an app make itself the default. You set it up once in the app, then choose it yourself:
 
 **Windows**
-1. In the app: **Settings → Open audio files with Audio Multitool → Set up**. Windows' Default apps page opens.
+1. In the app: **Settings → Windows → Open audio files with Audio Multitool → Set up**. Windows' Default apps page opens.
 2. In File Explorer, right-click an audio file (for example an .mp3) → **Open with** → **Choose another app** → **Audio Multitool** → **Always**. Repeat for each file type you want (.flac, .wav…).
-3. To undo: **Settings → Remove** in the app, then pick another app in step 2.
+3. To undo: **Settings → Windows → Remove** in the app, then pick another app in step 2.
 
 **Mac**
-1. In the app: **Settings → Open audio files with Audio Multitool → Set up**. This makes **Audio Multitool.app** in the project folder again, now able to open audio files.
+1. In the app: **Settings → Mac → Open audio files with Audio Multitool → Set up**. This makes **Audio Multitool.app** in the project folder again, now able to open audio files.
 2. In Finder, select an audio file, press **⌘I** (Get Info) → **Open with** → choose **Audio Multitool** → **Change All…** → **Continue**. Repeat for each file type you want.
 3. To undo: choose another app in step 2.
 

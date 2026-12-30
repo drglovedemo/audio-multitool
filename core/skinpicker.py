@@ -1,5 +1,5 @@
 """The skin picker: a card per skin with a small drawing of the app in that skin's own colours, corners and fonts, its
-name and a few words. Used by the setup window's look step and by Settings → App → Skin. Choosing one saves it
+name and a few words. Used by the setup window's look step and by Settings → Look → Skin. Choosing one saves it
 (``skin``) and changes the whole app at once; there is no restart. Skins: ``core/skins``.
 """
 from __future__ import annotations

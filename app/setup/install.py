@@ -1,5 +1,5 @@
 """Installing ffmpeg/ffprobe, yt-dlp and deno into the app's own programs folder (V7.3). No Qt: the setup window and
-Settings → Programs run ``install`` in a background job (``app.setup.runner``).
+Settings → Advanced run ``install`` in a background job (``app.setup.runner``).
 
 For each download (``app.setup.sources``):
 1. pin the "latest" address to the exact version it leads to (same site, https only);

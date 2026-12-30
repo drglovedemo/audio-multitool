@@ -94,7 +94,7 @@ class VersionFit(QObject):
     """The version on the Settings button never touches the button's name (v.8.4.0: "Configuración" is longer than
     "Settings", and a Mac's font is wider). With room it sits as before; short of room it moves closer to the button's
     edge; still short, it hides there and the button's tooltip adds it (it is also in the window title and in
-    Settings → Updates). Measured with the open page's semi-bold, the button's border, padding and icon (theme.QSS)."""
+    Settings → General → Updates). Measured with the open page's semi-bold, the button's border, padding and icon (theme.QSS)."""
     MARGINS = (12, 6, 3)            # px from the button's right edge: as before, then closer
     GAP = 6                         # px at least between the name and the version
     TEXT_START = 3 + 9 + 4          # the button's left border and padding, and the gap after its icon
@@ -126,6 +126,7 @@ class VersionFit(QObject):
 class Navigator(QObject):
     """Sidebar buttons + stacked pages. Offers the few QTabWidget-style calls the rest of the app uses."""
     changed = Signal(int)
+    again = Signal(int)                         # the page that is already open was asked for once more (v.8.29.0)
 
     def __init__(self, stack: QStackedWidget, top: QVBoxLayout, bottom: QVBoxLayout):
         super().__init__()
@@ -268,6 +269,8 @@ class Navigator(QObject):
                 self.clear_stale_hover()
                 self.changed.emit(index)
             self.place_marker(slide=moves)
+            if not switched:
+                self.again.emit(index)
 
     def clear_stale_hover(self):
         """A button the mouse is no longer on must not keep its grey hover look (v.8.5.2): when the page changes fast,
@@ -483,7 +486,7 @@ class MainWindow(QMainWindow):
         titlebar.install(self, self.title_bar, (brand_area,))
         self.placement = placement.Placement(self, self.settings, MINIMUM_SIZE)
         self.placement.restore()
-        # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
+        # Settings → Look → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
         self.popup = MessagePopup(central)
         self.popup.activity.connect(self.open_drawer)
         self.bottom_bar.announced.connect(self._pop_up_message)
@@ -495,6 +498,7 @@ class MainWindow(QMainWindow):
         self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')
         self.tabs.before_open = self._build_at
+        self.tabs.again.connect(self._page_again)
         self.load_tools()
         startlog.note('tools loaded')
         # Settings waits too in a lazy start (v.8.13.4): nobody sees it yet, and it is the biggest page (``settings_page``)
@@ -749,7 +753,7 @@ class MainWindow(QMainWindow):
         self.popup.button.setToolTip(self.bottom_bar.button.toolTip())
 
     def show_shortcuts(self):
-        """F1, or Settings → App (v.8.10.0): every keyboard shortcut, page by page."""
+        """F1, or Settings → General (v.8.10.0): every keyboard shortcut, page by page."""
         keys_window.show(self)
 
     # ----- status bar or pop-up messages (redesign step 4) -----
@@ -757,7 +761,7 @@ class MainWindow(QMainWindow):
         return self.ctx.settings.get(settings.STATUS_BAR) is not False
 
     def apply_status_bar(self):
-        """Show or hide the bottom bar (Settings → App → Status bar); with it shown, no pop-up is needed."""
+        """Show or hide the bottom bar (Settings → Look → Status bar); with it shown, no pop-up is needed."""
         on = self.status_bar_on()
         self.bottom_bar.setVisible(on)
         if on:
@@ -1163,8 +1167,13 @@ class MainWindow(QMainWindow):
             self.popup.show_message(f'{note}. {update_texts.NOTE_TIP}')
         self._popped_note = note
 
+    def _page_again(self, _index: int):
+        """Settings clicked while a section of it is open: back to its overview."""
+        if self._settings_page is not None and self.stack.currentWidget() is self._settings_page and self._settings_page.isVisible():
+            self._settings_page.overview.home()
+
     def show_updates(self):
-        """Settings → Updates (the bottom bar's update note)."""
+        """Settings → General → Updates (the bottom bar's update note)."""
         self.bring_forward()
         self.show_tool('settings')
         self.settings_page.show_updates()

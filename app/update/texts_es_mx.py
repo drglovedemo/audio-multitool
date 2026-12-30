@@ -2,7 +2,7 @@
 docs/translation.md.
 """
 
-# ----- Settings → Updates -----
+# ----- Settings → General → Updates -----
 GROUP_TITLE = 'Actualizaciones'
 THIS_VERSION = 'Esta copia: {version}'
 SOURCE_COPY = ('Esta copia se ejecuta desde la carpeta del proyecto y se actualiza con git (git pull en esa carpeta), '
@@ -57,7 +57,7 @@ NOTE_AVAILABLE = 'Nueva versión {version}'
 NOTE_READY = 'La versión {version} está lista'
 NOTE_UPDATED = 'Actualizado a {version}'
 NOTE_NOT_FINISHED = 'Actualización a {version} sin terminar'
-NOTE_TIP = 'Abre Configuración → Actualizaciones.'
+NOTE_TIP = 'Abre Configuración → General.'
 
 # ----- why an update cannot start or stopped -----
 NOT_WRITABLE = ('Audio Multitool no puede reemplazarse a sí mismo en {folder} ({reason}). Mejor descarga la versión '

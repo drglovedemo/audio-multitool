@@ -1,5 +1,5 @@
 """Every text of the program setup (V7.3): the setup window (with its language step, v.8.4.0), the Install buttons in
-Settings → Programs, the installer's messages and log lines. English; the Spanish (Mexico) texts are in
+Settings → Advanced, the installer's messages and log lines. English; the Spanish (Mexico) texts are in
 ``texts_es_mx.py`` (``core.language``). Words in braces are filled in by the code.
 """
 from core import language
@@ -7,15 +7,15 @@ from core.language import Plural
 
 # ----- the setup window's first step: the language (v.8.4.0); the choices are written in their own language -----
 LANGUAGE_TITLE = 'Language'
-LANGUAGE_INTRO = 'Choose the language for Audio Multitool. You can change it later in Settings → App.'
+LANGUAGE_INTRO = 'Choose the language for Audio Multitool. You can change it later in Settings → General.'
 
 # ----- its second step: the skin (v.8.9.0; the cards: core/skinpicker.py) -----
 LOOK_TITLE = 'Choose a skin'
-LOOK_INTRO = 'Pick how Audio Multitool looks. You can change it later in Settings → App.'
+LOOK_INTRO = 'Pick how Audio Multitool looks. You can change it later in Settings → Look.'
 
 # ----- its third step: the button layout (v.8.24.0); the names are those of Settings (app/texts.py) -----
 LAYOUT_TITLE = 'Choose a button layout'
-LAYOUT_INTRO = 'Pick where the buttons stand on every page. In Settings → Button layout each page can have its own.'
+LAYOUT_INTRO = 'Pick where the buttons stand on every page. In Settings → Look each page can have its own.'
 LAYOUT_NOTES = {'classic': 'Buttons over and under the list.', 'top': 'All buttons in one bar at the top.',
                 'side': 'All buttons in a column beside the list.',
                 'minimal': 'Only the main ones. The rest is in the “…” menu.'}
@@ -79,7 +79,7 @@ STATUS_CHECKING = 'Checking the download…'
 STATUS_TESTING = 'Testing {program}…'
 STATUS_PLACING = 'Installing…'
 
-# ----- Settings → Programs -----
+# ----- Settings → Advanced -----
 RUN_SETUP_AGAIN = 'Run setup again'
 RUN_SETUP_AGAIN_TIP = 'Choose the language, the skin, the button layout and the options, see which programs are found and install the missing ones.'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
@@ -93,10 +93,10 @@ DENO_VERSION = '{version} · helps yt-dlp with YouTube'
 DENO_FOUND = 'deno found (helps yt-dlp with YouTube)'
 DENO_MISSING_INSTALL = 'deno not found: YouTube downloads may fail. Press Install.'
 DENO_MISSING_MANUAL = 'deno not found: YouTube downloads may fail. Install it with: {command}'
-BAR_MISSING = Plural('Missing: {names}. Install it in Settings → Programs.',
-                     'Missing: {names}. Install them in Settings → Programs.')   # count = how many are missing
-BAR_BROKEN = Plural('{names} does not start. Install it again in Settings → Programs.',
-                    '{names} do not start. Install them again in Settings → Programs.')   # count = how many (v.8.10.0)
+BAR_MISSING = Plural('Missing: {names}. Install it in Settings → Advanced.',
+                     'Missing: {names}. Install them in Settings → Advanced.')   # count = how many are missing
+BAR_BROKEN = Plural('{names} does not start. Install it again in Settings → Advanced.',
+                    '{names} do not start. Install them again in Settings → Advanced.')   # count = how many (v.8.10.0)
 
 # ----- why an install failed (nothing is left behind in any of these cases) -----
 NOT_HERE = 'Audio Multitool cannot install {unit} on this computer. {manual}'

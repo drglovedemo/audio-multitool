@@ -34,7 +34,7 @@ IDLE, CHECKING, CURRENT, AVAILABLE, FAILED, RUNNING, READY = (
 
 
 class Updates(QObject):
-    """``changed``: anything Settings → Updates shows; ``note_changed``: the bottom-bar note; ``ready``: an update is
+    """``changed``: anything Settings → General → Updates shows; ``note_changed``: the bottom-bar note; ``ready``: an update is
     downloaded and tested (ask to restart); ``restart_wanted``: "Restart now" was chosen (the window closes)."""
     changed = Signal()
     note_changed = Signal()

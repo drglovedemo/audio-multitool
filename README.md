@@ -49,7 +49,7 @@ Get the zip for your computer from the **[latest release](https://github.com/drg
    **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (macOS 14 or older: right-click the app → **Open**.)
 
 **The first start** asks for your language and your look, and installs the three free programs it needs (ffmpeg, yt-dlp and Deno)
-with one click. **Updates** come from inside the app: Settings → Updates.
+with one click. **Updates** come from inside the app: Settings → General → Updates.
 
 ## More
 

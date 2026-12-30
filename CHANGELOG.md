@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.29.0 — 30 December 2026
+
+- **Settings is tidy now.** It opens with an overview of six sections (General, Look, Player, Files, Windows or Mac, Advanced), and each says in a
+  few words how things stand in it. Click one to open it; **All settings**, Esc or another click on Settings in the side menu brings you back.
+- **Find a setting:** type a word, also "dark mode" or "cookies", and the settings that fit appear, ready to change right there. Ctrl+F
+  (⌘F on a Mac) goes to the search.
+- Nothing was removed and your settings stay as they are. The programs (ffmpeg, yt-dlp) are under Advanced; if one is missing, the overview says so in
+  red. The button layout is one row now, which opens to choose for each page. "Run setup again" is under General.
+
 ## v.8.28.0 — 30 December 2026
 
 - **The Player's list moves smoothly.** A song you add fades in, a song you take out fades away, and the others glide to their new places;

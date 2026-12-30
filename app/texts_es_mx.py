@@ -31,11 +31,38 @@ START_FIX_OTHER = ('Ábrela una vez más. Si vuelve a fallar, quizá la causa se
 START_LOG = 'Los detalles, para mostrárselos a quien te ayude con la app, están en:\n\n{log}'
 
 # ===== the Settings page =====
+GROUP_GENERAL = 'General'
+GROUP_LOOK = 'Aspecto'
+GROUP_PLAYER = 'Reproductor'
 GROUP_FILES = 'Archivos'
-GROUP_PROGRAMS = 'Programas'
 GROUP_DOWNLOADS = 'Descargas'
-GROUP_APP = 'Aplicación'
+GROUP_WINDOWS = 'Windows'
+GROUP_MAC = 'Mac'
+GROUP_COMPUTER = 'Esta computadora'
+GROUP_OPENING = 'Abrir canciones'
+GROUP_STARTING = 'Iniciar y cerrar'
 GROUP_ADVANCED = 'Avanzado'
+ALL_SETTINGS = 'Toda la configuración'
+APPEARANCE_NOW = {'system': 'como tu computadora', 'light': 'siempre claro', 'dark': 'siempre oscuro'}
+ANIMATIONS_NOW = {True: 'con animaciones', False: 'sin animaciones'}
+COVER_PLACE_NOW = {'left': 'Portada a la izquierda', 'centre': 'Portada al centro', 'right': 'Portada a la derecha'}
+REOPEN_LIST_NOW = {True: 'vuelve a abrir tu última lista', False: 'empieza con la lista vacía'}
+SAVE_ORIGINALS_NOW = {True: 'los cambios de etiquetas van a tus archivos originales', False: 'los cambios de etiquetas se guardan en copias'}
+RIGHT_CLICK_NOW = 'en el menú del clic derecho'
+START_MENU_NOW = 'en el menú Inicio'
+START_NOW = 'se inicia con Windows'
+TRAY_NOW = 'sigue funcionando al cerrarla'
+COMPUTER_NOW = 'abrir canciones, iniciar y cerrar'
+FIND_SETTING = 'Buscar un ajuste'
+FIND_SETTING_TIP = 'Escribe cualquier palabra de un ajuste, por ejemplo portada o carpeta ({keys})'
+FIND_SETTING_CLEAR = 'Borrar la búsqueda'
+FIND_SETTING_NONE = 'Ningún ajuste tiene “{text}”. Prueba con otra palabra, o con menos.'
+FIND_WORDS = {
+    'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar',
+    'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
+    'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium',
+    'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
+    'programs': 'instalar actualizar descargar ruta'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
@@ -122,9 +149,9 @@ LAYOUT_PAGES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 
                 'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
 LAYOUT_ALL = 'Usar en todas las páginas'
 LAYOUT_DIFFERENT = 'Distintas'
-LAYOUT_ALL_SAME = 'Todas las páginas de abajo tienen esta distribución.'
-LAYOUT_ALL_DIFFERENT = 'Las páginas de abajo tienen distribuciones distintas. Elige una aquí para usarla en todas.'
-LAYOUT_ALL_WITHOUT = 'Todas las páginas de abajo, pero Clásica en {pages}: tiene demasiados botones para una barra.'
+LAYOUT_ALL_SAME = 'Dónde van los botones. Todas las páginas tienen esta distribución; abre la fila para elegir en cada una.'
+LAYOUT_ALL_DIFFERENT = 'Dónde van los botones. Las páginas tienen distribuciones distintas; elige una aquí para usarla en todas.'
+LAYOUT_ALL_WITHOUT = 'Todas las páginas, pero Clásica en {pages}: tiene demasiados botones para una barra.'
 LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'bottom': 'Barra inferior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
 LAYOUT_NOTES = {
     'classic': 'Los botones para agregar arriba de la lista; las demás acciones y el botón principal, abajo.',

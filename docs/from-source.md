@@ -29,7 +29,7 @@ For everyone who wants to change the code or use the command-line tools. The rea
    .\.venv\Scripts\python.exe -m app.shortcut --desktop
    ```
    Double-click **Audio Multitool.lnk** in the project folder or on the Desktop. This shortcut uses the private environment; double-clicking `run.pyw` directly may use a different Python. If you move or rename the project folder or recreate `.venv`, run the shortcut command again.
-5. Check everything works: in the app, Settings → Advanced → Run tests. Settings → Programs lets you choose program locations if they were not found automatically.
+5. Check everything works: in the app, Settings → Advanced → Run tests. Settings → Advanced lets you choose program locations if they were not found automatically.
 
 To start with the console visible (to see errors), run this from the project folder:
 

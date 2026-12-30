@@ -1,4 +1,4 @@
-"""Keyboard shortcuts (v.8.10.0): the window F1 and Settings → App open, a list of every shortcut, page by page.
+"""Keyboard shortcuts (v.8.10.0): the window F1 and Settings → General open, a list of every shortcut, page by page.
 
 Nothing is written down twice: the list is read from the window's own shortcuts, whose words ``core.widgets.add_shortcut``
 keeps (``what``, or the name of the button that shows them). A new shortcut is in the list by itself.

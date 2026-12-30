@@ -30,6 +30,9 @@ SAME_IN_SPANISH = {
     "tools.player.texts.HOURS",
     "core.texts.SKIN_NAMES['playlist']",      # Playlist 98: a name
     "core.texts.SKIN_NAMES['tracker']",       # Tracker 87: a name
+    'app.texts.GROUP_GENERAL',              # General, and two names
+    'app.texts.GROUP_WINDOWS',
+    'app.texts.GROUP_MAC',
     'core.texts.FINDER',                    # the Mac's file manager is called Finder in Spanish too
     'core.texts.MISSING_FILE',              # only the file's name in quotes
     "app.setup.texts.UNIT_NAMES['yt-dlp']",
@@ -210,9 +213,8 @@ def test_the_saved_language_is_used_at_the_next_start(qtbot, qapp, isolated_sett
         win.show_tool('settings')
         assert win.page_title.text() == 'Configuración'
         page = win.settings_page
-        assert [group.heading.text() for group in page.groups.values()] == \
-            ['Archivos', 'Programas', 'Descargas', 'Aplicación', 'Distribución de los botones',
-             'Avanzado']
+        titles = [section.title for section in page.overview.sections.values()]
+        assert titles[:4] == ['General', 'Aspecto', 'Reproductor', 'Archivos'] and titles[5] == 'Avanzado'
         assert page.language.currentData() == language.SPANISH and page.language_restart.isHidden()
     finally:
         if translator is not None:
@@ -324,7 +326,7 @@ def test_settings_language_saves_the_choice_and_offers_a_restart(qtbot, isolated
     win = window()
     win.show()
     page = win.settings_page
-    row = page.groups['App'].rows[0]
+    row = page.language_row
     assert row.title.text() == 'Language' and page.language.count() == 2
     assert [page.language.itemText(i) for i in range(2)] == ['English', 'Español (México)']
     page.language.setCurrentIndex(page.language.findData(language.SPANISH))

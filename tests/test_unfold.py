@@ -62,6 +62,9 @@ def test_nothing_jumps_while_it_opens_or_closes(qtbot, window, moving, what):
         page = window.settings_page
         window.show_tool('settings')
         row = getattr(page, what)
+        page.overview.go_to(row)
+        page.overview.scroll.verticalScrollBar().setValue(0)
+        motion.stop(page.overview.scroll, 'page')
         toggle, inside, held = row.toggle, row.body, (row, 'reveal')
     elif what == 'more':
         page = window.tool_widgets['downloader']

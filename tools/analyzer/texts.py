@@ -240,7 +240,7 @@ SAVE_TAGS = 'Save to tags'
 SAVE_TAGS_COUNT = 'Save to tags ({count})'
 SAVE_TAGS_TIP = ('Write the BPM and key into the songs’ tags, where DJ programs and Library & Tags read them: the selected '
                  'songs, or all with a result. Shows first what will be written.')
-# The same in a narrow "Top bar" (Settings → Button layout), beside an icon; the full words are then in the tooltip
+# The same in a narrow "Top bar" (Settings → Look → Button layout), beside an icon; the full words are then in the tooltip
 COPY_SHORT, SAVE_SHORT, SAVE_PLAYLIST_SHORT, SAVE_TAGS_SHORT = 'Copy', 'CSV', 'Playlist…', 'Tags'
 COUNT_SUFFIX = ' ({count})'
 CANCEL = 'Cancel'

@@ -5,15 +5,15 @@ from core.language import Plural
 
 # ----- the language step -----
 LANGUAGE_TITLE = 'Idioma'
-LANGUAGE_INTRO = 'Elige el idioma de Audio Multitool. Puedes cambiarlo después en Configuración → Aplicación.'
+LANGUAGE_INTRO = 'Elige el idioma de Audio Multitool. Puedes cambiarlo después en Configuración → General.'
 
 # ----- its second step: the skin (v.8.9.0; the cards: core/skinpicker.py) -----
 LOOK_TITLE = 'Elige un tema'
-LOOK_INTRO = 'Elige cómo se ve Audio Multitool. Puedes cambiarlo después en Configuración → Aplicación.'
+LOOK_INTRO = 'Elige cómo se ve Audio Multitool. Puedes cambiarlo después en Configuración → Aspecto.'
 
 # ----- its third step: the button layout (v.8.24.0); the names are those of Settings (app/texts.py) -----
 LAYOUT_TITLE = 'Elige dónde van los botones'
-LAYOUT_INTRO = ('Elige dónde van los botones en todas las páginas. En Configuración → Distribución de los botones cada página '
+LAYOUT_INTRO = ('Elige dónde van los botones en todas las páginas. En Configuración → Aspecto cada página '
                 'puede tener la suya.')
 LAYOUT_NOTES = {'classic': 'Botones arriba y abajo de la lista.', 'top': 'Todos los botones en una barra arriba.',
                 'side': 'Todos los botones en una columna junto a la lista.',
@@ -78,7 +78,7 @@ STATUS_CHECKING = 'Revisando la descarga…'
 STATUS_TESTING = 'Probando {program}…'
 STATUS_PLACING = 'Instalando…'
 
-# ----- Settings → Programs -----
+# ----- Settings → Advanced -----
 RUN_SETUP_AGAIN = 'Repetir la configuración inicial'
 RUN_SETUP_AGAIN_TIP = 'Elige el idioma, el tema, dónde van los botones y las opciones, mira qué programas se encontraron e instala los que faltan.'
 INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia de la app.'
@@ -92,10 +92,10 @@ DENO_VERSION = '{version} · ayuda a yt-dlp con YouTube'
 DENO_FOUND = 'deno encontrado (ayuda a yt-dlp con YouTube)'
 DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'
 DENO_MISSING_MANUAL = 'deno no encontrado: las descargas de YouTube pueden fallar. Instálalo con: {command}'
-BAR_MISSING = Plural('Falta: {names}. Instálalo en Configuración → Programas.',
-                     'Faltan: {names}. Instálalos en Configuración → Programas.')
-BAR_BROKEN = Plural('{names} no arranca. Instálalo de nuevo en Configuración → Programas.',
-                    '{names} no arrancan. Instálalos de nuevo en Configuración → Programas.')
+BAR_MISSING = Plural('Falta: {names}. Instálalo en Configuración → Avanzado.',
+                     'Faltan: {names}. Instálalos en Configuración → Avanzado.')
+BAR_BROKEN = Plural('{names} no arranca. Instálalo de nuevo en Configuración → Avanzado.',
+                    '{names} no arrancan. Instálalos de nuevo en Configuración → Avanzado.')
 
 # ----- why an install failed -----
 NOT_HERE = 'Audio Multitool no puede instalar {unit} en esta computadora. {manual}'

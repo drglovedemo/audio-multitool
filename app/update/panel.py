@@ -1,4 +1,4 @@
-"""Settings → Updates (V7.45) and the restart question. Shows ``runner.Updates``; does no work itself."""
+"""Settings → General → Updates (V7.45) and the restart question. Shows ``runner.Updates``; does no work itself."""
 from __future__ import annotations
 
 from PySide6.QtCore import QUrl
@@ -20,7 +20,7 @@ def open_releases_page():
 
 
 class UpdatesBox(SettingRow):
-    """Settings → App → Updates (a settings row since redesign step 4): version, Check for updates, and once a newer
+    """Settings → General → Updates (a settings row since redesign step 4): version, Check for updates, and once a newer
     version is found: its notes and Update (Cancel while it runs, Restart now once it is ready) under the row. The
     source version only says it is updated with git."""
 
@@ -124,7 +124,7 @@ class UpdatesBox(SettingRow):
 
 def ask_restart(parent, updates: runner.Updates) -> QMessageBox:
     """"Restart to finish the update?" It does not wait (the window keeps working); Later leaves Restart now in
-    Settings → Updates."""
+    Settings → General → Updates."""
     version = updates.prepared.release.version if updates.prepared else ''
     box = QMessageBox(QMessageBox.Icon.Question, texts.RESTART_TITLE,
                       texts.RESTART_QUESTION.format(version=version, old=__version__), parent=parent)

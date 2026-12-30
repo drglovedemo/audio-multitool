@@ -1,4 +1,4 @@
-"""First-time setup and Settings → Programs installs (V7.3): finds which of ffmpeg/ffprobe, yt-dlp and deno are
+"""First-time setup and Settings → Advanced installs (V7.3): finds which of ffmpeg/ffprobe, yt-dlp and deno are
 missing and installs them per user into the app's own programs folder (``core.programs``), from their official
 publishers.
 

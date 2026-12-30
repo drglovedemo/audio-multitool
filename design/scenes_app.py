@@ -17,7 +17,7 @@ NEWER = f'{_major}.{_minor + 1}.0'      # the 'available update' in the pictures
 FAKE_REPORT = {
     'ffmpeg': (True, 'ffmpeg version 7.1-full_build-www.gyan.dev Copyright (c) 2000-2024'),
     'ffprobe': (True, 'ffprobe version 7.1-full_build-www.gyan.dev'),
-    'yt-dlp': (False, 'yt-dlp was not found. Install it in Settings → Programs, or set its full path there.'),
+    'yt-dlp': (False, 'yt-dlp was not found. Install it in Settings → Advanced, or set its full path there.'),
     'deno': (False, ''),
 }
 ALL_FOUND = {'ffmpeg': (True, 'ffmpeg version 7.1'), 'ffprobe': (True, 'ffprobe version 7.1'),
@@ -76,6 +76,7 @@ def _reset(window):
     page._checked_once = True
     for row in (page.programs_row, page.created_row, page.tests_row):
         row.set_open(False)
+    page.overview.home()
     page.scroll.verticalScrollBar().setValue(0)
 
 
@@ -91,11 +92,24 @@ def settings_top(window, temp):
     _settings(window, ALL_FOUND)
 
 
-def settings_start(window, temp):
-    """The rows about starting, closing and the Player (v.8.10.0)."""
-    page = _settings(window, ALL_FOUND)
-    _settle()
-    page.scroll.ensureWidgetVisible(page.media_keys, 0, 120)
+def _section(key):
+    def scene(window, temp):
+        """One section of Settings (v.8.29.0)."""
+        _settings(window, ALL_FOUND).overview.open(key)
+    return scene
+
+
+settings_general, settings_look, settings_player, settings_files, settings_computer = (
+    _section(key) for key in ('general', 'look', 'player', 'files', 'computer'))
+
+
+def settings_search(window, temp):
+    """Settings with something typed in the search."""
+    _settings(window, ALL_FOUND).overview.box.setText('cover')
+
+
+def settings_search_none(window, temp):
+    _settings(window, ALL_FOUND).overview.box.setText('karaoke')
 
 
 def settings_folded(window, temp):
@@ -114,8 +128,8 @@ def settings_folded(window, temp):
         for c, value in enumerate(values):
             page.table.setItem(r, c, QTableWidgetItem(value))
     page.created_count.setText(f'{len(rows)} files')
+    page.overview.go_to(page.created_row)
     _settle()
-    page.scroll.verticalScrollBar().setValue(60)
 
 
 def settings_missing(window, temp):
@@ -127,8 +141,8 @@ def settings_missing(window, temp):
     from core.widgets import set_role
     set_role(page.output_note, 'error')
     page.output_note.setVisible(True)
+    page.overview.go_to(page.program_rows['deno'])
     _settle()
-    page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 40)
 
 
 def settings_start(window, temp):
@@ -142,8 +156,8 @@ def settings_start(window, temp):
     page.start_note.setText(texts.START_SWITCHED_OFF)
     set_role(page.start_note, 'warning')
     page.start_note.setVisible(True)
+    page.overview.go_to(page.start_note)
     _settle()
-    page.scroll.ensureWidgetVisible(page.start_note, 0, 80)
 
 
 def settings_programs(window, temp):
@@ -156,8 +170,8 @@ def settings_programs(window, temp):
         path.chmod(0o755)
     page = _settings(window, {**ALL_FOUND, 'yt-dlp': (True, '2025.10.22'),
                               'deno': (False, 'Cannot start deno.exe: the file is damaged and cannot be opened')})
+    page.overview.go_to(page.program_rows['deno'])
     _settle()
-    page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 60)
 
 
 def settings_advanced(window, temp):
@@ -175,8 +189,8 @@ def settings_advanced(window, temp):
                                        '- Convert can keep the folder structure.', 'x.zip', '', 1, 'a', '')
     updates.state, updates.message, updates.message_role = runner.AVAILABLE, f'Version {NEWER} is available.', 'ok'
     updates.changed.emit()
+    page.overview.go_to(page.tests_row)
     _settle()
-    page.scroll.verticalScrollBar().setValue(page.scroll.verticalScrollBar().maximum())
 
 
 def update_running(window, temp):
@@ -189,8 +203,8 @@ def update_running(window, temp):
     job = _jobs(window, [(f'Update to {NEWER}', 'Updates', 'RUNNING', 42, 'Downloading: 38 of 91 MB')])[0]
     updates.job, updates.state = job, runner.RUNNING
     updates.changed.emit()
+    page.overview.go_to(page.updates_box)
     _settle()
-    page.scroll.ensureWidgetVisible(page.updates_box)
     return page.updates_box.parentWidget()
 
 
@@ -379,19 +393,10 @@ def setup_layout(window, temp):
 
 
 def settings_skins(window, temp):
-    """Settings scrolled to the skin cards."""
+    """Settings, the skin cards."""
     page = _settings(window, ALL_FOUND)
+    page.overview.go_to(page.skins)
     _settle()
-    from PySide6.QtWidgets import QScrollArea
-    area = page.findChild(QScrollArea) or next(w for w in _parents(page.skins) if isinstance(w, QScrollArea))
-    area.ensureWidgetVisible(page.skins, 0, 90)
-    _settle()
-
-
-def _parents(widget):
-    while widget is not None:
-        widget = widget.parentWidget()
-        yield widget
 
 
 def setup_programs(window, temp):
@@ -498,7 +503,13 @@ def shortcuts(window, temp):
 
 SCENES = {
     'app-settings-top': settings_top,
-    'app-settings-start': settings_start,
+    'app-settings-general': settings_general,
+    'app-settings-look': settings_look,
+    'app-settings-player': settings_player,
+    'app-settings-files': settings_files,
+    'app-settings-computer': settings_computer,
+    'app-settings-search': settings_search,
+    'app-settings-search-none': settings_search_none,
     'app-settings-folded': settings_folded,
     'app-settings-missing': settings_missing,
     'app-settings-start': settings_start,
