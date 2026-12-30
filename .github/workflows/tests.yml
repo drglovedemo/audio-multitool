@@ -5,7 +5,14 @@ name: Tests
 
 on:
   pull_request:
+  # By hand: gh workflow run Tests --ref <branch> -f where=getmac    (only the Mac's tests, on a rented Mac: GetMac)
   workflow_dispatch:
+    inputs:
+      where:
+        description: GitHub's own machines (Windows and Mac), or only the Mac tests on GetMac
+        type: choice
+        options: [github, getmac]
+        default: github
 
 # Least access: these jobs only read the code (artifact uploads use their own runtime token, not this one).
 # Nothing here publishes a release or pushes: releases are made by hand with packager/release.py.
@@ -21,10 +28,11 @@ jobs:
   tests:
     name: Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.where == 'getmac' && '["getmac"]' || '["windows-latest", "macos-latest"]') }}
     env:
       QT_QPA_PLATFORM: offscreen          # no screen on the test machines
       PYTHONUTF8: '1'
@@ -63,7 +71,13 @@ jobs:
           New-ItemProperty $key DumpFolder -Value "$env:RUNNER_TEMP\dumps" -PropertyType ExpandString -Force | Out-Null
           New-ItemProperty $key DumpType -Value 2 -PropertyType DWord -Force | Out-Null
 
+      - name: Run tests in parts (GetMac)
+        if: matrix.os == 'getmac'
+        # (its jobs start without TMPDIR, which every program on a real Mac has: the app finds its running copy there)
+        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" python packager/run_tests.py --parts 3
+
       - name: Run tests
+        if: matrix.os != 'getmac'
         shell: pwsh                         # the same on both systems; the runner itself shows every crash code as 1
         run: |
           python -m pytest -q
