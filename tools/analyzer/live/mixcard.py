@@ -23,7 +23,7 @@ from .mixtiles import MixTiles
 SMALL_WIDTH = 432               # px
 PAD, GAP, HEAD, KEY = 14, 10, 28, 28
 NARROW = 480                    # px inside: with less the keys stand under the length
-WORDS_SMALL, WORDS_WIDE = 52, 36        # px: three lines of words, or two
+LINES_SMALL, LINES_WIDE = 3, 2          # lines of words there is always room for
 PICTURE, PICTURE_LEAST = 118, 60        # px without its ruler: in a low list it is lower
 
 
@@ -131,7 +131,7 @@ class MixCard(QFrame):
         tiles = mixtiles.height_for(inside, wide)
         places['tiles'] = QRectF(PAD, y, inside, tiles)
         y += tiles + GAP
-        words = WORDS_WIDE if wide else WORDS_SMALL
+        words = max((LINES_WIDE if wide else LINES_SMALL) * self.words.fontMetrics().lineSpacing() + 2, self.words.heightForWidth(int(inside)))
         under = LENGTH_HEIGHT + (0 if inside >= NARROW else GAP + KEY)
         picture = self._picture(y + RULER + GAP - 2 + words + GAP - 2 + under + PAD - 2) + RULER if wide else 0
         places['picture'] = QRectF(PAD, y, inside, picture)
