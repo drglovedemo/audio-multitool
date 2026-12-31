@@ -228,6 +228,21 @@ class SetList:
         self.songs, self.aside = new(self.songs), new(self.aside)
         self._undos = [(what, new(songs), new(aside)) for what, songs, aside in self._undos]
 
+    def new_results(self, results: dict[Path, logic.Result]) -> bool:
+        """Songs were analyzed again, or somebody put them right. A speed chosen in this set stays, unless the new one was chosen as well."""
+        facts = {}
+        for one in self.everything():
+            found = results.get(one.path)
+            if found is None or found == one.found or not one.can_be_placed or not logic.can_mix(found):
+                continue
+            times = 1
+            if one.decided and not found.bpm_chosen:
+                times = min((0.5, 1, 2), key=lambda times: abs(found.bpm * times - one.result.bpm))
+            facts[one.id] = {'found': found, 'times': times}
+        if facts:
+            self.know(facts)
+        return bool(facts)
+
     # ----- a better song for a place -----
     def better_for(self, number: int, others: Iterable[SetSong] = ()) -> list[Better]:
         """Songs that make the whole set better at this song's place, best first: from the set (they change places; a

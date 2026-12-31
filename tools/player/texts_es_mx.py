@@ -270,3 +270,7 @@ TOUR_TITLE = 'Reproductor'
 TOUR_TEXT = 'Reproduce canciones y el sonido de los videos. Empieza con “{add}”.'
 TOUR_FIRST_TITLE = 'Empieza aquí'
 TOUR_FIRST_TEXT = 'En el Reproductor, presiona “{add}” y elige una carpeta con canciones.'
+
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER_QUEUE, EXPLORER_QUEUE_ALONE = 'Agregar a la cola', 'Agregar a la cola de Audio Multitool'
+EXPLORER_PLAY, EXPLORER_PLAY_ALONE = 'Reproducir', 'Reproducir con Audio Multitool'

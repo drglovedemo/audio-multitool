@@ -16,7 +16,7 @@ from core import language, programs
 from core.language import Plural
 
 # Every texts module translated so far (docs/translation.md lists the ones still to come).
-TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts', 'app.tour.texts',
+TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.openwith.texts', 'app.moving.texts', 'app.update.texts', 'app.tour.texts',
                 'tools.downloader.texts', 'tools.library.texts', 'tools.converter.texts',
                 'tools.analyzer.texts', 'tools.player.texts', 'tools.player.mini_texts']
 
@@ -270,6 +270,59 @@ def test_first_start_without_a_language_shows_the_language_step_first(qtbot, iso
     page = win.settings_page
     assert page.language.currentData() == language.SPANISH and not page.language_restart.isHidden()
     assert win.offer_setup() is None                              # chosen now, and nothing is missing
+
+
+def answer_first_language(qtbot, code: str | None):
+    """The person at the first window: picks a language and presses Continue, or (None) closes it."""
+    from PySide6.QtCore import QTimer
+
+    def act():
+        window = QApplication.activeModalWidget()
+        if code is None:
+            window.close()
+            return
+        window.choice.set_value(code)
+        window.go_on.click()
+    QTimer.singleShot(50, act)
+
+
+@pytest.mark.parametrize('computer, chosen, first_page', [
+    (language.ENGLISH, language.SPANISH, 'Reproductor'), (language.SPANISH, language.ENGLISH, 'Player'),
+    (language.SPANISH, language.SPANISH, 'Reproductor')])
+def test_the_first_start_asks_before_the_window_so_nothing_needs_a_restart(qtbot, qapp, isolated_settings, window, monkeypatch, computer, chosen,
+                                                                          first_page):
+    """v.8.42.0: the whole app is in the language chosen in setup, also the parts built first."""
+    from app.main import first_language
+    isolated_settings.set(language.SETTING, None)
+    monkeypatch.setattr(programs, 'missing', lambda *names: [])
+    language.use(computer)
+    quits = qapp.quitOnLastWindowClosed()
+    answer_first_language(qtbot, chosen)
+    assert first_language(qapp, None) is True
+    assert qapp.quitOnLastWindowClosed() == quits
+    assert isolated_settings.get(language.SETTING) == language.current() == chosen
+
+    win = window()
+    win.show()
+    assert win.tabs.buttons[0].accessibleName() == first_page
+    setup = win.settings_page.open_setup(look_step=True)
+    assert setup.look_step.isVisible() and setup.language_step is None
+    setup.look_continue.click()
+    setup.layout_step.continue_button.click()
+    setup.options_step.continue_button.click()
+    assert setup.programs_step.isVisible()
+    assert setup.restart_button.isHidden() and setup.restart_note.isHidden()
+    assert win.settings_page.language_restart.isHidden()
+    assert first_language(qapp, None) is None           # the next start asks nothing
+
+
+def test_closing_the_first_question_keeps_the_computers_language_and_asks_again_next_time(qtbot, qapp, isolated_settings):
+    from app.main import first_language
+    isolated_settings.set(language.SETTING, None)
+    language.use(language.SPANISH)
+    answer_first_language(qtbot, None)
+    assert first_language(qapp, None) is False
+    assert isolated_settings.get(language.SETTING) is None and language.current() == language.SPANISH
 
 
 def test_the_language_step_starts_with_the_computers_language(qtbot, isolated_settings, window):

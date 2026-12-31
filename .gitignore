@@ -37,6 +37,7 @@ settings.json
 *.webp
 !assets/skins/*.png
 !docs/screenshots/*.png
+!docs/skins/*.webp
 design/preview-music/
 *.part
 *.ytdl
@@ -55,3 +56,5 @@ cloud-setup-script.sh
 .claude/worktrees/
 # the Mac app's icon, ready made (packager/mac_icon.py)
 !assets/mac-icon/AppIcon.icns
+# Pieces of songs to check BPM and key by ear (tools/analyzer/tests/earcheck.py): never commit music
+design/ear-check/

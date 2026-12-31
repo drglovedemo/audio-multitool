@@ -1,4 +1,4 @@
-"""The DJ set on the BPM & Key page (setview.py): made from the page's songs, changed by mouse and keyboard, played."""
+"""DJ sets, the smaller page under BPM & Key (setview.py): made from the page's songs, changed by mouse and keyboard, played."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -85,10 +85,9 @@ def pick(view, *wanted):
     view.table.go_to([one.id for name in wanted for one in view.set.everything() if one.name == name])
 
 
-def middle(view, name, column=setrows.SONG) -> QPoint:
+def middle(view, name) -> QPoint:
     row = view.table.row_of(next(one.id for one in view.set.everything() if one.name == name))
-    rect = view.table.visualItemRect(row)
-    return QPoint(view.table.columnViewportPosition(column) + view.table.columnWidth(column) // 2, rect.center().y())
+    return view.table.card(row).center()
 
 
 # ----- from the list to the set and back -----
@@ -101,12 +100,71 @@ def test_a_set_of_every_song_with_a_result(view, tab):
     assert tab.pages.currentWidget() is view and view.isVisible() and not tab.table.isVisible()
     assert shown(view) == 'a b c d e'
     assert view.status.text() == texts.SET_MADE.format(count=5)
-    assert texts.SET_COUNTS['good'].format(count=4) in view.summary.text() and view.hint.text() == texts.HINT_READY
-    view.back_button.click()
+    assert texts.SET_GOOD.format(count=4) in view.summary.text() and view.hint.text() == texts.HINT_READY
+    shown_now = []
+    tab.under_shown.connect(shown_now.append)                                   # what the sidebar hears
+    tab.show_under('')
     assert tab.pages.currentWidget() is tab.list_page and tab.table.isVisible()
-    assert tab.set_button.text() in (texts.OPEN_SET, texts.SET_SHORT)
+    assert tab.set_button.text() == texts.MAKE_SET_COUNT.format(count=5)        # one name, also with a set there
+    tab.show_under(ui.SETS)
+    assert tab.pages.currentWidget() is view and names(view) == 'a b c d e' and shown_now == ['', ui.SETS]
+
+
+def test_with_a_set_there_the_button_asks_new_or_add(qtbot, view, tab, fill, monkeypatch):
+    menus = []
+    monkeypatch.setattr(ui, 'drop_menu', lambda menu, *_a, **_k: menus.append({each.text(): each for each in menu.actions()}))
+    tab.show_under('')
+    fill(x=(122.5, '3A'))
     tab.set_button.click()
-    assert tab.pages.currentWidget() is view and names(view) == 'a b c d e'
+    assert list(menus[0]) == [texts.SET_MENU_ADD, texts.SET_MENU_NEW] and len(view.set) == 5
+    menus[0][texts.SET_MENU_ADD].trigger()
+    ready(qtbot, view)
+    assert names(view) in ('a b x c d e', 'a b c x d e') and tab.shown_under() == ui.SETS       # and there it is
+    tab.show_under('')
+    tab.table.songs()[0].setSelected(True)
+    tab.table.songs()[1].setSelected(True)
+    tab.set_button.click()
+    menus[1][texts.SET_MENU_NEW].trigger()
+    ready(qtbot, view)
+    assert len(view.set) == 2
+
+
+def test_the_page_before_there_is_a_set(tab):
+    view = tab.set_view
+    tab.show_under(ui.SETS)
+    assert view.empty.isVisible() and not view.work.isVisible() and not view.empty_undo.isVisible()
+    view.set.start([setlist.song('a', found('a')), setlist.song('b', found('b'))])
+    view.refresh()
+    assert view.work.isVisible() and not view.empty.isVisible()
+    view.set.clear()
+    view.refresh()
+    assert view.empty.isVisible() and view.empty_undo.isVisible()                # what was there comes back
+    view.empty_undo.click()
+    assert view.work.isVisible() and names(view) == 'a b'
+
+
+def test_songs_straight_from_the_computer(qtbot, view, tab, tmp_path, monkeypatch):
+    """Files chosen on this page are analyzed in the list and then go into the set; nobody has to go there."""
+    folder = tmp_path / 'New'
+    folder.mkdir()
+    (folder / 'x.wav').write_bytes(b'RIFF')
+
+    def analyze(self, ids, **_more):
+        for entry in tab.entries.values():
+            entry.result = entry.result or found(entry.path, 122.5, '3A')
+        self._analyzed((1, 0), 1)
+    monkeypatch.setattr(ui.AnalyzerTab, 'analyze', analyze)
+    monkeypatch.setattr(tab, '_choose_folder', lambda: [str(folder)])
+    view.files_wanted.emit(True)
+    qtbot.waitUntil(lambda: len(view.set) == 6 and not view.busy, timeout=20000)
+    assert tab.shown_under() == ui.SETS and 'x' in names(view).split()
+    monkeypatch.setattr(tab, '_choose_folder', lambda: [])                       # the window was closed
+    view.files_wanted.emit(True)
+    assert tab._for_set is None and len(view.set) == 6
+    monkeypatch.setattr(tab, '_choose_folder', lambda: [str(folder)])            # the same ones again
+    view.files_wanted.emit(True)
+    qtbot.waitUntil(lambda: view.status.text() == texts.SET_NOTHING_NEW, timeout=20000)
+    assert len(view.set) == 6
 
 
 def test_only_the_selected_songs(qtbot, fill):
@@ -131,7 +189,7 @@ def test_songs_that_cannot_be_placed_stay_in_sight_with_the_reason(qtbot, fill):
     assert view.status.text().endswith(texts.SET_MADE_ASIDE.format(count=3))
     pick(view, 'silent')
     QTest.keyClick(view.table, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)        # into the set, by keyboard
-    assert names(view) == 'a b silent' and texts.SET_COUNTS['unknown'].format(count=1) in view.summary.text()
+    assert names(view) == 'a b silent' and texts.SET_UNKNOWN.format(count=1) in view.summary.text()
 
 
 def test_the_first_set_is_offered_after_an_analysis_until_one_was_made(qtbot, fill):
@@ -157,7 +215,7 @@ def test_a_new_set_and_undo_brings_the_old_one_back(qtbot, view, tab):
 
 
 def test_more_songs_from_the_list(qtbot, view, tab, fill):
-    view.back_button.click()
+    tab.show_under('')
     fill(x=(122.5, '3A'))
     tab.table.clearSelection()
     next(song for song in tab.table.songs() if song.payload.path.stem == 'x').setSelected(True)
@@ -255,16 +313,15 @@ def test_an_unsure_bpm_is_pointed_out_and_chosen_in_its_row(qtbot, fill):
     view.show_next_unsure()
     assert {first, view.table.current_id()} == {one.id for one in view.set.to_decide()}
     slow = next(one for one in view.set.songs if one.name == 'slow')
-    index = view.table.indexFromItem(view.table.row_of(slow.id), setrows.BPM)
-    choices = view.table.choices(index, view.table.visualRect(index))
+    choices = view.table.choices(view.table.row_of(slow.id))
     assert [bpm for bpm, _ in choices] == [61, 122]
     QTest.mouseClick(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, choices[1][1].center())
     assert view.set.get(slow.id).result.bpm == 122
     assert next(entry for entry in tab.entries.values() if entry.path.stem == 'slow').result.bpm == 61      # only in the set
     other = next(one for one in view.set.songs if one.name == 'other')
     view.count_as(other.id, 122)                                                # the one shown was right
-    assert view.hint.text() == texts.HINT_ORDER
-    view.order_button.click()
+    assert view.hint.text() == texts.HINT_ORDER and view.hint_button.text() == texts.SET_ORDER
+    view.hint_button.click()                                                    # the line's own button does it
     ready(qtbot, view)
     assert view.hint.text() not in (texts.HINT_ORDER, texts.HINT_BPM.format(count=1))
 
@@ -274,6 +331,8 @@ def test_what_to_do_next(qtbot, view, fill):
     view.set.swap(first.id, setlist.song('x', found('x', 170, '8B'), title='x'))
     view.refresh()
     assert view.hint.text() == texts.HINT_HARD.format(count=1)
+    view.hint_button.click()
+    assert view.table.current_id() == view.set.songs[1].id and view.swap_button.property('role') == 'primary'
     view.set.start([setlist.song(f's{n}', found(f's{n}', 74 + 13 * n, code)) for n, code in enumerate(('1A', '6B', '10A', '3B'))])
     view.refresh()
     assert view.hint.text().startswith(texts.HINT_CLASH.split('{')[0])
@@ -306,7 +365,7 @@ def test_swapping_for_a_better_song(qtbot, view):
 def test_songs_that_are_not_in_the_set_are_offered_too(qtbot, view, tab, fill):
     fill(x=(121, '2A'))
     view.set.swap(view.set.songs[1].id, setlist.song('z', found('z', 90, '9B'), title='z'))
-    tab.open_set()
+    tab.show_under(ui.SETS)
     view.refresh()
     pick(view, 'z')
     view.swap()
@@ -322,19 +381,57 @@ def test_the_panel_follows_the_song_and_closes(view):
     pick(view, 'c')
     assert view.panel.title.text() == texts.SWAP_TITLE.format(number=3)
     QTest.keyClick(view.panel.close_button, Qt.Key.Key_Escape)
-    assert not view.panel.isVisible() and view.table.isVisible()
+    assert not view.panel.isVisible() and view.song.isVisible() and view.table.isVisible()
 
 
-def test_in_a_narrow_window_the_panel_takes_the_lists_place(qtbot, view, tab):
+def test_in_a_narrow_window_the_songs_and_their_panel_stand_side_by_side(view, tab):
     tab.resize(700, 600)
     pick(view, 'b')
+    assert view.table.isVisible() and view.song.isVisible() and view.table.viewport().width() >= 250
     view.swap()
-    assert view.panel.isVisible() and not view.table.isVisible()
-    tab.resize(1100, 700)
-    qtbot.waitUntil(view.table.isVisible)
-    assert view.panel.width() < view.table.width()
-    view.close_swap()
-    assert view.table.isVisible()
+    assert view.panel.isVisible() and view.table.isVisible() and not view.song.isVisible()
+    assert view.panel.width() == view.song.width()                              # nothing jumps
+
+
+# ----- the panel for a song, and the energy -----
+
+def test_the_panel_shows_only_what_fits_what_is_selected(qtbot, fill):
+    tab = fill(a=(120, '1A'), b=(121, '2A'), slow=(61, '3A', False), silent=(None, '8A'))
+    tab.set_button.click()
+    view = tab.set_view
+    ready(qtbot, view)
+    panel, keys = view.song, (view.swap_button, view.listen_button, view.pin_button, view.out_button)
+    view.table.clearSelection()
+    assert panel.words.text() == texts.PANEL_NONE and not any(key.isVisible() for key in keys)
+    between, last = (one.name for one in view.set.songs[-2:])
+    pick(view, last)
+    assert panel.number.text() == texts.PANEL_NUMBER.format(number=3) and panel.name.words == last and all(key.isVisible() for key in keys)
+    assert panel.lines.count() == 1 and not panel.speed_box.isVisible()         # nothing comes after the last song
+    pick(view, between)
+    assert panel.lines.count() == 2
+    pick(view, 'a', 'b')
+    assert panel.words.text() == texts.PANEL_SEVERAL.format(count=2) and [key.isVisible() for key in keys] == [False, False, True, True]
+    pick(view, 'silent')
+    assert panel.number.text() == texts.PANEL_ASIDE and [key.isVisible() for key in keys] == [False, False, False, True]
+    pick(view, 'slow')
+    assert panel.speed_box.isVisible() and list(panel.speed.buttons) == [61, 122]
+    panel.speed.buttons[122].click()
+    assert next(one for one in view.set.songs if one.name == 'slow').result.bpm == 122
+
+
+def test_the_energy_is_a_line_and_a_click_goes_to_the_song(view, tab):
+    line = view.line
+    assert not line.isVisible()                                                 # no energies are known
+    for one, energy in zip(view.set.songs, (2, 4, 6, 8, 10)):
+        view.set.know({one.id: {'found': setlist.replace(one.found, energy=float(energy))}})
+    view.refresh()
+    assert line.isVisible()
+    points = line.points()
+    assert [number for number, _ in points] == [0, 1, 2, 3, 4] and [at.y() for _, at in points] == sorted((at.y() for _, at in points), reverse=True)
+    QTest.mouseClick(line, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, points[3][1].toPoint())
+    assert view.table.selected_ids() == [view.set.songs[3].id] == list(line.ids)
+    tab.resize(1100, 480)                                                       # the songs need the room
+    assert not line.isVisible()
 
 
 # ----- playing -----
@@ -388,7 +485,7 @@ def test_every_button_layout(view, tab, layout):
     tab.resize(1400, 900)
     QApplication.processEvents()
     assert view.buttons.shown == layout
-    assert view.play_button.isVisible() and view.back_button.isVisible() and view.table.isVisible()
+    assert (view.play_button.isVisible() or layout == 'minimal') and view.add_button.isVisible() and view.table.isVisible()
 
 
 @pytest.mark.parametrize('skin', ['silver', 'tracker', 'playlist'])            # (two with wide letters)
@@ -400,17 +497,19 @@ def test_no_song_loses_its_name(qtbot, view, tab, width, skin, looks):
         QApplication.processEvents()
     QApplication.processEvents()
     table = view.table
-    qtbot.waitUntil(lambda: sum(table.columnWidth(column) for column in range(6)) <= table.viewport().width() + 1, timeout=2000)
-    assert table.columnWidth(setrows.SONG) >= 120
+    place = table.bpm_place(table.topLevelItem(0))
+    assert place.left() - setrows.WORDS_AT >= 120 and table.card(table.topLevelItem(0)).right() <= table.viewport().width()
 
 
-def test_the_changes_stand_between_the_rows(view):
+def test_the_changes_stand_between_the_cards(view):
     table = view.table
-    first, second = (table.visualItemRect(table.topLevelItem(n)) for n in (0, 1))
-    left = table.columnViewportPosition(setrows.CHANGE) + 20
-    assert table.change_at(QPoint(left, first.bottom())) == table.change_at(QPoint(left, second.top())) == 0
-    assert table.change_at(QPoint(left, first.top() + 2)) is None and table.change_at(QPoint(left, second.bottom())) == 1
-    assert table.topLevelItem(0).text(setrows.CHANGE) == setrows.change_words(view.set.changes()[0])        # for a screen reader
+    first, second = (table.card(table.topLevelItem(n)) for n in (0, 1))
+    link = table.link(0)
+    assert first.bottom() < link.top() and link.bottom() < second.top()         # a card, the way into the next one, the next card
+    assert table.change_at(link.center()) == 0 and table.change_at(table.link(3).center()) == 3
+    assert table.change_at(first.center()) is None and table.change_at(second.center()) is None
+    words = table.topLevelItem(0).text(0)                                       # for a screen reader
+    assert words.startswith('1. a') and '120 BPM' in words and setrows.change_words(view.set.changes()[0]) in words
 
 
 @pytest.mark.parametrize('skin', skins.NAMES)
@@ -453,10 +552,10 @@ def test_the_set_is_there_after_a_restart(qtbot, view, tab, isolated_settings):
     view._leave()
     again = ui.AnalyzerTab(tab.ctx)
     qtbot.addWidget(again)
-    assert names(again.set_view) == 'e a b c d' and again.set_button.text() in (texts.OPEN_SET, texts.SET_SHORT)
+    assert names(again.set_view) == 'e a b c d' and again.set_view.front.currentWidget() is again.set_view.work
     again.set_view.set.songs[1].path.unlink()
     again.show()
-    again.set_button.click()
+    again.show_under(ui.SETS)
     qtbot.waitUntil(lambda: again.set_view.set.songs[1].missing, timeout=10000)
 
 
@@ -522,12 +621,54 @@ def test_listening_to_one_change(qtbot, view, tab, heard):
     assert heard == ['b>c'] and paused == [1] and view.table.heard == 1 and view.listen_button.toolTip()
     view.listen_button.click()
     assert not view.clip.playing and view.table.heard is None
-    sign = QPoint(view.table.columnViewportPosition(setrows.CHANGE) + 20, view.table._change_cell(3).center().y())
+    sign = QPoint(setrows.WORDS_AT + 5, view.table.link(3).center().y())
     QTest.mouseClick(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, sign)     # the sign between two songs
     qtbot.waitUntil(lambda: view.clip.playing, timeout=10000)
     assert heard[-1] == 'd>e'
-    view.back_button.click()
+    tab.show_under('')
     assert not view.clip.playing                                                # the page is left: silence
-    tab.open_set()
+    tab.show_under(ui.SETS)
     pick(view, 'e')
     assert not view.listen_button.isEnabled()                                   # nothing comes after the last one
+
+
+def test_the_first_change_is_played_while_another_one_plays(qtbot, view, heard):
+    view.listen(2)
+    qtbot.waitUntil(lambda: view.clip.playing, timeout=10000)
+    view.listen(0)
+    qtbot.waitUntil(lambda: heard == ['c>d', 'a>b'], timeout=10000)
+    view.listen(0)
+    assert not view.clip.playing
+
+
+def test_what_is_put_right_in_the_list_counts_in_the_set(view, tab):
+    entry = next(each for each in tab.entries.values() if each.path.stem == 'b')
+    tab.put_right(entry, bpm=60.5)
+    tab.put_right(entry, key='C major')
+    song = view.set.songs[1]
+    assert (song.name, song.result.bpm, song.result.camelot) == ('b', 60.5, '8B') and not song.unsure_bpm and not song.unsure_key
+    view.count_as(view.set.songs[2].id, 244)                                    # a speed chosen in this set …
+    other = next(each for each in tab.entries.values() if each.path.stem == 'c')
+    other.result = found(other.path, 122.1, '3A')                               # … stays when the song is analyzed again
+    tab._tell_set([other.id])
+    assert view.set.songs[2].result.bpm == pytest.approx(244.2)
+
+
+def test_one_change_is_said_in_the_singular(fill, qtbot):
+    """v.8.42.0: "1 posibles, 1 difíciles"."""
+    tab = fill(a=(120, '1A'), b=(121, '3A'), c=(122, '9B'))
+    tab.set_button.click()
+    ready(qtbot, tab.set_view)
+    words = tab.set_view.summary.text()
+    assert texts.SET_POSSIBLE.format(count=1) in words and texts.SET_HARD.format(count=1) in words
+    if texts.SET_HARD.format(count=2) == '2 difíciles':
+        assert '1 posible,' in words and '1 difícil' in words and 'difíciles' not in words
+
+
+def test_the_button_for_a_set_has_one_name_in_every_width(fill, qtbot):
+    """v.8.42.0: "DJ set (9)" beside messages about "Make a DJ set…"."""
+    tab = fill(a=(120, '1A'), b=(121, '2A'))
+    for width in range(1700, 700, -50):
+        tab.resize(width, 700)
+        QApplication.processEvents()
+        assert tab.set_button.text() == texts.MAKE_SET_COUNT.format(count=2), width

@@ -21,6 +21,8 @@ import time
 from core import system
 from . import focus
 
+QUEUE = '--queue'                         # the command line's word for: these only join the end of the queue
+TO = '--to='                              # + a page's id: these go to that page (one word, so it is never taken for a file)
 NAME_ENV = 'AUDIO_MULTITOOL_INSTANCE'     # another name for the socket (tests, a test copy of the app)
 CONNECT_S = 1.0                           # reaching the running copy
 REPLY_S = 3.0                             # waiting for its "ok" (the files are in its queue)
@@ -41,15 +43,20 @@ def _user() -> str:
     return getpass.getuser()
 
 
-def message(paths, queue: bool = False) -> bytes:
+def asked_page(args) -> str:
+    """The page the command line names (``TO``); '' for none."""
+    return next((arg[len(TO):] for arg in args if arg.startswith(TO)), '')
+
+
+def message(paths, queue: bool = False, to: str = '') -> bytes:
     """One JSON line: the files and when this copy started (``Incoming`` uses it to keep a selection together).
-    ``queue`` (v.8.7.0, right-click → Add to queue): the files only join the end of the queue."""
+    ``queue`` (v.8.7.0, right-click → Add to queue): the files only join the end of the queue. ``to`` (v.8.42.0): they go to this page."""
     try:
         from _json import encode_basestring_ascii as quoted         # what json itself writes text with, without the
     except ImportError:                                             # rest of json and re (v.8.13.4)
         from json import dumps as quoted
     files = ', '.join(quoted(str(p)) for p in paths)
-    more = ', "queue": true' if queue else ''
+    more = ', "queue": true' if queue else f', "to": {quoted(to)}' if to else ''
     return f'{{"files": [{files}], "started": {system.process_started()!r}{more}}}\n'.encode()
 
 
@@ -63,13 +70,13 @@ def socket_path(name: str) -> str | None:
 def first(args) -> bool:
     """The packaged program's very first step (v.8.13.4): ``send`` for the command line's files, as ``app.main`` does.
     False: nobody has them, start normally (``app.main`` asks again: another copy may have started listening by then)."""
-    return send([a for a in args if os.path.exists(a)], queue='--queue' in args)
+    return send([a for a in args if os.path.exists(a)], queue=QUEUE in args, to=asked_page(args))
 
 
-def send(paths, name: str | None = None, queue: bool = False) -> bool:
+def send(paths, name: str | None = None, queue: bool = False, to: str = '') -> bool:
     """Give the running copy ``paths`` (an empty list brings its window forward). True: it has them, quit now."""
     name = name or server_name()
-    data = message(paths, queue)
+    data = message(paths, queue, to)
     if not queue:
         focus.allow_foreground()             # this copy was just started by a click: the running one may take the front
     if system.IS_WINDOWS:

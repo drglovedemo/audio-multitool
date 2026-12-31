@@ -531,3 +531,6 @@ NAME_THE_FOLDER = 'Ponle un nombre a la carpeta de la exportación.'
 # ----- the guided tour (tour.py); names in braces are the buttons' own words -----
 TOUR_TITLE = 'Biblioteca y etiquetas'
 TOUR_TEXT = 'Corrige títulos, artistas, portadas y números de pista. Agrega canciones y haz clic en una para editarla.'
+
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'Biblioteca y etiquetas', 'Editar etiquetas con Audio Multitool'

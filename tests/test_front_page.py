@@ -23,7 +23,23 @@ def test_the_front_page_shows_every_picture_and_only_those_that_exist():
     assert sum(path.stat().st_size for path in preview.FOLDER.glob('*.png')) < 1_500_000
 
 
-@pytest.mark.parametrize('page', ('README.md', 'docs/guide.md', 'docs/from-source.md'))
+def test_the_front_page_shows_one_skin_and_says_which():
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert {look for _scene, look, _mode in preview.PICTURES.values()} == {'mono'} and '**Monochrome** skin' in text and '(docs/skins.md)' in text
+
+
+def test_every_skin_is_shown_on_every_page():
+    from core import skins, texts
+    text = (ROOT / 'docs' / 'skins.md').read_text(encoding='utf-8')
+    wanted = [f'{skin}-{page}.webp' for skin in preview.LOOKS for page in preview.PAGES]
+    assert set(preview.LOOKS) == set(skins.NAMES) and len(wanted) == 56
+    assert re.findall(r'!\[[^\]]+\]\(skins/([\w-]+\.webp)\)', text) == wanted
+    assert sorted(path.name for path in preview.SKINS.iterdir() if not path.name.startswith('.')) == sorted(wanted)
+    assert all(f'## {texts.SKIN_NAMES[skin]}' in text for skin in preview.LOOKS)
+    assert sum(path.stat().st_size for path in preview.SKINS.glob('*.webp')) < 6_000_000
+
+
+@pytest.mark.parametrize('page', ('README.md', 'docs/guide.md', 'docs/from-source.md', 'docs/skins.md'))
 def test_links_inside_the_project_lead_somewhere(page):
     text = (ROOT / page).read_text(encoding='utf-8')
     for target in re.findall(r'\]\(([^)\s]+)\)', text):

@@ -31,6 +31,7 @@ PAGE_ROOM = 720             # px the page keeps beside the side column, about wh
                             # Classic shows
 COLUMN_MARGINS = (16, 8, 16, 12)
 COLUMN_GAP = 6
+STATUS_ROOM = 520           # px a status beside the lower buttons (``one_line``) gets before they keep their words
 
 
 @dataclass
@@ -82,17 +83,17 @@ class ButtonLayout(QObject):
     """Places the buttons of ``page``. ``top`` is the empty row over the list, ``foot`` the one in ``foot_box`` (the
     bottom strip's layout) with ``status`` under it; ``across`` holds the page and gets the side column at its end.
     ``margins``: what the page leaves free left and right of ``top``; ``scrolls``: ``top`` is in a scroll area, whose bar may
-    take some of it. ``status_row``: the row in ``foot_box`` with the status and ``Groups.aside`` (else ``status`` itself)."""
+    take some of it. ``one_line``: the status stands beside the lower buttons in every layout, as in Minimal. ``status_row``: the row in ``foot_box`` with the status and ``Groups.aside`` (else ``status`` itself)."""
 
     def __init__(self, page: QWidget, settings, key: str, groups: Groups, *, across: QHBoxLayout, top: FlowRow,
                  foot: FlowRow, foot_box: QVBoxLayout, status: QWidget, margins: int, scrolls: bool = False,
-                 status_row: QHBoxLayout | None = None):
+                 status_row: QHBoxLayout | None = None, one_line: bool = False):
         super().__init__(page)
         self.page, self.settings, self.key, self.groups = page, settings, key, groups
         self.top, self.foot, self.foot_box, self.status, self.margins = top, foot, foot_box, status, margins
         self.shown: str | None = None           # the layout in use (Classic too while Side column has no room)
         self._help_beside = False               # Side column: ``Groups.help`` is in the column (else over the list)
-        self.scrolls, self.status_row = scrolls, status_row
+        self.scrolls, self.status_row, self.one_line = scrolls, status_row, one_line
         self.narrow: list[OneLine] = []         # words give way to icons before a row wraps
         self._short: dict[QPushButton, str] = {}        # ... or to shorter words first
         self._lines: list[QFrame] = []          # the thin lines between groups
@@ -191,7 +192,8 @@ class ButtonLayout(QObject):
         elif layout == LAYOUT_CLASSIC:
             self.top.fill(self._with_lines([g.add, g.edit]), [*g.help, *g.own])
             self.foot.fill(g.results, g.finish)
-            for row, steps, margins in ((self.top, [*([g.help] if g.help else []), *g.narrow_top], self._top_margins()), (self.foot, g.narrow_foot, self.margins)):
+            for row, steps, margins in ((self.top, [*([g.help] if g.help else []), *g.narrow_top], self._top_margins()),
+                                         (self.foot, g.narrow_foot, self.margins + (STATUS_ROOM if self.one_line else 0))):
                 if steps:
                     steps = [{button: g.short.get(button, '') for button in step} for step in steps]
                     self.narrow.append(OneLine(row, self.page, margins, steps))
@@ -219,16 +221,17 @@ class ButtonLayout(QObject):
                     button.setParent(self.drawer)
         # Minimal: the status and the main button share one line
         minimal = layout == LAYOUT_MINIMAL
-        self.foot_box.setDirection(QBoxLayout.Direction.RightToLeft if minimal else QBoxLayout.Direction.TopToBottom)
+        beside_status = minimal or self.one_line
+        self.foot_box.setDirection(QBoxLayout.Direction.RightToLeft if beside_status else QBoxLayout.Direction.TopToBottom)
         for button in g.aside:
             if minimal:
                 button.setParent(self.drawer)
             elif self.status_row.indexOf(button) < 0:
                 self.status_row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
-        self.foot_box.setStretchFactor(self.status if self.status_row is None else self.status_row, 1 if minimal else 0)
+        self.foot_box.setStretchFactor(self.status if self.status_row is None else self.status_row, 1 if beside_status else 0)
         policy = self.status.sizePolicy()       # as it is now: a label only says "higher when narrower" once it has words
         # Minimal: a long status wraps in the room left, the buttons keep theirs
-        policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored if minimal else self._status_width)
+        policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored if beside_status else self._status_width)
         self.status.setSizePolicy(policy)
         self.column.setVisible(layout == LAYOUT_SIDE)
         for widget in (*g.fixed, *g.all(), *g.aside, *self._lines, self.more):

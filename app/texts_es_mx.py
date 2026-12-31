@@ -62,7 +62,7 @@ FIND_SETTING_CLEAR = 'Borrar la búsqueda'
 FIND_SETTING_NONE = 'Ningún ajuste tiene “{text}”. Prueba con otra palabra, o con menos.'
 FIND_WORDS = {
     'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar automática segundo plano descargar buscar',
-    'tours': 'recorrido guía ayuda tutorial introducción aprender set dj', 'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
+    'right_click': 'explorador menú contextual carpeta cola reproducir convertir etiquetas bpm agregar enviar', 'tours': 'recorrido guía ayuda tutorial introducción aprender set dj', 'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
     'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium yt-dlp edad',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
     'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras',
@@ -199,24 +199,27 @@ BUTTON_REMOVE = 'Quitar'
 REMOVE_TIP = 'Quita Audio Multitool de "Abrir con". Las otras apps no cambian.'
 REMOVE_NAME = 'Quitar Audio Multitool de Abrir con'
 BUTTON_SET_UP = 'Configurar'
-SET_UP_TIP = 'Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos).'
+SET_UP_TIP = 'Para archivos de audio, no videos.'
 SET_UP_NAME = 'Configurar que los archivos de audio se abran con Audio Multitool'
-OPEN_WITH_WINDOWS_ABOUT = 'La agrega a "Abrir con". Luego la eliges en Windows.'
-OPEN_WITH_WINDOWS_DONE = ('Listo. Ahora haz clic derecho en un archivo de audio → Abrir con → Elegir otra aplicación → Audio Multitool '
-                          '→ Siempre.')
+OPEN_WITH_WINDOWS_ABOUT = 'Abre la página de Windows, donde lo eliges una vez.'
 OPEN_WITH_MOVED = 'Está configurado para otra carpeta u otro Python. Presiona Configurar de nuevo.'
-OPEN_WITH_MAC_ABOUT = 'La agrega a "Abrir con". Luego la eliges en Finder.'
-OPEN_WITH_MAC_DONE = ('Listo. Ahora selecciona un archivo de audio en Finder, presiona ⌘I, elige Audio Multitool en "Abrir con" y luego '
-                      'Cambiar todo….')
-RIGHT_CLICK = 'Agregar a la cola desde el menú del clic derecho'
-RIGHT_CLICK_NOTE = 'En el Explorador, en Mostrar más opciones.'
-RIGHT_CLICK_LABEL = 'Agregar a la cola de Audio Multitool'
-RIGHT_CLICK_MOVED = 'Configurado para otra copia de la app o de Python. Apágalo y vuelve a encenderlo.'
+OPEN_WITH_MAC_ABOUT = 'macOS puede pedirte que lo confirmes.'
+OPEN_WITH_MAC_REFUSED = 'macOS no aceptó la app como opción para archivos de audio ({reason}).'
+RIGHT_CLICK = 'Menú del clic derecho'
+RIGHT_CLICK_MORE = 'En el Explorador, en Mostrar más opciones.'
+RIGHT_CLICK_ON = Plural('{count} activa', '{count} activas')
+RIGHT_CLICK_OFF = 'Apagado'
+RIGHT_CLICK_ALL_ON = 'Activar todas'
+RIGHT_CLICK_ALL_OFF = 'Apagar todas'
+RIGHT_CLICK_GROUP = 'Agruparlas en un submenú'
+RIGHT_CLICK_GROUP_NOTE = 'Mientras no elijas: a partir de tres.'
+RIGHT_CLICK_AGAIN = 'Corregir'
+RIGHT_CLICK_MOVED = 'Configurado para otra copia de la app.'
 RIGHT_CLICK_FAILED = 'No se pudo cambiar el menú del clic derecho: {error}'
 OPEN_WITH_SETTING_UP = 'Configurando…'
 OPEN_WITH_JOB = 'Configurar la apertura de archivos de audio'
 OPEN_WITH_FAILED = 'No funcionó: {error}'
-OPEN_WITH_REMOVED = 'Listo. Audio Multitool ya no aparece en "Abrir con". Las otras apps no cambiaron.'
+OPEN_WITH_REMOVED = 'Listo. Las otras apps no cambiaron.'
 
 # ----- Advanced → Run tests -----
 RUN_TESTS = 'Ejecutar pruebas'
@@ -305,6 +308,7 @@ CLEAR_FINISHED_NAME = 'Quitar de la lista los trabajos terminados'
 # ----- the window's own messages, the close question and the tray menu -----
 TOOL_LOAD_FAILED = 'No se pudo cargar la herramienta “{name}”. Las demás herramientas siguen funcionando.'
 SIDE_MENU = 'Menú lateral: nombres o solo iconos'
+NAV_UNFOLD, NAV_FOLD = 'Mostrar lo que hay en {title}', 'Ocultar lo que hay en {title}'
 SIDE_MENU_NARROWER = 'Mostrar solo los iconos'
 SIDE_MENU_WIDER = 'Mostrar los nombres'
 NAV_MORE = 'Más'

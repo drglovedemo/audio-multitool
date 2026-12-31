@@ -67,7 +67,7 @@ FIND_SETTING_CLEAR = 'Clear the search'
 FIND_SETTING_NONE = 'No setting has “{text}”. Try another word, or fewer.'
 FIND_WORDS = {
     'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade automatic background download check',
-    'tours': 'tour guide help tutorial introduction walkthrough learn dj set', 'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
+    'right_click': 'explorer context menu shell folder queue play convert tags bpm add send', 'tours': 'tour guide help tutorial introduction walkthrough learn dj set', 'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
     'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium yt-dlp age',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
     'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
@@ -204,22 +204,27 @@ BUTTON_REMOVE = 'Remove'
 REMOVE_TIP = 'Take Audio Multitool off "Open with" again. Other apps are not changed.'
 REMOVE_NAME = 'Remove Audio Multitool from Open with'
 BUTTON_SET_UP = 'Set up'
-SET_UP_TIP = 'Add Audio Multitool to "Open with" for audio files (not videos).'
+SET_UP_TIP = 'For audio files, not videos.'
 SET_UP_NAME = 'Set up opening audio files with Audio Multitool'
-OPEN_WITH_WINDOWS_ABOUT = 'Adds it to "Open with". You then choose it in Windows.'
-OPEN_WITH_WINDOWS_DONE = 'Set up. Now right-click an audio file → Open with → Choose another app → Audio Multitool → Always.'
+OPEN_WITH_WINDOWS_ABOUT = 'Opens Windows’ own page, where you choose it once.'
 OPEN_WITH_MOVED = 'Set up for another folder or Python. Press Set up again.'
-OPEN_WITH_MAC_ABOUT = 'Adds it to "Open with". You then choose it in Finder.'
-OPEN_WITH_MAC_DONE = 'Set up. Now select an audio file in Finder, press ⌘I, choose Audio Multitool under "Open with", then Change All….'
-RIGHT_CLICK = 'Add to queue from the right-click menu'
-RIGHT_CLICK_NOTE = 'In Explorer, under Show more options.'
-RIGHT_CLICK_LABEL = 'Add to Audio Multitool queue'
-RIGHT_CLICK_MOVED = 'Set up for another copy of the app or Python. Turn it off and on again.'
+OPEN_WITH_MAC_ABOUT = 'macOS may ask you to confirm it.'
+OPEN_WITH_MAC_REFUSED = 'macOS did not accept the app as a choice for audio files ({reason}).'
+RIGHT_CLICK = 'Right-click menu'
+RIGHT_CLICK_MORE = 'In Explorer, under Show more options.'
+RIGHT_CLICK_ON = Plural('{count} on', '{count} on')
+RIGHT_CLICK_OFF = 'Off'
+RIGHT_CLICK_ALL_ON = 'All on'
+RIGHT_CLICK_ALL_OFF = 'All off'
+RIGHT_CLICK_GROUP = 'Group them in one submenu'
+RIGHT_CLICK_GROUP_NOTE = 'Until you choose: from three on.'
+RIGHT_CLICK_AGAIN = 'Put right'
+RIGHT_CLICK_MOVED = 'Set up for another copy of the app.'
 RIGHT_CLICK_FAILED = 'Could not change the right-click menu: {error}'
 OPEN_WITH_SETTING_UP = 'Setting up…'
 OPEN_WITH_JOB = 'Set up opening audio files'
 OPEN_WITH_FAILED = 'That did not work: {error}'
-OPEN_WITH_REMOVED = 'Removed. Audio Multitool is no longer offered in "Open with". Other apps were not changed.'
+OPEN_WITH_REMOVED = 'Removed. Other apps were not changed.'
 
 # ----- Advanced → Run tests (and app/selftest.py) -----
 RUN_TESTS = 'Run tests'
@@ -305,6 +310,7 @@ CLEAR_FINISHED_NAME = 'Clear finished jobs from the list'
 # ----- the window's own messages, the close question and the tray menu -----
 TOOL_LOAD_FAILED = 'The “{name}” tool could not be loaded. The other tools still work.'
 SIDE_MENU = 'Side menu: names or only icons'
+NAV_UNFOLD, NAV_FOLD = 'Show what is under {title}', 'Hide what is under {title}'
 SIDE_MENU_NARROWER = 'Show only icons'
 SIDE_MENU_WIDER = 'Show names'
 NAV_MORE = 'More'                                   # the ▾ next to a sidebar entry that has no menu name of its own

@@ -1,10 +1,11 @@
-"""The DJ set on the BPM & Key page (v.8.26.0): a view that takes the list's place. The app puts the chosen songs in a good
+"""DJ sets, the smaller page under BPM & Key in the sidebar (v.8.26.0; a page of its own, v.8.42.0). The app puts the chosen songs in a good
 order for mixing; the person moves, pins, swaps and takes out, listens to a change, plays the set and saves it as a folder. The
 songs themselves are only read, and a speed chosen here counts only here. The set is remembered for the next start.
 
-``setlist.py`` holds the set, ``setorder.py`` finds the order (in the background), ``setrows.py`` and ``swappanel.py`` show them,
+``setlist.py`` holds the set, ``setorder.py`` finds the order (in the background), ``setrows.py`` shows it as a chain, ``energyline.py`` its energy,
+``songpanel.py`` what can be done with a song, ``swappanel.py`` the songs that fit better, ``emptyset.py`` the page before there is a set,
 ``setstore.py`` remembers it, ``setsave.py`` and ``savewindow.py`` save it, ``transition.py`` makes the change to listen to.
-One line over the list always says what to do next.
+One line at the bottom always says what to do next.
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QMenu, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from core import icons, motion, safety, theme
 from core.bus import play_note
@@ -22,14 +23,16 @@ from core.buttonlayout import ButtonLayout, Groups
 from core.flow import FlowRow
 from core.clip import ClipPlayer, good_rate
 from core.errors import MultitoolError
-from core.widgets import (EmptyState, MenuButton, add_shortcut, button, expanding, footer, label, open_folder, page, set_icon,
-                          set_role, set_words)
+from core.widgets import MenuButton, add_shortcut, button, expanding, footer, label, open_folder, page, set_icon, set_role, set_words
 
 from . import logic, memory, savewindow, setlist, setorder, setsave, setstore, swappanel, tagging, texts, transition
-from .setrows import SONG_ROLE, SetRows, why_aside
+from .emptyset import EmptySet
+from .energyline import EnergyLine
+from .setrows import SONG_ROLE, SetRows
+from .songpanel import SongPanel
 
 PAGE_MARGIN = 28
-LEAST_LIST = 430                # px the list keeps beside the Swap panel; with less, the panel takes its place
+LINE_FROM = 560                 # px the page is high at least when the energy's line shows: below, the songs need the room
 PIN_KEYS, SWAP_KEYS, ORDER_KEYS = 'Ctrl+P', 'Ctrl+E', 'Ctrl+R'
 LISTEN_KEYS, SAVE_KEYS = 'Ctrl+T', 'Ctrl+S'
 TOUR_KEY = 'analyzer'           # the tour is asked for by the tool's id (tool.py, tour.py)
@@ -53,8 +56,9 @@ def length_words(seconds: float) -> str:
 
 
 class SetView(QWidget):
-    back = Signal()             # to the list of songs
-    new_wanted = Signal()       # … to choose songs for another set
+    new_wanted = Signal()       # to the list of songs, to choose some for another set
+    pick_wanted = Signal()      # … for this one
+    files_wanted = Signal(bool) # songs from the computer for this set (True: a folder)
     changed = Signal()          # the set became empty, or is not any more
 
     def __init__(self, ctx, others=lambda: [], parent=None, store: setstore.Store | None = None):
@@ -78,7 +82,11 @@ class SetView(QWidget):
         self.clip.ended.connect(self._clip_ended)
         self._listening = 0                     # counts the changes asked for: only the newest is played
 
-        across = QHBoxLayout(self)
+        self.front = QStackedLayout(self)       # the set, or, without one, how to make it
+        self.work = QWidget()
+        page(self.work)
+        self.front.addWidget(self.work)
+        across = QHBoxLayout(self.work)
         across.setContentsMargins(0, 0, 0, 0)
         across.setSpacing(0)
         page_box = QVBoxLayout()
@@ -91,11 +99,10 @@ class SetView(QWidget):
         page_box.addLayout(layout, 1)
         top = FlowRow(spacing=6)
         layout.addLayout(top)
-        self.back_button = button(texts.SET_BACK, self.back.emit, 'ghost', texts.SET_BACK_TIP, icon='back')
+        self.add_button = MenuButton(texts.SET_ADD, None, texts.SET_ADD_TIP)
         self.new_button = button(texts.SET_NEW, self.new_wanted.emit, 'ghost', texts.SET_NEW_TIP, icon='plus')
         self.undo_button = button(texts.SET_UNDO, self.undo, 'ghost', texts.SET_UNDO_NONE, icon='undo')
         self.saved_button = MenuButton(texts.SAVED_SETS, 'ghost', texts.SAVED_SETS_TIP)
-        self.saved_button.menu.aboutToShow.connect(self._fill_saved)
         self.shape_box = QComboBox()
         self.shape_box.setAccessibleName(texts.SHAPE_NAME)
         self.shape_box.setToolTip(texts.SHAPE_TIP)
@@ -104,22 +111,13 @@ class SetView(QWidget):
         self.shape_box.setCurrentIndex(max(0, self.shape_box.findData(logic.options()['set_shape'])))
         self.shape_box.currentIndexChanged.connect(self._shape_chosen)
         self.order_button = button(texts.SET_ORDER, self.order_again, None, texts.SET_ORDER_TIP, icon='sort')
-
         self.summary = label('', 'dim', wrap=True)
         layout.addWidget(self.summary)
-        hint = QHBoxLayout()                    # what to do next: one line, never a list of rules
-        hint.setSpacing(8)
-        self.hint_sign = label('')
-        self.hint = expanding(label('', wrap=True))
-        self.hint_button = button(texts.HINT_BPM_SHOW, self.show_next_unsure, 'ghost')
-        hint.addWidget(self.hint_sign, 0, Qt.AlignmentFlag.AlignTop)
-        hint.addWidget(self.hint, 1)
-        hint.addWidget(self.hint_button)
-        layout.addLayout(hint)
-        self._hint_key = ''
 
+        self.line = EnergyLine()
+        self.line.chosen.connect(lambda number: (self.table.go_to([number]), self.table.setFocus()))
+        layout.addWidget(self.line)
         self.table = SetRows()
-        EmptyState(self.table, texts.SET_EMPTY, 'list_music')
         self.table.speed_chosen.connect(self.count_as)
         self.table.moved.connect(self.move)
         self.table.listen_wanted.connect(self.listen)
@@ -127,41 +125,65 @@ class SetView(QWidget):
         self.table.itemDoubleClicked.connect(self._double_clicked)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
+        self.pin_button = button(texts.SET_PIN, self.pin, None, texts.SET_PIN_TIP, icon='pin')
+        self.swap_button = button(texts.SET_SWAP, self.swap, None, texts.SET_SWAP_TIP, icon='converter')
+        self.out_button = button(texts.SET_OUT, self.take_out, None, texts.SET_OUT_TIP, icon='remove')
+        self.listen_button = button(texts.PANEL_LISTEN, self.listen, None, texts.LISTEN_TIP, icon='speaker')
+        self.aside = button('', self._show_aside, 'ghost', texts.ASIDE_SHOW_TIP, icon='question')       # what could not be placed, always in sight
+        self.song = SongPanel(self.swap_button, self.listen_button, self.pin_button, self.out_button, self.aside)
+        self.song.speed_chosen.connect(self.count_as)
         self.panel = swappanel.SwapPanel()
         self.panel.chosen.connect(self._swap_with)
         self.panel.closed.connect(self.close_swap)
         body = QHBoxLayout()
-        body.setSpacing(12)
+        body.setSpacing(16)
         body.addWidget(self.table, 1)
+        body.addWidget(self.song)
         body.addWidget(self.panel)
         layout.addLayout(body, 1)
-        self.aside = button('', self._show_aside, None, texts.ASIDE_SHOW_TIP, icon='question')     # what could not be placed, always in sight
-        self.aside.setVisible(False)
-        layout.addWidget(self.aside, 0, Qt.AlignmentFlag.AlignLeft)
 
         strip, foot = footer(PAGE_MARGIN)
         actions = FlowRow(spacing=6)
-        self.pin_button = button(texts.SET_PIN, self.pin, None, texts.SET_PIN_TIP, icon='pin')
-        self.swap_button = button(texts.SET_SWAP, self.swap, None, texts.SET_SWAP_TIP, icon='converter')
-        self.out_button = button(texts.SET_OUT, self.take_out, None, texts.SET_OUT_TIP, icon='remove')
-        self.listen_button = button(texts.LISTEN, self.listen, None, texts.LISTEN_TIP, icon='speaker')
-        self.save_button = button(texts.SAVE_SET, self.save_set, None, texts.SAVE_SET_TIP, icon='save')
+        self.save_button = button(texts.SAVE_SET, self.save_set, 'primary', texts.SAVE_SET_TIP, icon='save')
         self.folder_button = button(texts.SAVESET_OPEN, self._open_saved, None, texts.SAVESET_OPEN_TIP, icon='folder_open')
         self.folder_button.setVisible(False)            # until a set was saved
-        self.play_button = button(texts.SET_PLAY, self.play, 'primary', texts.SET_PLAY_TIP, icon='play')
+        self.play_button = button(texts.SET_PLAY, self.play, None, texts.SET_PLAY_TIP, icon='play')
+        says = QWidget()                        # what to do next, one line, never a list of rules; under it what just happened
+        said = QVBoxLayout(says)
+        said.setContentsMargins(0, 0, 0, 0)
+        said.setSpacing(2)
+        hint = QHBoxLayout()
+        hint.setSpacing(8)
+        self.hint_sign = label('')
+        self.hint = expanding(label('', wrap=True))
+        self.hint_button = button('', self._do_hint, 'ghost')
+        hint.addWidget(self.hint_sign)
+        hint.addWidget(self.hint, 1)
+        hint.addWidget(self.hint_button)
+        said.addLayout(hint)
+        self._hint_key, self._to_do = '', None
         self.status = label('', 'dim', wrap=True)
+        said.addWidget(self.status)
         foot.addLayout(actions)
-        foot.addWidget(self.status)
+        foot.addWidget(says)
         page_box.addWidget(strip)
-        self.buttons = ButtonLayout(self, ctx.settings, 'analyzer', Groups(
-            add=[self.back_button], edit=[self.new_button, self.saved_button],
-            results=[self.pin_button, self.swap_button, self.out_button, self.listen_button, self.save_button, self.folder_button],
-            help=tour_buttons(ctx), own=[self.undo_button, self.shape_box, self.order_button], choices={self.shape_box: self.shape_box}, finish=[self.play_button],
-            plain=[self.pin_button, self.swap_button, self.out_button, self.folder_button],
-            short={self.save_button: texts.SAVE_SET_SHORT},
-            narrow_top=[[self.undo_button], [self.new_button], [self.order_button]],
-            narrow_foot=[[self.folder_button], [self.pin_button, self.swap_button, self.out_button], [self.listen_button]]),
-            across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
+        self.buttons = ButtonLayout(self.work, ctx.settings, 'analyzer', Groups(
+            add=[self.add_button], edit=[self.new_button, self.saved_button], results=[self.folder_button],
+            help=tour_buttons(ctx), own=[self.undo_button, self.shape_box, self.order_button], choices={self.shape_box: self.shape_box},
+            finish=[self.play_button, self.save_button], narrow_top=[[self.undo_button], [self.new_button], [self.order_button]], narrow_foot=[[self.play_button]]),
+            across=across, top=top, foot=actions, foot_box=foot, status=says, margins=2 * PAGE_MARGIN, one_line=True)
+        self.empty_undo = button(texts.SET_UNDO, self.undo, None, icon='undo')
+        first = MenuButton(texts.EMPTY_CHOOSE, 'primary', texts.SET_ADD_TIP)
+        saved = MenuButton(texts.SAVED_SETS, None, texts.SAVED_SETS_TIP)
+        self.empty = EmptySet([first, saved, self.empty_undo], tour_buttons(ctx))
+        page(self.empty)
+        self.front.addWidget(self.empty)
+        for key in (self.saved_button, saved):
+            key.menu.aboutToShow.connect(lambda menu=key.menu: self._fill_saved(menu))
+        for key in (self.add_button, first):
+            key.add_action(texts.SET_ADD_LIST, self.pick_wanted.emit)
+            key.add_action(texts.SET_ADD_FILES, lambda: self.files_wanted.emit(False))
+            key.add_action(texts.SET_ADD_FOLDER, lambda: self.files_wanted.emit(True))
 
         add_shortcut(self, UNDO_KEYS, self.undo, what=texts.SET_UNDO)
         add_shortcut(self, 'Escape', self.close_swap, what=texts.SWAP_CLOSE_WHAT)
@@ -400,8 +422,7 @@ class SetView(QWidget):
         if self.last_saved is not None:
             open_folder(self.last_saved, self)
 
-    def _fill_saved(self):
-        menu = self.saved_button.menu
+    def _fill_saved(self, menu: QMenu):
         menu.clear()
         saved = self.store.saved()
         for name, when, folder, count in saved[:20]:
@@ -431,12 +452,18 @@ class SetView(QWidget):
         self._run(1, work, done)
 
     # ----- listening to one change -----
+    def new_results(self, results: dict):
+        """From the list of songs: {path: result}."""
+        if results and self.set.new_results(results):
+            self.refresh()
+
     def listen(self, number: int | None = None):
         """The change after song ``number`` (counted from 0), or after the selected one; again: stop."""
-        if self.clip.playing and number in (None, False, self.table.heard):
+        number = None if number is False else number         # (a button's click says False, and the first change is 0)
+        if self.clip.playing and number in (None, self.table.heard):
             self.clip.stop()
             return
-        if number is None or number is False:
+        if number is None:
             number = self.set.place(self.table.current_id() or 0)
         if self.busy or number is None or number + 1 >= len(self.set):
             self._say(texts.LISTEN_NEEDS)
@@ -473,7 +500,7 @@ class SetView(QWidget):
     def _show_listening(self):
         playing = self.clip.playing
         set_icon(self.listen_button, 'pause' if playing else 'speaker')
-        self.buttons.say(self.listen_button, texts.LISTEN_STOP if playing else texts.LISTEN)
+        set_words(self.listen_button, texts.LISTEN_STOP if playing else texts.PANEL_LISTEN)
         self._set_enabled()
 
     def hideEvent(self, event):             # noqa: N802 (Qt's name)
@@ -515,9 +542,9 @@ class SetView(QWidget):
             return
         if not self.panel.isVisibleTo(self):
             with motion.blend(self):
+                self.song.setVisible(False)
                 self.panel.setVisible(True)
                 self._fill_swap(number)
-                self._fit_panel()
         else:
             self._fill_swap(number)
         (self.panel.buttons or [self.panel.close_button])[0].setFocus()
@@ -527,7 +554,8 @@ class SetView(QWidget):
             return
         with motion.blend(self):
             self.panel.setVisible(False)
-            self._fit_panel()
+            self.song.setVisible(True)
+            self._show_song()
         self.table.setFocus()
 
     def _fill_swap(self, number: int):
@@ -556,20 +584,12 @@ class SetView(QWidget):
         self.ctx.jobs.submit(texts.JOB_SET.format(count=len(songs)), 'BPM & Key', lambda job: _look(songs, job.token), on_done=done,
                              ask_before_close=False)
 
-    def _fit_panel(self):
-        """Beside the list while it has room, else in its place."""
-        shown = self.panel.isVisibleTo(self)
-        room = self.width() - (self.buttons.column.width() if self.buttons.column.isVisibleTo(self) else 0) - 2 * PAGE_MARGIN
-        beside = room - swappanel.WIDTH - 12 >= LEAST_LIST
-        self.panel.setMinimumWidth(swappanel.WIDTH if beside else 0)
-        self.panel.setMaximumWidth(swappanel.WIDTH if beside else 16777215)
-        self.table.setVisible(not shown or beside)
-        self.table.show_reasons(not shown)
-
     def resizeEvent(self, event):           # noqa: N802 (Qt's name)
         super().resizeEvent(event)
-        if self.panel.isVisibleTo(self):
-            self._fit_panel()
+        self._show_line()
+
+    def _show_line(self):
+        self.line.setVisible(self.line.known() and self.height() >= LINE_FROM)
 
     # ----- showing it -----
     def refresh(self, words: str | None = None):
@@ -581,24 +601,28 @@ class SetView(QWidget):
         if self.set.seconds():
             parts.append(length_words(self.set.seconds()))
         if changes:
+            said = {setorder.GOOD: texts.SET_GOOD, setorder.POSSIBLE: texts.SET_POSSIBLE, setorder.HARD: texts.SET_HARD,
+                    setorder.UNKNOWN: texts.SET_UNKNOWN}
             parts.append(texts.SET_CHANGES.format(counts=', '.join(
-                texts.SET_COUNTS[fit].format(count=count) for fit, count in counts.items() if count or fit == setorder.GOOD)))
+                said[fit].format(count=count) for fit, count in counts.items() if count or fit == setorder.GOOD)))
         self.summary.setText('  ·  '.join(parts))
         self.summary.setVisible(bool(self.set.everything()))
         self._show_hint(counts, len(changes))
+        self.line.show_set(self.set.songs)
+        self._show_line()
         aside = self.set.aside
-        self.aside.setVisible(bool(aside))
+        self.song.show_aside(bool(aside))
         if aside:
-            names = ', '.join(f'{one.name} ({why_aside(one)})' for one in aside[:2]) + (' …' if len(aside) > 2 else '')
-            words_aside = f'{texts.ASIDE_TITLE.format(count=len(aside))}:  {names}'
-            set_words(self.aside, self.fontMetrics().elidedText(words_aside, Qt.TextElideMode.ElideRight, 640).replace('&', '&&'))
+            words_aside = texts.ASIDE_TITLE.format(count=len(aside)) + ': ' + ', '.join(one.name for one in aside)
+            self.aside.ensurePolished()
+            set_words(self.aside, self.aside.fontMetrics().elidedText(words_aside, Qt.TextElideMode.ElideRight, swappanel.WIDTH - 96).replace('&', '&&'))
+        self.front.setCurrentWidget(self.work if self.set.everything() else self.empty)
         what = self.set.last_change
+        self.empty_undo.setVisible(bool(what))
         self.undo_button.setToolTip(texts.SET_UNDO_TIP.format(what=texts.SET_UNDO_WHAT[what]) if what else texts.SET_UNDO_NONE)
         if words is not None:
             self._say(words)
-        if self.panel.isVisibleTo(self):
-            self._selected()
-        self._set_enabled()
+        self._selected()
         self._keep.start()
         self.changed.emit()
 
@@ -624,8 +648,24 @@ class SetView(QWidget):
         self.hint.setText(words)
         self.hint.setVisible(bool(words))
         self.hint_sign.setVisible(bool(words))
-        self.hint_button.setVisible(len(unsure) > 1 and key == 'question')
+        self._to_do = next(((words, do) for on, words, do in (
+            (bool(unsure) and key == 'question', texts.HINT_SHOW, self.show_next_unsure), (key == 'sort', texts.SET_ORDER, self.order_again),
+            (key == 'warning', texts.HINT_SHOW, self.show_next_hard)) if on), None)
+        self.hint_button.setText(self._to_do[0] if self._to_do else '')
+        self.hint_button.setVisible(self._to_do is not None)
         self._draw_hint_sign()
+
+    def _do_hint(self):
+        if self._to_do is not None:
+            self._to_do[1]()
+
+    def show_next_hard(self):
+        """The song after the next hard change: the one to swap, or to listen to."""
+        hard = [n + 1 for n, change in enumerate(self.set.changes()) if change.fit == setorder.HARD]
+        if hard:
+            here = self.set.place(self.table.current_id() or 0)
+            self.table.go_to([self.set.songs[next((n for n in hard if here is None or n > here), hard[0])].id])
+            self.table.setFocus()
 
     def _draw_hint_sign(self):
         if self._hint_key:
@@ -642,11 +682,22 @@ class SetView(QWidget):
             self.table.setFocus()
 
     def _show_aside(self):
+        self.close_swap()
         self.table.go_to([self.set.aside[0].id])
         self.table.scrollToBottom()
         self.table.setFocus()
 
+    def _show_song(self):
+        """The panel for what is selected."""
+        ids, changes = self.table.selected_ids(), self.set.changes()
+        one = self.set.get(ids[0]) if ids else None
+        place = self.set.place(one.id) if one is not None else None
+        self.song.show_for(place, one, changes[place - 1] if place else None, changes[place] if place is not None and place < len(changes) else None,
+                           len(ids), texts.PANEL_NONE)
+        self.line.mark(ids)
+
     def _selected(self):
+        self._show_song()
         self._set_enabled()
         if self.panel.isVisibleTo(self) and not self.busy:      # the panel follows the song that is clicked
             ids = self.table.selected_ids()
@@ -669,15 +720,21 @@ class SetView(QWidget):
         self.play_button.setEnabled(free and bool(len(self.set)))
         self.save_button.setEnabled(free and bool(len(self.set)))
         self.saved_button.setEnabled(free)
+        self.add_button.setEnabled(free)
         self.shape_box.setEnabled(free)
         self.listen_button.setEnabled(self.clip.playing or free and len(placed) == 1 and placed[0] is not self.set.songs[-1])
         unpin = bool(placed) and all(one.pinned for one in placed)
-        self.buttons.say(self.pin_button, texts.SET_UNPIN if unpin else texts.SET_PIN)
+        set_words(self.pin_button, texts.SET_UNPIN if unpin else texts.SET_PIN)
         self.buttons.fit()
 
     def _say(self, words: str, error: bool = False):
         set_role(self.status, 'error' if error else 'dim')
         self.status.setText(words)
+        self.status.setVisible(bool(words))
+
+    def say(self, words: str):
+        """From the page: songs for this set are being read."""
+        self._say(words)
 
     def _menu(self, point):
         item = self.table.itemAt(point)
@@ -706,7 +763,7 @@ class SetView(QWidget):
             line(texts.SET_DOWN, lambda: self.step(1), DOWN_KEYS)
             menu.addSeparator()
             line(texts.SET_OUT, self.take_out, 'Delete')
-        self.buttons.add_lines(menu, without=(self.pin_button, self.swap_button, self.out_button, self.listen_button) if song is not None else ())
+        self.buttons.add_lines(menu)
         if not menu.isEmpty():
             menu.exec(self.table.viewport().mapToGlobal(point))
 

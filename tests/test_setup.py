@@ -839,3 +839,30 @@ def test_real_install_from_the_mirror(empty_path):
     print('\n'.join(lines))
     assert programs.missing(['ffmpeg', 'ffprobe']) == [] and proc.version('ffmpeg')
     assert any('could not be reached' in line for line in lines)
+
+
+def test_a_row_grows_with_its_progress_bar(qtbot, monkeypatch, isolated_settings):
+    """v.8.42.0: the line under yt-dlp was cut off while it was being installed."""
+    from app.setup.window import SetupWindow
+    from core.bus import Bus
+    from core.jobs import RUNNING, JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    monkeypatch.setattr(runner, 'missing_programs', lambda unit: ['yt-dlp'] if unit == 'yt-dlp' else [])
+    monkeypatch.setattr(runner, 'can_install', lambda unit: True)
+    ctx = Context(isolated_settings, JobManager(), Bus(), print, current_guard)
+    window = SetupWindow(runner.Installs(ctx))
+    qtbot.addWidget(window)
+    window.resize(560, 300)
+    window.begin(language_step=False)
+    window.show()
+    qtbot.waitExposed(window)
+    job = ctx.jobs.submit('Install', 'Setup', lambda job: None, start=False, ask_before_close=False)
+    job.state, job.progress, job.message = RUNNING, 37, 'Downloading yt-dlp: 6.1 of 16.4 MB'
+    monkeypatch.setattr(window.installs, 'job', lambda unit: job if unit == 'yt-dlp' else None)
+    window.show_progress()
+    qtbot.wait(20)
+    row = window.rows['yt-dlp']
+    assert row.bar.isVisible()
+    for line in (row.name, row.detail, row.status):
+        assert line.height() >= line.heightForWidth(line.width()), line.text()

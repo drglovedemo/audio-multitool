@@ -302,11 +302,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
    *Keep running in the tray when I close the window* (`close_to_tray`) and *Start with Windows, hidden in the tray* (Windows only; `start_note`
    says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
-   **Set up** runs `fileassoc.set_up_windows` / `set_up_mac` as a Job; on Windows it then opens the Default apps page
-   (`default_apps_link`). The note says what to do next (Open with → … → Always / Get Info → Change All…), or the state on
-   Windows (set up, or set up for another folder: press Set up again), or the plain reason it failed. **Remove** (Windows
-   only) runs `remove_windows`. A failed job also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set
-   up" text would replace the error.
+   **Set up** (`set_up_open_with`) registers the types as a Job (`fileassoc.set_up_windows`; on a Mac `make_standard_mac`), then on Windows
+   `choose_in_windows` opens the Default apps page and `openwith/beside.py`. The note says how things really are (`openwith.standard.sentence`), that it is
+   set up for another folder, or why it failed. **Remove** (Windows only) runs `remove_windows`. A failed job also emits `finished(None)`: ignored. In
+   setup it is a switch, and Windows' page waits until setup, and a tour, is over (`choose_wanted`).
 5. **Advanced** (folded, `tests_row`): *Test* (combo from `selftest.SUITES`), *Include online tests* (a switch), result
    line, **Run tests**. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
@@ -443,7 +442,8 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   v.8.4.0: `begin(language_step)`: the **language step** first (two `Segmented` choices, each in its own language, the
   saved or computer's language picked; Continue saves `language`, `language.use`s it and shows the programs step,
   made again in that language), or straight to the programs. When the chosen language differs from the main window's
-  (`built_language`), the programs step says so with Restart now (`restart_wanted` → `MainWindow.restart_app`).
+  (`built_language`), the programs step says so with Restart now (`restart_wanted` → `MainWindow.restart_app`). Only with Run setup again: on the first
+  start `firstlanguage.ask` asks before the main window is built (v.8.42.0, `app.main.first_language`), and `begin(look_step=True)` goes on from there.
 
 ### `app/tour/` (v.8.41.0): the guided tours
 
@@ -490,6 +490,20 @@ nothing else starts one. Starting the app loads only `tours.py` and the texts (a
   `restart_for_update` (start the helper, close like Quit; if the close is refused, stop the helper). Flow and helper
   steps: `docs/packaging.md` section 3.2.
 
+### `app/rightclick.py` and `app/rightclick_row.py` (v.8.7.0, v.8.42.0): Explorer's right-click menu
+
+Taken over from Video Multitool. A tool offers lines in `ToolSpec.explorer` (`core.toolkit.Line`: id, words in the submenu and on its own, a function that
+gives the file types, folders or not); no list is kept in `app`. The Player has two (`queue`, `play`; audio files only, on a video they would only play
+the sound), Library & Tags the types it can write tags in, Convert and BPM & Key every type they read, videos too.
+- **Written** per user, below `SystemFileAssociations\<ext>\shell` and `Directory\shell`: lines of their own (`AudioMultitool.Queue` as in v.8.7.0, so an old
+  switch stays on; `AudioMultitool.To.03.library`), or one `AudioMultitool.Menu` with all of them. The number is the place in the sidebar. More than two stand
+  together until the person chooses (`right_click_group`).
+- **Cut short at any moment** (closed, power gone) nothing is left that nobody knows: `Entries` names old and new lines first, `Going` those being taken
+  away, and `keep_up` (3 s after a start, on a thread) finishes it. It also follows a new language. Lines of another copy of the app are never touched;
+  Settings then offers **Put right**.
+- **Sent files:** `--to=<page>` is one word, so it is never taken for a file. A busy page says so in the bottom bar.
+- Tests: `tests/test_right_click.py` (every combination, a stop after any write), on a fake registry. Not tested: Explorer itself.
+
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
 No windows; Settings calls it. It never changes a default: it only makes the app a choice the user confirms.
 - **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID
@@ -503,6 +517,10 @@ No windows; Settings calls it. It never changes a default: it only makes the app
   off / on / moved (the command points elsewhere: set up again). `default_apps_link()` =
   `ms-settings:defaultapps?registeredAppUser=Audio%20Multitool` (the app's own page on Windows 11 with the 2023 updates; Windows
   10 shows the general page).
+- **`app/openwith/` (v.8.42.0, as in Video Multitool):** which types open with the app *now*, and getting the others there. `windows.py` asks Windows with
+  the call it documents (`QueryCurrentDefault`; only read) and finds where its Settings window stands; `mac.py` asks and sets with `NSWorkspace` through
+  `core/objc.py`, one type after another, those without an app first, until the person says no; `standard.py` puts it in words; `beside.py` is the small
+  window that asks once a second, takes no focus and closes itself when all are done. Windows' protection of default apps is never got around.
 - **Name in Open with (not verified on Windows):** Microsoft names an app by its program file (`Applications\<exe>\FriendlyAppName`,
   else the file's description: "Python" for `pythonw.exe`); setting that for `pythonw.exe` would rename every Python program, so
   it is not done. The ProgID's `Application\ApplicationName` (what browsers register; described by third-party guides, not
@@ -962,6 +980,7 @@ soon as the setting does.
   widget's next place then works with its old size (parts cut off, gaps).
 - **`help`** (BPM & Key's *How DJ sets work*, v.8.41.0) stands before `own` and is the first to give up its words. It never costs the side column: in a
   window too low for one more button it stands over the list. `spots(...)`: where a button is now, for the guided tours.
+- **`one_line`** (DJ sets, v.8.42.0): the status stands beside the lower buttons in every layout, with `STATUS_ROOM` px before they keep their words.
 - **`aside`** (Library's *Keep folders in Tagged*) stands beside the status, in `status_row`, and is a line of the menu in Minimal.
 - **A Classic page with many buttons** (Library) says what gives way in a narrow window in `narrow_top` and `narrow_foot`; the
   layout then owns those `OneLine`s (`buttons.narrow`), because the buttons leave their rows in the other layouts. `scrolls=True`:

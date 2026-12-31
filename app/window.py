@@ -30,6 +30,7 @@ from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, Message
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
 from .sidemenu import SideMenu
+from .underpages import UnderPages
 from .setup import sources as setup_sources, texts as setup_texts
 from .update import texts as update_texts
 
@@ -38,6 +39,7 @@ DEFAULT_SIZE = (1440, 900)
 HANDLE = 8                      # px, the strip above Activity that can be dragged
 SIDEBAR_WIDTH = 210             # px; a skin with wide letters may take more (Skin.sidebar_grows)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
+STAYS_MS = 1500                 # after a "no" to closing for a move: does a page save first, or does the app stay?
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
 CLOSE_WAIT_S = 15               # closing waits this long at most for the cancelled jobs to end, and
 SWAP_WAIT_S = 45                # this long while a song is being replaced (an update's helper waits 60 s for the app to close)
@@ -128,6 +130,7 @@ class VersionFit(QObject):
 class Navigator(QObject):
     """Sidebar buttons + stacked pages. Offers the few QTabWidget-style calls the rest of the app uses."""
     changed = Signal(int)
+    heading = Signal(str)                       # the open page has another heading now
     again = Signal(int)                         # the page that is already open was asked for once more (v.8.29.0)
 
     def __init__(self, stack: QStackedWidget, top: QVBoxLayout, bottom: QVBoxLayout):
@@ -145,6 +148,8 @@ class Navigator(QObject):
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
         self.marker_before: QFrame | None = None        # where it was, fading out, when the way is too far to slide
         self.blend_with: list[QWidget] = []     # change together with the page (the page title)
+        self.under: dict[int, tuple[QPushButton, str] | None] = {}     # page -> (button, title) of the smaller page it shows (app/underpages.py)
+        self.followers: list = []               # told when only the icons show, or the names again
         self.before_open = None                 # called with a page's index before it shows (builds a waiting page)
 
     def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
@@ -188,6 +193,8 @@ class Navigator(QObject):
             item.setToolTip('\n'.join([title, *lines] if narrow else lines))
         for arrow in self.menu_buttons.values():
             arrow.setVisible(not narrow)
+        for follow in self.followers:
+            follow(narrow)
 
     def names_width(self) -> int:
         """The button width the longest page name needs in the open page's bolder letters."""
@@ -252,6 +259,27 @@ class Navigator(QObject):
     def tabText(self, index: int) -> str:
         return self.titles[index]
 
+    def shown_title(self, index: int) -> str:
+        """The heading over the page: that of the smaller page it shows, if it shows one."""
+        under = self.under.get(index)
+        return under[1] if under else self.titles[index]
+
+    def marked(self, index: int | None = None) -> QPushButton | None:
+        """The button of what is open: the page's, or that of the smaller page it shows while that can be seen."""
+        index = self.currentIndex() if index is None else index
+        if not 0 <= index < len(self.buttons):
+            return None
+        under = self.under.get(index)
+        return under[0] if under and under[0].isVisibleTo(under[0].parentWidget()) else self.buttons[index]
+
+    def mark(self, slide: bool = False):
+        """A page shows another of its smaller pages, or they were folded away."""
+        button = self.marked()
+        if button is not None:
+            button.setChecked(True)
+            self.place_marker(slide=slide and self.stack.isVisible())
+            self.heading.emit(self.shown_title(self.currentIndex()))
+
     def setTabToolTip(self, index: int, text: str):
         self.buttons[index].setToolTip(f'{self.titles[index]}\n{text}' if self.narrow else text)
 
@@ -270,7 +298,7 @@ class Navigator(QObject):
             # the old page goes over straight into the new one (v.8.13.1)
             with motion.blend(self.stack, also=self.blend_with) if moves else nullcontext():
                 self.stack.setCurrentIndex(index)
-                self.buttons[index].setChecked(True)
+                self.marked(index).setChecked(True)
                 self.clear_stale_hover()
                 self.changed.emit(index)
             self.place_marker(slide=moves)
@@ -282,7 +310,7 @@ class Navigator(QObject):
         Windows can drop the "mouse left" message, so Qt still thinks the mouse is on that button. Each button the cursor
         is really not over gets the missed leave event now, which also stops its fade."""
         cursor = QCursor.pos()
-        for button in self.buttons:
+        for button in self.group.buttons():        # (the smaller pages' too)
             if button.underMouse() and not button.rect().contains(button.mapFromGlobal(cursor)):
                 button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
                 QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
@@ -290,7 +318,7 @@ class Navigator(QObject):
 
     # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms, or fades over (v.8.27.0) -----
     def place_marker(self, slide: bool = False):
-        button = self.buttons[self.currentIndex()] if 0 <= self.currentIndex() < len(self.buttons) else None
+        button = self.marked()
         side = button.parentWidget() if button is not None else None
         if side is None:
             return
@@ -358,7 +386,7 @@ class Navigator(QObject):
 
     def eventFilter(self, obj, event):
         if event.type() in (QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Hide) and \
-                0 <= self.currentIndex() < len(self.buttons) and obj is self.buttons[self.currentIndex()] and \
+                obj is self.marked() and \
                 (self.marker is None or motion.running(self.marker, 'slide') is None):
             self.place_marker()
         return False
@@ -512,7 +540,9 @@ class MainWindow(QMainWindow):
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.blend_with = [self.page_title]
-        self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
+        self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.shown_title(i)))
+        self.tabs.heading.connect(self.page_title.setText)
+        self.under_pages = UnderPages(self.tabs, self.settings)
         self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')
         self.tabs.before_open = self._build_at
@@ -561,6 +591,8 @@ class MainWindow(QMainWindow):
         self.programs_tried.connect(self._programs_started)
         self.ctx.update_program = lambda *args, **more: self.settings_page.installs.update(*args, **more)
         self.update_question = None
+        self.move_strip = None                  # a line about the app's own place (app/moving/panel.py)
+        self._setup_goes_on = None              # setup was open when the app moved: it goes on in this copy (``moving.note.Note``)
         self.restart_strip = None               # the same question for an update made ready in the background
         self.bottom_bar.note_clicked.connect(self.show_updates)
         QTimer.singleShot(1500, self.sweep_temp_folders)
@@ -595,9 +627,13 @@ class MainWindow(QMainWindow):
                 page(empty)
                 self._waiting[spec.id] = (spec, empty)
                 index = self.tabs.addTab(empty, name, spec.id)
+                if spec.under:
+                    self.under_pages.add(index, spec)
             else:
                 widget = self._make_tool(spec)
                 index = self.tabs.addTab(widget, name, spec.id)
+                if spec.under:
+                    self.under_pages.add(index, spec)
                 self._add_menu(index, widget)
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
@@ -637,6 +673,7 @@ class MainWindow(QMainWindow):
         return widget
 
     def _add_menu(self, index: int, widget: QWidget):
+        self.under_pages.listen(index, widget)
         menu = self._sidebar_menu_of(widget)
         if menu is not None:
             self.tabs._add_menu_button(self.tabs.buttons[index], index, self.tabs.titles[index], menu,
@@ -713,18 +750,27 @@ class MainWindow(QMainWindow):
         made.updates.ready.connect(self.ask_restart_for_update)
         made.updates.ready_quietly.connect(self.show_restart_strip)
         made.updates.restart_wanted.connect(self.restart_for_update)
+        # The app moves itself to Programs (app/moving, v.8.42.0)
+        made.mover.close_wanted.connect(self.restart_for_move, Qt.ConnectionType.QueuedConnection)
+        made.mover.said.connect(self.bottom_bar.show_message)
+        made.mover.tell.connect(self._tell_of_move)
+        made.mover.failed.connect(self._move_failed)
         self.show_update_note()
         if self._updates_wanted:
             self._updates_wanted = False
             made.updates.startup()
+            made.mover.startup()
 
     def start_updates(self):
         """Self-update's start-up work (``app.main``): confirm a just-finished update, then the quiet check. Done as soon
         as the Settings page, which holds it, is there: it is built right after the tools' pages."""
+        from .moving import mover
+        self._setup_goes_on = mover.setup_waits()       # asked before the move is settled, which takes the note away
         if self._settings_page is None:
             self._updates_wanted = True
         else:
             self._settings_page.updates.startup()
+            self._settings_page.mover.startup()
 
     def build_rest(self, after_sound: bool = False):
         """Build the waiting pages, one per turn of the event loop, so the window never stops responding for long
@@ -945,6 +991,21 @@ class MainWindow(QMainWindow):
             player.queue_files(paths)
         else:
             self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONGS, error=True)
+
+    def send_paths(self, page: str, paths: list):
+        """Right-click → a page (v.8.42.0): the files and folders go to it, and it comes to the front, as when songs are opened. "Play" on a folder
+        comes here too (on files it is the same as opening them)."""
+        self.sink.write(f'Asked to send {len(paths)} item(s) to {page}')
+        if page == 'play':
+            self._to_player('play_files', paths, True)
+            self.show_tool('player')
+        else:
+            refusal = self.bus.send(page, paths)
+            if refusal:                             # a busy page says so
+                self.show_tool(page)
+                self.bottom_bar.show_message(refusal, error=True)
+        if focus.enabled(self.ctx.settings):
+            self.bring_forward()
 
     # ----- tray (V7.05) -----
     def update_tray(self):
@@ -1237,6 +1298,47 @@ class MainWindow(QMainWindow):
         self._quit_application()
         return True
 
+    def _tell_of_move(self, kind: str, what):
+        from .moving import panel
+        if kind == 'offer' and not self.isVisible():
+            return                              # started in the tray: nobody would see it, and it is said only once
+        if self.move_strip is None:
+            self.move_strip = panel.Strip()
+            self._content.insertWidget(self._content.indexOf(self.bottom_bar), self.move_strip)
+        panel.show(self.move_strip, self.settings_page.mover, kind, what)
+
+    def _move_failed(self, why: str):
+        """Said here too: the line that was pressed is gone, and the row in Settings is not in sight."""
+        if why:
+            from .moving import texts as moving_texts
+            self.bottom_bar.show_message(moving_texts.STAYS.format(reason=why), error=True)
+
+    def restart_for_move(self):
+        """A tested copy of the app waits beside its place (``app.moving``): close as Quit does, put it there and start it. This copy only ends once
+        that one says that it runs; else it comes back."""
+        mover, before = self.settings_page.mover, set(self.jobs.active())
+        if mover.ready is None:                 # it was given up meanwhile
+            return False
+        if not self.quit_app(again=self.restart_for_move):
+            QTimer.singleShot(STAYS_MS, self, partial(self._did_not_move, before))
+            return False
+        if self.listener is not None:
+            self.listener.stop_listening()
+        if not mover.go():
+            launch.start_new_copy()
+        self._quit_application()
+        return True
+
+    def _did_not_move(self, before: set):
+        """The window stayed open. While a page saves first (a job that was not there ``before``), it asks again when that is done (``close_again``)."""
+        mover = self.settings_page.mover
+        if mover.ready is None:
+            return
+        if set(self.jobs.active()) - before:
+            QTimer.singleShot(STAYS_MS, self, partial(self._did_not_move, before))
+        else:
+            mover.stay()
+
     def _quit_application(self):
         QApplication.instance().quit()
 
@@ -1253,7 +1355,11 @@ class MainWindow(QMainWindow):
     def offer_setup_when_checked(self):
         """``app.main`` calls this a moment after the window is shown (never for a start hidden in the tray, or in the
         tests). The language step needs no search; otherwise it waits for the start-up program check's answer instead
-        of looking for the programs again on the window's thread (v.8.6.1)."""
+        of looking for the programs again on the window's thread (v.8.6.1). After a move setup goes on where it was."""
+        if self._setup_goes_on is not None:
+            said, self._setup_goes_on = self._setup_goes_on, None
+            self.settings_page.open_setup(goes_on=said)
+            return
         if language.saved(self.settings) is None or self._programs_missing is not None:
             self.offer_setup(self._programs_missing)
         else:

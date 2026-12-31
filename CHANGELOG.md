@@ -12,6 +12,34 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.42.0 — not released yet
+
+- **DJ sets have a page of their own**, under BPM & Key: the arrow beside BPM & Key shows it. A set is a chain now: a card per song, and between
+  two songs how well one goes into the next. Hard changes stand out as a broken line.
+  - Click a song, and a panel shows what can be done with it: **Find a better song…** (was Swap…), Listen, Pin, Take out.
+  - The **energy** of the whole set is a line over the songs. Click it to go to a song.
+  - **Add songs** takes them from BPM & Key or straight from your files and folders; those are analyzed first.
+  - The line at the bottom says what to do next and has a button that does it.
+  - Before there is a set, the page shows how to make one.
+- **BPM and key are far less often unsure.** The app listens to the drums to tell 70 from 140, checks whether a song keeps the same tempo in all its
+  parts, and lets six parts of a song vote on its key. Trap at 70 counts as 140. Songs are analyzed again once when you add them.
+- **Is a BPM or key wrong?** Right-click the song → **Right BPM** or **Right key**. The app remembers it for that song.
+- **Choosing another language in setup needs no restart.** The language is the very first question now, and the whole app opens in it.
+- **"Make a DJ set…" keeps its name** in every window width, as the messages call it. Play and Open folder give up their words first.
+- **The app moves itself to where programs belong:** your Programs folder on Windows, Applications on a Mac. Setup offers it; if you use the app already,
+  one line asks once, and Settings has a row for it. The new copy is compared file by file and tried out first; only when it runs does the old folder go
+  to the Recycle Bin, and only if nothing of yours is in it. The Start menu, Explorer's menu and the other entries follow.
+- **Open audio files with Audio Multitool, in as few steps as Windows allows.** Set up registers every type; types no app opens yet are done at once. For
+  the rest, Windows' own page opens, where one press can do them all, and a small window beside it counts along. In setup it is a switch now.
+  On a Mac the app asks macOS itself, and macOS may ask you to confirm. Settings says which types open with the app.
+- **The right-click menu in Explorer has a line for each page** (Settings → Windows → Right-click menu): Add to queue as before, and Play, Library &
+  Tags, Convert and BPM & Key. Switch on the ones you want, or all of them; more than two stand together in one submenu, unless you choose
+  otherwise. Each shows only on files its page can use, and on folders. Up to 100 files go together.
+- **All eight skins on every page:** [docs/skins.md](docs/skins.md), linked from the front page.
+- **Monochrome is the skin a new copy begins with.** If you use the app already, it looks as before.
+- **Setup:** the line about yt-dlp is no longer cut off while it is being installed.
+- **In Spanish** a DJ set with one such change says "1 posible, 1 difícil".
+
 ## v.8.41.0 — 31 December 2026
 
 - **Show me around:** a guided tour of every tool, in nine short steps. The real buttons light up one after another, and a card says what

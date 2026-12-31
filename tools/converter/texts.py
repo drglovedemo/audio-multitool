@@ -189,4 +189,7 @@ STOPPED_SUMMARY = '{reason}: {saved} saved, {failed} failed, {not_done} not conv
 TOUR_TITLE = 'Convert'
 TOUR_TEXT = 'Turns songs into other formats, such as MP3 or FLAC. Add songs, choose a format here, then press “{convert}”.'
 
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'Convert', 'Convert with Audio Multitool'
+
 language.register(__name__)

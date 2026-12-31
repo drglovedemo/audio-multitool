@@ -521,4 +521,7 @@ NAME_THE_FOLDER = 'Give the export folder a name.'
 TOUR_TITLE = 'Library & Tags'
 TOUR_TEXT = 'Corrects titles, artists, covers and track numbers. Add songs, then click one to edit it.'
 
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'Library & Tags', 'Edit tags with Audio Multitool'
+
 language.register(__name__)

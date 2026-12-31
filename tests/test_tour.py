@@ -19,7 +19,7 @@ from app import window as window_module
 from app.tour import texts as tour_texts
 from app.tour import tours as tours_module
 from app.tour.veil import join, place_card
-from core import language, programs, theme
+from core import fonts, language, programs, theme
 from core.settings import BUTTON_LAYOUT, BUTTON_LAYOUTS, LAYOUT_CLASSIC, LAYOUT_MINIMAL, LAYOUT_SIDE, STATUS_BAR
 from core.tour import Step
 
@@ -32,6 +32,7 @@ EVERY_LAYOUT = sorted({layout for page in BUTTON_LAYOUTS.values() for layout in 
 @pytest.fixture
 def styled(qapp):
     """The letters as large as on a real screen (docs/lessons.md, section 16)."""
+    fonts.load()                        # the app's own letters, also when this test runs alone
     old = qapp.styleSheet()
     qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), 1.0))
     yield qapp
@@ -557,23 +558,25 @@ def test_the_card_finds_room_wherever_the_control_is():
 def test_the_side_column_is_not_given_up_for_the_tours_button(open_window, isolated_settings):
     """In a low window the button stands over the list instead; the column shows in every height it did before."""
     isolated_settings.set(BUTTON_LAYOUT, {'analyzer': LAYOUT_SIDE})
-    window = open_window((1280, 900))
+    window = open_window((1700, 900))       # wide enough in any letters: this is about the height
     page = window.tool_widgets['analyzer']
     window.show_tool('analyzer')
     for view in (page, page.set_view):
         page.pages.setCurrentWidget(view if view is not page else page.list_page)
+        page.set_view.front.setCurrentWidget(page.set_view.work)       # as with a set
         layout, button = view.buttons, view.buttons.groups.help[0]
         seen = set()
         for height in range(900, 590, -10):
-            window.resize(1280, height)
+            window.resize(1700, height)
             settle(window)
             without = layout._has_room()
             assert (layout.shown == LAYOUT_SIDE) == without, height
             assert button.isVisible(), height
             seen.add((layout.shown, layout.column.isAncestorOf(button)))
-        assert (LAYOUT_SIDE, True) in seen
+        fits = button.sizeHint().width() <= layout._stack_width()       # (the DJ sets page's column is narrow: v.8.42.0)
+        assert ((LAYOUT_SIDE, True) in seen) == fits and (fits or view is not page)
         for height in range(600, 900, 50):                      # and back up
-            window.resize(1280, height)
+            window.resize(1700, height)
             settle(window)
             assert button.isVisible()
 

@@ -7,6 +7,8 @@ releases, and never opens a modal dialog: windows of their own (setup, the resta
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 
 from core import __version__
@@ -101,6 +103,21 @@ def _section(key):
 
 settings_general, settings_look, settings_player, settings_files, settings_computer = (
     _section(key) for key in ('general', 'look', 'player', 'files', 'computer'))
+
+
+def settings_right_click(window, temp):
+    """The right-click menu's switches, three of them on. Only shown: nothing is written for Explorer."""
+    from app import texts
+    from app.rightclick_row import _show
+    page = _section('computer')(window, temp) or window.settings_page
+    row = window.settings_page.right_click_row
+    for key, switch in row.switches.items():
+        _show(switch, key in ('queue', 'library', 'converter'))
+    _show(row.group, True)
+    row.summary.setText(texts.RIGHT_CLICK_ON.format(count=3))
+    row.all_off.setEnabled(True)
+    row.set_open(True)
+    return page if page is not window.settings_page else None
 
 
 def settings_search(window, temp):
@@ -387,6 +404,45 @@ def setup_options(window, temp):
     return setup
 
 
+def _loose(window):
+    """As if this were the packaged app, just unpacked in Downloads (nothing is moved here)."""
+    from app.moving import place
+    from app.update.where import NAME, Copy, program_in
+    mover, folder = window.settings_page.mover, Path('D:/Downloads') / NAME
+    mover.copy, mover.standing = Copy(folder, program_in(folder)), place.LOOSE
+    return mover
+
+
+def move_offer(window, temp):
+    """The line that offers to move the app to Programs."""
+    from app.moving import work
+    _reset(window)
+    window.show_tool('player')
+    _loose(window).tell.emit('offer', work.There(work.NOTHING))
+
+
+def setup_move(window, temp):
+    """Setup's options of a copy that was just unpacked: Move the app comes first."""
+    _loose(window)
+    return setup_options(window, temp)
+
+
+def open_audio(window, temp):
+    """The small window beside Windows' own page, with a few types done (Windows is neither asked nor opened)."""
+    from app.openwith import beside, standard
+    _reset(window)
+    every = standard.types()
+    done = tuple(every[:3])
+    made = beside.Beside(ask=lambda: standard.Now(done, tuple(each for each in every if each not in done)), page=lambda: None, open_page=lambda: None)
+    _hidden(made)
+    made.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+    window._beside = made
+    made.begin()
+    made.looks.stop()
+    _settle()
+    return made
+
+
 def _setup_step(window, show):
     from app.setup.window import SetupWindow
     _reset(window)
@@ -528,6 +584,7 @@ SCENES = {
     'app-settings-player': settings_player,
     'app-settings-files': settings_files,
     'app-settings-computer': settings_computer,
+    'app-settings-right-click': settings_right_click,
     'app-settings-search': settings_search,
     'app-settings-search-none': settings_search_none,
     'app-settings-folded': settings_folded,
@@ -545,6 +602,9 @@ SCENES = {
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
     'app-setup-options': setup_options,
+    'app-open-audio': open_audio,
+    'app-move-offer': move_offer,
+    'app-setup-move': setup_move,
     'app-side-menu': side_menu,
     'app-setup-look': setup_look,
     'app-setup-layout': setup_layout,

@@ -4,12 +4,12 @@ How every part of Audio Multitool works. To install it, see the [front page](../
 
 [Tools](#tools) · [Keyboard shortcuts](#keyboard-shortcuts) · [Output folder](#output-folder) · [Settings](#settings) · [Look and language](#look-and-language) ·
 [First start and updates](#first-start-and-updates) · [Browser sign-in for downloads](#browser-sign-in-for-downloads) ·
-[Open songs with the app](#open-audio-files-with-audio-multitool-instead-of-vlc) · [Problems](#if-something-goes-wrong)
+[Right-click menu](#the-right-click-menu-windows) · [Open songs with the app](#open-audio-files-with-audio-multitool-instead-of-vlc) · [Problems](#if-something-goes-wrong)
 
 **Your original files stay as they are** unless you choose otherwise: only the **Save to original** buttons (Library & Tags, BPM & Key) and Convert's **Convert next to originals** work in your own folders. They ask first (Library & Tags until you tick "Don't ask again") and keep the old version (Recycle Bin or Trash, else `Originals backup`). Everything else goes into the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
 
 **New here?** **Show me around** (at the end of setup, or in Settings → General) is a two-minute tour of every tool. **How DJ sets work** (on the
-BPM & Key page, or in Settings → General) shows everything around DJ sets with a few made-up songs; your own songs and set are not touched.
+BPM & Key and DJ sets pages, or in Settings → General) shows everything around DJ sets with a few made-up songs; your own songs and set are not touched.
 In a tour, Enter or → goes on, ← goes back and Esc closes it; then everything is where you left it.
 
 ## Tools
@@ -36,11 +36,13 @@ Converts between formats with ffmpeg: presets (also **Car or phone**, MP3 320) o
 
 ### BPM & Key
 
-Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`.
+Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"). Is one wrong? Right-click the song → **Right BPM** or **Right key**; the app remembers it. It has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`.
 
 **How DJ sets work**, at the top right of the page, shows all of the following step by step with example songs.
 
-**Make a DJ set…** puts the selected songs (or all with a result) in a good order for mixing, and says between every two songs how the change will be:
+### DJ sets
+
+The arrow beside BPM & Key in the side menu shows this page. **Make a DJ set…** on BPM & Key puts the selected songs (or all with a result) in a good order for mixing; **Add songs** on this page takes them from there or straight from your files and folders. Between every two songs it says how the change will be:
 
 | Word | What it means |
 |---|---|
@@ -52,16 +54,17 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 
 - **Move** songs by dragging them, or with Alt+Up / Alt+Down. **Undo** takes back every step.
 - **Pin** songs that must keep their place; **Order again** works around them.
-- **Swap…** shows songs that fit better in the place of the selected one.
-- **Unsure BPM:** the row shows both speeds. Click the right one, then Order again. It counts only in this set.
+- **Click a song** to see what can be done with it, in the panel at the right.
+- **Find a better song…** shows songs that fit better in the place of the selected one.
+- **Unsure BPM:** the song shows both speeds. Click the right one, then Order again. It counts only in this set.
 - **Not placed:** songs without a BPM or key stand at the end of the list. Drag one into the set to use it anyway.
 - **Play the set** plays it in the Player in this order, also with shuffle on. Double-click a song to begin there.
 - **Listen** (or the sign between two songs) plays just that change: the end of the first song, both together with the beats matched, then the beginning of the next. It is a listening help, not a finished mix.
-- **Order:** slow to fast, energy that rises, or a peak near the end. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
+- **Order:** slow to fast, energy that rises, or a peak near the end. The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
 - **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
 - **Saved sets** opens one again.
 
-The set is still there after a restart. To add songs later, go back to the list, right-click them and choose **Add to the DJ set**.
+The set is still there after a restart. To add songs later, press **Add songs**, or right-click them on BPM & Key and choose **Add to the DJ set**.
 
 ### Player
 
@@ -104,7 +107,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
 | Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player). In Settings: find a setting |
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
-| Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Swap… / Order again / Listen (DJ set in BPM & Key) |
+| Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Find a better song… / Order again / Listen (DJ sets) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
 | Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |
 | Ctrl+J (Mac: ⌘J) | Show or hide Activity |
@@ -161,8 +164,9 @@ its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multi
 `~/Library/Application Support/Audio Multitool/programs` on a Mac); no admin password is needed and nothing else on the
 computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Programs that are already installed (for
 example with winget or Homebrew) are used as they are. Later starts open the window only when a program is missing.
-Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again).
-**Show me around**, beside Continue, closes setup and begins the tour; after a new language the app restarts first.
+Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again; there another
+language needs a restart, which setup offers).
+**Show me around**, beside Continue, closes setup and begins the tour.
 
 **Updating by itself (version 8.34 and later):** the app looks for a new version every day, a few seconds after it starts, downloads and tests it
 in the background and then shows a strip at the bottom: **Restart now** or **Later**. It never restarts by itself. Settings → General:
@@ -200,23 +204,26 @@ Try signing in with Firefox and selecting it instead. The app does not bypass br
 To read a failed download's full error message, right-click its row and choose **Details…** (or select it and
 press Ctrl+I). The Details window can copy the message and, for sign-in problems, has an **Open Settings** button.
 
+## The right-click menu (Windows)
+
+**Settings → Windows → Right-click menu** puts the app into Explorer's right-click menu, on songs and on folders (up to 100 at once). Open the row and switch on
+what you want, or press **All on**: **Add to queue** (nothing that plays is interrupted), **Play**, **Library & Tags**, **Convert** and **BPM & Key**. The last two
+also show on videos: they use the sound. More than two stand together under “Audio Multitool”; **Group them in one submenu** changes that. On Windows 11
+they are under **Show more options** (or Shift + right-click).
+
 ## Open audio files with Audio Multitool (instead of VLC)
 
 You can make Audio Multitool the app that opens your audio files. Double-clicking a song, or choosing several and opening them together, plays them in the Player: the first starts at once and the others queue after it, in name order. If the app is already open, the songs go to that window (it never opens a second one). Only audio files are offered: .mp3, .m4a, .m4b, .aac, .flac, .ogg, .oga, .opus, .wav, .aif, .aiff, .wma, .wv, .ape, .tta, .ac3, .eac3, .dts, .mka, .caf, .amr, .au, .w64, .mpc and .alac. Videos are not, so they keep opening in VLC.
 
 On Windows, if some songs from a selection arrive late, they join the queue in name order and the current song keeps playing. Once the selection starts playing, double-click another song to play it.
 
-Neither Windows nor macOS lets an app make itself the default. You set it up once in the app, then choose it yourself:
+**Settings → Windows (or Mac) → Open audio files with Audio Multitool → Set up**, or the switch in setup.
 
-**Windows**
-1. In the app: **Settings → Windows → Open audio files with Audio Multitool → Set up**. Windows' Default apps page opens.
-2. In File Explorer, right-click an audio file (for example an .mp3) → **Open with** → **Choose another app** → **Audio Multitool** → **Always**. Repeat for each file type you want (.flac, .wav…).
-3. To undo: **Settings → Windows → Remove** in the app, then pick another app in step 2.
-
-**Mac**
-1. In the app: **Settings → Mac → Open audio files with Audio Multitool → Set up**. This makes **Audio Multitool.app** in the project folder again, now able to open audio files.
-2. In Finder, select an audio file, press **⌘I** (Get Info) → **Open with** → choose **Audio Multitool** → **Change All…** → **Continue**. Repeat for each file type you want.
-3. To undo: choose another app in step 2.
+- **Windows** lets only you choose the app for a type that has one. Its Default apps page opens, with a small window beside it that shows which types are
+  done. If there is a **Set default** button at the top of Windows' page, one press does them all; otherwise click a type and choose Audio Multitool. Types
+  that no app opens yet are done at once.
+- **Mac:** the app asks macOS to open every audio type with it. macOS may ask you to confirm for types another app has now; the first "no" ends it.
+- Settings always says which types open with the app now. To undo: **Remove** (Windows), or choose another app there.
 
 If you move or rename the project folder or recreate `.venv`, press **Set up** again (as with the shortcut).
 

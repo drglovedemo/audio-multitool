@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QFileInfo, QStandardPaths
 
-from . import launch, shortcut
+from . import launch, shortcut, trial
 
 NAME = 'Audio Multitool.lnk'
 OFFERED = 'start_menu_offered'      # settings.json: True once setup's options step was passed (it starts switched on)
@@ -20,6 +20,8 @@ OFFERED = 'start_menu_offered'      # settings.json: True once setup's options s
 
 def folder() -> Path:
     """The user's own Start menu programs (Windows knows where, also when it was moved)."""
+    if (stand_in := trial.folder('Start menu')) is not None:
+        return stand_in
     return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.ApplicationsLocation))
 
 
@@ -36,7 +38,12 @@ def state() -> str:
 
 
 def turn_on():
-    place, (program, script) = folder(), launch.program()
+    put(folder())
+
+
+def put(place: Path):
+    """The app's shortcut in this folder."""
+    program, script = launch.program()
     place.mkdir(parents=True, exist_ok=True)
     link, own = place / NAME, launch.ROOT / NAME
     if script is None:

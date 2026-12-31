@@ -243,7 +243,8 @@ def test_the_arrow_keys_choose_and_every_card_says_what_it_is(qtbot, qapp, isola
     first = picker.cards[skins.DEFAULT]
     first.setFocus()
     QTest.keyClick(first, Qt.Key.Key_Right)
-    assert isolated_settings.get('skin') == 'mono' and picker.cards['mono'].isChecked()
+    after = skins.NAMES[skins.NAMES.index(skins.DEFAULT) + 1]
+    assert isolated_settings.get('skin') == after and picker.cards[after].isChecked()
     assert all(card.accessibleName() and card.accessibleDescription() for card in picker.cards.values())
 
 
@@ -342,3 +343,16 @@ def test_only_the_skin_in_use_loads_its_fonts(qapp, isolated_settings, monkeypat
     monkeypatch.setattr(fonts, 'load_files', lambda names: asked.extend(names))
     SkinPicker(isolated_settings).deleteLater()
     assert asked == []
+
+
+def test_a_new_copy_begins_with_monochrome_and_people_keep_what_they_have(tmp_path):
+    """v.8.42.0; it was Hi-fi silver."""
+    import json
+
+    from core.settings import Settings
+    path = tmp_path / 'new' / 'settings.json'
+    assert Settings(path).get('skin') == 'mono' and skins.NAMES[0] == 'mono'
+    path.parent.mkdir()
+    for saved, expected in (({'skin': 'silver'}, 'silver'), ({'skin': 'pocket'}, 'pocket'), ({'language': 'en'}, 'silver')):      # the last: from before v.8.9.0
+        path.write_text(json.dumps(saved), 'utf-8')
+        assert Settings(path).get('skin') == expected

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check BPM and key by ear</title>
+<style>
+  :root { --ground: #fff; --panel: #f3f3f3; --ink: #000; --quiet: #555; --edge: #d6d6d6; --field: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --ground: #101010; --panel: #1b1b1b; --ink: #f4f4f4; --quiet: #a8a8a8; --edge: #3a3a3a; --field: #242424; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 "IBM Plex Sans", "Segoe UI Variable", "Helvetica Neue", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 120px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -.01em; }
+  p { margin: 0 0 24px; color: var(--quiet); max-width: 62ch; }
+  article { background: var(--panel); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .row > span { width: 56px; color: var(--quiet); }
+  button { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--edge); border-radius: 8px; padding: 7px 13px; min-height: 38px; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button[aria-pressed=true] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+  button.hear[aria-pressed=true]::before { content: "■  "; }
+  button.hear::before { content: "▶  "; }
+  .pair { display: flex; }
+  .pair button:first-child { border-radius: 8px 0 0 8px; border-right: 0; }
+  .pair button:last-child { border-radius: 0 8px 8px 0; }
+  footer { position: fixed; inset: auto 0 0; background: var(--ground); border-top: 1px solid var(--edge); padding: 12px 20px; display: flex; gap: 14px; justify-content: center; align-items: center; }
+  .main { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+</style>
+<main>
+  <h1>Check BPM and key by ear</h1>
+  <p>Press ▶ to hear the song with clicks or with a chord. Do the clicks fall where you would nod? Does the chord sit well under the song? Then press “right” beside it. Leave out what you are not sure of.</p>
+  <div id="songs"></div>
+</main>
+<footer><span id="count" aria-live="polite"></span><button class="main" id="copy">Copy the answers</button></footer>
+<script>
+const songs = /*SONGS*/[];
+const kept = JSON.parse(localStorage.getItem('ear-check') || '{}');
+let sound = null, playing = null;
+const make = (name, text, more = {}) => Object.assign(document.createElement(name), { textContent: text }, more);
+const save = () => { localStorage.setItem('ear-check', JSON.stringify(kept)); count(); };
+const count = () => document.getElementById('count').textContent = `${songs.filter(s => kept[s.name]?.bpm).length} of ${songs.length} BPM, ${songs.filter(s => kept[s.name]?.key).length} keys`;
+function stop() { if (playing) { playing.nodes.forEach(n => { try { n.stop(); } catch {} }); playing.button.setAttribute('aria-pressed', 'false'); playing = null; } }
+async function hear(song, button, add) {
+  const again = playing?.button === button;
+  stop();
+  if (again) return;
+  sound ??= new AudioContext();
+  await sound.resume();
+  song.buffer ??= await sound.decodeAudioData(Uint8Array.from(atob(song.sound), c => c.charCodeAt(0)).buffer);
+  const at = sound.currentTime + 0.1, source = new AudioBufferSourceNode(sound, { buffer: song.buffer }), level = new GainNode(sound, { gain: 0.55 });
+  source.connect(level).connect(sound.destination);
+  source.start(at);
+  playing = { button, nodes: [source] };
+  button.setAttribute('aria-pressed', 'true');
+  source.onended = () => { if (playing?.button === button) stop(); };
+  add(at, song.buffer.duration, playing.nodes);
+}
+function tone(at, long, hertz, loud, kind, nodes) {
+  const wave = new OscillatorNode(sound, { frequency: hertz, type: kind }), level = new GainNode(sound, { gain: 0 });
+  level.gain.setValueAtTime(0, at); level.gain.linearRampToValueAtTime(loud, at + 0.004); level.gain.exponentialRampToValueAtTime(0.0001, at + long);
+  wave.connect(level).connect(sound.destination); wave.start(at); wave.stop(at + long); nodes.push(wave);
+}
+const clicks = (bpm, first) => (at, long, nodes) => { let n = 0; for (let t = first; t < long; t += 60 / bpm) tone(at + t, 0.05, n++ % 4 ? 1500 : 2100, 0.5, 'square', nodes); };
+const chord = notes => (at, long, nodes) => { for (let t = 0; t < long; t += 2.5) notes.forEach(n => tone(at + t, 2.4, 440 * 2 ** ((n - 69) / 12), 0.12, 'triangle', nodes)); };
+function choices(song, what, label, options) {
+  const row = make('div', '', { className: 'row' });
+  row.append(make('span', label));
+  const rights = [];
+  const choose = value => { kept[song.name] = { ...kept[song.name], [what]: kept[song.name]?.[what] === value ? undefined : value }; save(); paint(); };
+  const paint = () => rights.forEach(([key, value]) => key.setAttribute('aria-pressed', String(kept[song.name]?.[what] === value)));
+  for (const [words, value, add] of options) {
+    const pair = make('div', '', { className: add ? 'pair' : '' });
+    if (add) { const key = make('button', words, { className: 'hear' }); key.setAttribute('aria-pressed', 'false'); key.onclick = () => hear(song, key, add); pair.append(key); }
+    const right = make('button', add ? 'right' : words);
+    right.setAttribute('aria-label', `${words} is right`);
+    right.onclick = () => choose(value);
+    rights.push([right, value]); pair.append(right); row.append(pair);
+  }
+  paint();
+  return row;
+}
+for (const song of songs) {
+  const box = make('article', '');
+  box.append(make('h2', song.name));
+  box.append(choices(song, 'bpm', 'BPM', [...song.speeds.map(([bpm, first]) => [String(bpm), String(bpm), clicks(bpm, first)]), ['None of these', 'none', null]]));
+  box.append(choices(song, 'key', 'Key', [...song.keys.map(([name, code, ...notes]) => [`${code} ${name}`, name, chord(notes)]), ['None of these', 'none', null]]));
+  document.getElementById('songs').append(box);
+}
+document.getElementById('copy').onclick = async event => {
+  const text = songs.filter(s => kept[s.name]?.bpm || kept[s.name]?.key).map(s => `${s.name} | ${kept[s.name].bpm || '-'} | ${kept[s.name].key || '-'}`).join('\n');
+  try { await navigator.clipboard.writeText(text); } catch { const box = make('textarea', text); document.body.append(box); box.select(); document.execCommand('copy'); box.remove(); }
+  event.target.textContent = 'Copied: paste it into the chat';
+};
+count();
+</script>
+</html>

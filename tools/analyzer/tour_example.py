@@ -95,6 +95,7 @@ class Example:
         self._shown = page.pages.currentWidget()
         self.tab = tab = type(page)(ctx, parent=page, store=Nowhere())
         page.pages.addWidget(tab)
+        tab.under_shown.connect(page.under_shown)       # the sidebar shows where the tour is
         for box, value in ((tab.range_box, logic.AUTOMATIC), (tab.set_view.shape_box, setorder.SLOW_TO_FAST)):
             quiet = box.blockSignals(True)      # (a choice made here would be saved)
             box.setCurrentIndex(max(0, box.findData(value)))
@@ -109,6 +110,7 @@ class Example:
         tab, self.tab = self.tab, None
         if tab is None:
             return
+        tab.under_shown.disconnect(self.page.under_shown)
         self.page.pages.setCurrentWidget(self._shown)
         self.page.pages.removeWidget(tab)
         tab.hide()
@@ -159,6 +161,7 @@ class Example:
     def _front(self, which):
         """Without the fade between the two: the tour's step changes at once."""
         self.tab.pages.setCurrentWidget(which)
+        self.page.under_shown.emit(self.tab.shown_under())
         if self.page.pages.currentWidget() is not self.tab:        # (songs came in from outside meanwhile)
             self.page.pages.setCurrentWidget(self.tab)
 

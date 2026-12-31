@@ -1,33 +1,29 @@
-"""The list of a DJ set (v.8.26.0): a row per song, and between two songs, half a row lower, how the first goes into the
-second. Songs that could not be placed stand at the end, after a row that says so. Knows nothing about ordering: it shows a
+"""The songs of a DJ set as a chain (v.8.26.0; design "B", v.8.42.0): a card per song, and between two cards the link that says how the first goes into
+the second. Songs that could not be placed stand at the end, after a line that says so. Knows nothing about ordering: it shows a
 ``setlist.SetList`` and says what the person does (signals)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QStyle, QStyleOptionViewItem, QToolTip, QTreeWidget,
-                               QTreeWidgetItem)
+from PySide6.QtWidgets import QAbstractItemView, QToolTip, QTreeWidget, QTreeWidgetItem
 
 from core import icons, rowdrag, skins, theme
-from core.columns import Columns
 from core.folders import songs_text
-from core.widgets import RowDelegate, row_line, style_table
 
 from . import logic, setorder, texts
 
-NUMBER, SONG, BPM, KEY, ENERGY, CHANGE = range(6)
-COLUMN_KEYS = ['Number', 'Song', 'BPM', 'Key', 'Energy', 'Change']    # remembered under these, whatever the language
 SONG_ROLE = Qt.ItemDataRole.UserRole + 30
-ROW = 34                        # px; a little higher than other lists: the change between two rows needs air
-PAD = 8                         # px, as in every list
+CARD, LINK = 34, 24             # px: a song, and the way into the next one
+GAP = 6                         # px under a card without a link
+HEADING = 34                    # px: "Not placed"
+PAD = 10                        # px inside a card
 ICON = 16
+LINE_AT = 29                    # px from the left: the line that holds the chain together, under the numbers' middle
+WORDS_AT = 48                   # px: where names and the words of a change begin
+CHOICE_PAD = 6                  # px beside the words of the two speeds
+NARROW = 430                    # px: with less, a key is only its Camelot code, and "BPM" is not said
 FIT_ICONS = {setorder.GOOD: 'check', setorder.POSSIBLE: 'roughly', setorder.HARD: 'warning', setorder.UNKNOWN: 'question'}
 FIT_COLOURS = {setorder.GOOD: 'ok', setorder.POSSIBLE: 'warning', setorder.HARD: 'danger', setorder.UNKNOWN: 'list_dim'}
-ENERGY_ROOM = 800               # px: with less, the energy steps aside for the song's name (it is in the tooltip then)
-SHORT_TITLE = 760               # px: below this the last column's title is one word
-LEAST_REASON = 150              # px a reason keeps in a narrow list, also in a skin with wide letters
-CHOICE_PAD = 6                  # px beside the words of the two speeds
-NARROW = 700                    # px: below this a key is only its Camelot code
 
 
 def why_aside(song) -> str:
@@ -98,134 +94,6 @@ def draw_chip(painter, left: float, middle: float, words: str, font: QFont) -> f
     return chip.width()
 
 
-class _Cell(RowDelegate):
-    """The row's own ground (stripe, selection), then what the column draws itself."""
-
-    def paint(self, painter, option, index):
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-        opt.text = ''
-        widget = option.widget
-        (widget.style() if widget else QApplication.style()).drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
-        row_line(painter, option.rect)
-        song = index.siblingAtColumn(0).data(SONG_ROLE)
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setClipRect(option.rect)
-        self.draw(painter, QRectF(option.rect), index, song, opt.font)
-        painter.restore()
-
-    def draw(self, painter, rect, index, song, font):
-        if song is None and index.column() == NUMBER:
-            return
-        self.words(painter, rect.adjusted(PAD, 0, -PAD, 0), str(index.data() or ''), font, 'list_dim')
-
-    @staticmethod
-    def words(painter, rect, words: str, font, colour: str = 'list_text', right: bool = False) -> int:
-        painter.setFont(font)
-        painter.setPen(QColor(theme.PALETTE[colour]))
-        metrics = QFontMetrics(font)
-        words = metrics.elidedText(words, Qt.TextElideMode.ElideRight, max(0, int(rect.width())))
-        painter.drawText(rect, Qt.AlignmentFlag.AlignVCenter | (Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft), words)
-        return metrics.horizontalAdvance(words)
-
-
-class _Number(_Cell):
-    def draw(self, painter, rect, index, song, font):
-        if song is None:
-            return
-        if song.pinned:
-            painter.drawPixmap(QPointF(rect.left() + PAD, round(rect.center().y() - 7)),
-                               icons.line_icon('pin', theme.PALETTE['list_text'], 14))
-        self.words(painter, rect.adjusted(PAD, 0, -PAD, 0), str(index.data() or ''), font, 'list_dim', right=True)
-
-
-class _Song(_Cell):
-    def draw(self, painter, rect, index, song, font):
-        rect = rect.adjusted(PAD, 0, -PAD, 0)
-        if song is None:                        # the row before the songs that are not placed
-            self.words(painter, rect, str(index.data() or ''), heavy(font, QFont.Weight.DemiBold))
-            return
-        used = self.words(painter, rect, song.name, heavy(font), 'list_dim' if song.missing else 'list_text')
-        rect.setLeft(rect.left() + used + 10)
-        if rect.width() > 40:
-            self.words(painter, rect, texts.SET_GONE if song.missing else song.artist, font, 'danger' if song.missing else 'list_dim')
-
-
-class _Bpm(_Cell):
-    """The BPM; for an unsure one its two possible speeds, the one that counts filled."""
-
-    def draw(self, painter, rect, index, song, font):
-        if song is None:
-            return
-        if not song.unsure_bpm:
-            result = song.result
-            self.words(painter, rect.adjusted(PAD, 0, -PAD, 0), result.bpm_text() or '—', font, right=True)
-            return
-        view = self.parent()
-        choices = view.choices(index, rect.toRect())
-        if song.to_decide:
-            painter.drawPixmap(QPointF(choices[0][1].left() - 18, round(rect.center().y() - 7)),
-                               icons.line_icon('question', theme.PALETTE['warning'], 14))
-        for number, (bpm, place) in enumerate(choices):
-            on = abs(bpm - song.result.bpm) < 0.01
-            under = view.pointed == (song.id, number)
-            painter.setPen(QPen(QColor(theme.PALETTE['control_border']), 1))
-            painter.setBrush(QColor(theme.PALETTE['primary' if on else 'panel_hover' if under else 'field']))
-            painter.drawRect(QRectF(place).adjusted(0.5, 0.5, -0.5, -0.5))
-            painter.setFont(small(font))
-            painter.setPen(QColor(theme.PALETTE['on_primary' if on else 'text']))
-            painter.drawText(QRectF(place), Qt.AlignmentFlag.AlignCenter, logic.bpm_text(bpm))
-
-
-class _Key(_Cell):
-    def draw(self, painter, rect, index, song, font):
-        if song is None:
-            return
-        found = song.found
-        if not found.camelot:
-            self.words(painter, rect.adjusted(PAD, 0, -PAD, 0), '—', font)
-            return
-        used = draw_chip(painter, rect.left() + PAD, rect.center().y(), found.camelot, font)
-        name = logic.short_key(found.key) + (' ?' if song.unsure_key else '')
-        rect = rect.adjusted(PAD + used + 6, 0, -2, 0)
-        if QFontMetrics(font).horizontalAdvance(name) > rect.width():
-            name = '?' if song.unsure_key else ''
-        self.words(painter, rect, name, font, 'warning' if song.unsure_key else 'list_dim')
-
-
-class _Energy(_Cell):
-    """A number and a small bar, 1 to 10."""
-    BAR = 30
-
-    def draw(self, painter, rect, index, song, font):
-        if song is None or song.energy is None:
-            return
-        metrics = QFontMetrics(font)
-        wide = metrics.horizontalAdvance('10')
-        number = QRectF(rect.left() + PAD, rect.top(), wide, rect.height())
-        self.words(painter, number, str(round(song.energy)), font, 'list_dim', right=True)
-        bar = QRectF(number.right() + 7, round(rect.center().y()) - 2.5, min(self.BAR, rect.right() - number.right() - 9), 6)
-        if bar.width() < 8:
-            return
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(theme.PALETTE['line_strong']))
-        painter.setOpacity(0.35)
-        painter.drawRoundedRect(bar, 3, 3)
-        painter.setOpacity(1)
-        painter.setBrush(QColor(theme.PALETTE['ok']))
-        painter.drawRoundedRect(QRectF(bar.left(), bar.top(), max(6.0, bar.width() * song.energy / 10), bar.height()), 3, 3)
-
-
-class _Change(_Cell):
-    """Only the ground, and why a song could not be placed: the changes stand between two rows (``SetRows.paintEvent``)."""
-
-    def draw(self, painter, rect, index, song, font):
-        view = self.parent()
-        if song is not None and index.row() > view.placed:
-            self.words(painter, rect.adjusted(PAD, 0, -PAD, 0), str(index.data() or ''), font, 'list_dim')
-
-
 class SetRows(QTreeWidget):
     speed_chosen = Signal(int, float)       # song id, BPM
     moved = Signal(list, int)               # song ids, before which place
@@ -233,83 +101,26 @@ class SetRows(QTreeWidget):
 
     def __init__(self):
         super().__init__()
+        self.setProperty('chain', True)
         self.setAccessibleName(texts.SET_LIST_NAME)
-        self.setColumnCount(len(COLUMN_KEYS))
-        self.setHeaderLabels(list(texts.SET_COLUMNS))
+        self.setColumnCount(1)
+        self.setHeaderHidden(True)
         self.setRootIsDecorated(False)
-        self.setAllColumnsShowFocus(True)
+        self.setIndentation(0)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        style_table(self, ROW)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.verticalScrollBar().setSingleStep((CARD + LINK) // 2)
+        self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)      # the speeds light up under the mouse
-        for column, kind in ((NUMBER, _Number), (SONG, _Song), (BPM, _Bpm), (KEY, _Key), (ENERGY, _Energy), (CHANGE, _Change)):
-            self.setItemDelegateForColumn(column, kind(self, ROW))
+        self.viewport().setAutoFillBackground(False)
         self.placed = 0                             # how many rows are the set's songs
         self.changes: list[setorder.Change] = []
-        self.only_words = False                     # the Swap panel is open: the changes without their reasons
         self.pointed: tuple[int, int] | None = None     # (song id, 0 or 1): the speed under the mouse
         self.heard: int | None = None           # the change that is played now …
-        self.near: int | None = None            # … and the one whose sign is under the mouse: a click plays it
-        self.columns = Columns(self, list(texts.SET_COLUMNS),
-                               widths={NUMBER: self._number_width, BPM: self._bpm_width, KEY: self._key_width, ENERGY: self._energy_width,
-                                       CHANGE: self._change_width},
-                               identity=(SONG,), weights={SONG: 1.35, CHANGE: 1}, right=(NUMBER, BPM), locked=set(range(len(COLUMN_KEYS))) - {ENERGY},
-                               aside={ENERGY: ENERGY_ROOM},
-                               key=('analyzer', 'set_hidden_columns'), keys=COLUMN_KEYS, min_identity=120)
+        self.near: int | None = None            # … and the one under the mouse: a click on its key plays it
         self.drag = _Drag(self)
-
-    # ----- widths, in the letters of the skin -----
-    def _wide(self, words: str) -> int:
-        return QFontMetrics(theme.app_font()).horizontalAdvance(words)
-
-    def _number_width(self) -> int:
-        return self._wide('200') + 2 * PAD + 20
-
-    def _choice_width(self) -> int:
-        return QFontMetrics(small(theme.app_font())).horizontalAdvance('188.8') + 2 * CHOICE_PAD
-
-    def _bpm_width(self) -> int:
-        return 2 * self._choice_width() + 2 * PAD + 18
-
-    def _key_width(self) -> int:
-        chip = self._wide('12A') + 14 + 2 * PAD
-        return chip + 14 if self.viewport().width() < NARROW else chip + self._wide(logic.short_key('G# minor') + ' ?') + 8
-
-    def _energy_width(self) -> int:
-        return self._wide('10') + 7 + _Energy.BAR + 2 * PAD
-
-    def _change_width(self) -> int:
-        word = max(self._wide(word) for word in texts.CHANGE_WORDS.values()) * 1.08 + ICON + 5 + 2 * PAD
-        return round(word) + 6 if self.only_words else round(word) + min(self._wide('keys clash, +99 BPM') + 8, LEAST_REASON)
-
-    def show_reasons(self, on: bool):
-        self.only_words = not on
-        self._name_change()
-        self.columns.weights[CHANGE] = 1 if on else 0.01
-        self.columns.fit()
-        self.viewport().update()
-
-    def _name_change(self) -> bool:
-        """The last column's title, in one word when there is little room."""
-        words = texts.SET_CHANGE_SHORT if self.only_words or self.viewport().width() < SHORT_TITLE else texts.SET_COLUMNS[CHANGE]
-        if self.headerItem().text(CHANGE) == words:
-            return False
-        self.headerItem().setText(CHANGE, words)
-        return True
-
-    def resizeEvent(self, event):           # noqa: N802 (Qt's name)
-        super().resizeEvent(event)
-        if self._name_change():
-            self.columns.fit()
-        QTimer.singleShot(0, self, self._check_widths)
-
-    def _check_widths(self):
-        """After two quick changes of width (somebody drags the window's edge) Qt can leave the last column as wide as it was,
-        and its end out of sight: give it the rest of the list again."""
-        header, others = self.header(), sum(self.columnWidth(column) for column in range(CHANGE))
-        if others + self.columnWidth(CHANGE) > self.viewport().width() + 1:
-            header.resizeSection(CHANGE, max(header.minimumSectionSize(), self.viewport().width() - others))
 
     # ----- filling it -----
     def show_set(self, songs, aside, changes):
@@ -323,12 +134,13 @@ class SetRows(QTreeWidget):
         rows = []
         for number, song in enumerate(songs):
             change = self.changes[number] if number < len(self.changes) else None
-            rows.append(self._row(song, str(number + 1), change_words(change) if change else ''))
+            rows.append(self._row(song, number + 1, change))
         if aside:
-            head = QTreeWidgetItem(['', texts.ASIDE_ROW, '', '', '', ''])
+            head = QTreeWidgetItem([texts.ASIDE_ROW])
             head.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            head.setSizeHint(0, QSize(0, HEADING))
             rows.append(head)
-            rows += [self._row(song, '', why_aside(song)) for song in aside]
+            rows += [self._row(song, 0, None) for song in aside]
         self.addTopLevelItems(rows)
         for row in rows:
             song = row.data(0, SONG_ROLE)
@@ -344,22 +156,26 @@ class SetRows(QTreeWidget):
         self.viewport().update()
 
     @staticmethod
-    def _row(song, number: str, change: str) -> QTreeWidgetItem:
+    def _row(song, number: int, change) -> QTreeWidgetItem:
+        """``number``: its place in the set, 0 for one that is not placed. The row's text is what a screen reader says."""
         result = song.result
         name = f'{song.name} – {song.artist}' if song.artist else song.name
-        row = QTreeWidgetItem([number, name, result.bpm_text() or '—', f'{result.camelot} {logic.short_key(result.key)}'.strip() or '—',
-                               '' if song.energy is None else str(round(song.energy)), change])
-        row.setData(0, SONG_ROLE, song)
         energy = texts.ENERGY_NONE if song.energy is None else texts.ENERGY_TIP.format(energy=f'{song.energy:.0f}')
-        row.setToolTip(SONG, texts.SET_GONE_TIP.format(path=song.path) if song.missing else f'{name}\n{song.path}\n{energy}')
-        row.setToolTip(ENERGY, energy)
+        facts = ', '.join(filter(None, (f'{result.bpm_text()} BPM' if result.bpm_text() else '', result.camelot, logic.short_key(result.key))))
+        words = [f'{number}. {name}' if number else name, facts or '—', *([texts.SET_PINNED_TIP] if song.pinned else []),
+                 *([texts.ROW_INTO.format(change=change_words(change))] if change else [] if number else [why_aside(song)])]
+        row = QTreeWidgetItem(['. '.join(words)])
+        row.setData(0, SONG_ROLE, song)
+        row.setSizeHint(0, QSize(0, CARD + (LINK if change else GAP)))
+        tip = [texts.SET_GONE_TIP.format(path=song.path) if song.missing else f'{name}\n{song.path}', energy]
         if song.pinned:
-            row.setToolTip(NUMBER, texts.SET_PINNED_TIP)
+            tip.append(texts.SET_PINNED_TIP)
         if song.unsure_bpm:
-            row.setToolTip(BPM, texts.SET_BPM_TIP)
+            tip.append(texts.SET_BPM_TIP)
         if song.unsure_key:
             other = logic.shown_key(song.found.key_alternative)
-            row.setToolTip(KEY, texts.SET_KEY_TIP.format(key=other) if other else texts.SET_KEY_TIP_PLAIN)
+            tip.append(texts.SET_KEY_TIP.format(key=other) if other else texts.SET_KEY_TIP_PLAIN)
+        row.setToolTip(0, '\n'.join(tip))
         return row
 
     # ----- reading -----
@@ -393,35 +209,80 @@ class SetRows(QTreeWidget):
         self.scrollToItem(rows[-1])
         self.scrollToItem(rows[0])
 
-    # ----- the two speeds of an unsure BPM -----
-    def choices(self, index, cell: QRect) -> list[tuple[float, QRect]]:
-        """[(BPM, its place)] of an unsure song's row, else []."""
-        song = index.siblingAtColumn(0).data(SONG_ROLE)
+    # ----- where things are, in the viewport -----
+    def _wide(self, words: str, font: QFont | None = None) -> int:
+        return QFontMetrics(font or self.font()).horizontalAdvance(words)
+
+    def card(self, item: QTreeWidgetItem) -> QRect:
+        row = self.visualItemRect(item)
+        return QRect(1, row.top(), self.viewport().width() - 2, CARD)
+
+    def link(self, number: int) -> QRect:
+        """The way from song ``number`` (counted from 0) into the next one."""
+        row = self.visualItemRect(self.topLevelItem(number))
+        return QRect(LINE_AT - 8, row.top() + CARD, self.viewport().width() - LINE_AT + 7, LINK)
+
+    def key_place(self, number: int) -> QRect:
+        """The small key at the end of a link: Listen."""
+        link = self.link(number)
+        wide = max(self._wide(words, small(self.font())) for words in (texts.LISTEN, texts.LISTEN_STOP)) + 13 + 5 + 14
+        return QRect(link.right() - wide, link.top() + 2, wide, LINK - 4)
+
+    def _narrow(self) -> bool:
+        return self.viewport().width() < NARROW
+
+    def _choice_width(self) -> int:
+        return self._wide('188.8', small(self.font())) + 2 * CHOICE_PAD
+
+    def _key_width(self) -> int:
+        return self._wide('12A') + 14 + (0 if self._narrow() else 6 + self._wide(logic.short_key('G# minor') + ' ?'))
+
+    def bpm_place(self, item: QTreeWidgetItem) -> QRect:
+        card, unit = self.card(item), 0 if self._narrow() else 5 + self._wide('BPM')
+        right = card.right() - PAD - self._key_width() - 14
+        return QRect(QPoint(right - unit - 2 * self._choice_width() + 1, card.top()), QPoint(right, card.bottom()))
+
+    def choices(self, item: QTreeWidgetItem) -> list[tuple[float, QRect]]:
+        """[(BPM, its place)] of an unsure song's card, else []."""
+        song = item.data(0, SONG_ROLE)
         if song is None or not song.unsure_bpm:
             return []
-        width, height = self._choice_width(), min(22, cell.height() - 4)
-        left, top = cell.right() + 1 - PAD - 2 * width, cell.center().y() - height // 2 + 1
-        return [(bpm, QRect(left + n * width - n, top, width, height)) for n, bpm in enumerate(song.speeds())]
+        place, width, height = self.bpm_place(item), self._choice_width(), 20
+        return [(bpm, QRect(place.left() + n * width - n, place.center().y() - height // 2 + 1, width, height)) for n, bpm in enumerate(song.speeds())]
 
+    # ----- the mouse -----
     def _choice_at(self, at: QPoint) -> tuple[int, int, float] | None:
-        index = self.indexAt(at)
-        if not index.isValid() or index.column() != BPM:
-            return None
-        for number, (bpm, place) in enumerate(self.choices(index, self.visualRect(index))):
+        item = self.itemAt(at)
+        for number, (bpm, place) in enumerate(self.choices(item) if item is not None else ()):
             if place.contains(at):
-                return index.siblingAtColumn(0).data(SONG_ROLE).id, number, bpm
+                return item.data(0, SONG_ROLE).id, number, bpm
         return None
 
+    def change_at(self, at: QPoint) -> int | None:
+        item = self.itemAt(at)
+        number = self.indexOfTopLevelItem(item) if item is not None else -1
+        return number if 0 <= number < len(self.changes) and self.link(number).contains(at) else None
+
+    def _sign_at(self, at: QPoint) -> int | None:
+        """The change whose sign or key is here: a click plays it."""
+        number = self.change_at(at)
+        if number is None:
+            return None
+        link = self.link(number)
+        sign = QRect(WORDS_AT - 4, link.top(), ICON + 8, link.height())
+        return number if sign.contains(at) or self.key_place(number).contains(at) else None
+
     def mousePressEvent(self, event):       # noqa: N802 (Qt's name)
-        found = self._choice_at(event.position().toPoint()) if event.button() == Qt.MouseButton.LeftButton else None
-        if found is not None:
-            event.accept()
-            self.speed_chosen.emit(found[0], found[2])
-            return
-        if event.button() == Qt.MouseButton.LeftButton and (sign := self._sign_at(event.position().toPoint())) is not None:
-            event.accept()
-            self.listen_wanted.emit(sign)
-            return
+        at = event.position().toPoint()
+        if event.button() == Qt.MouseButton.LeftButton:
+            if (found := self._choice_at(at)) is not None:
+                event.accept()
+                self.speed_chosen.emit(found[0], found[2])
+                return
+            if (sign := self._sign_at(at)) is not None:
+                event.accept()
+                self.listen_wanted.emit(sign)
+                return
         super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event):     # noqa: N802 (Qt's name)
@@ -433,10 +294,11 @@ class SetRows(QTreeWidget):
 
     def _point(self, at: QPoint | None):
         found = self._choice_at(at) if at is not None else None
-        now, sign = found[:2] if found else None, self._sign_at(at) if at is not None else None
-        if (now, sign) != (self.pointed, self.near):
-            self.pointed, self.near = now, sign
-            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor) if now or sign is not None else self.viewport().unsetCursor()
+        now, near = found[:2] if found else None, self.change_at(at) if at is not None else None
+        hand = found is not None or at is not None and self._sign_at(at) is not None
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor) if hand else self.viewport().unsetCursor()
+        if (now, near) != (self.pointed, self.near):
+            self.pointed, self.near = now, near
             self.viewport().update()
 
     def viewportEvent(self, event):         # noqa: N802 (Qt's name)
@@ -452,66 +314,115 @@ class SetRows(QTreeWidget):
                 return True
         return super().viewportEvent(event)
 
-    # ----- the changes between two rows -----
-    def _change_cell(self, number: int) -> QRect:
-        """Where the change after song ``number`` stands: half on its row, half on the next."""
-        row = self.visualItemRect(self.topLevelItem(number))
-        header = self.header()
-        return QRect(header.sectionViewportPosition(CHANGE), row.top() + row.height() // 2, header.sectionSize(CHANGE), row.height())
-
-    def change_at(self, at: QPoint) -> int | None:
-        if not self.changes or self.header().logicalIndexAt(at.x()) != CHANGE:
-            return None
-        first = self._change_cell(0)
-        number = (at.y() - first.top()) // max(1, first.height())
-        return number if 0 <= number < len(self.changes) else None
-
-    def _sign_at(self, at: QPoint) -> int | None:
-        """The change whose sign is here: it becomes a Play sign under the mouse."""
-        number = self.change_at(at)
-        left = self.header().sectionViewportPosition(CHANGE)
-        return number if number is not None and left + 4 <= at.x() <= left + PAD + 4 + ICON + 6 else None
-
     def set_heard(self, number: int | None):
         self.heard = number
         self.viewport().update()
 
-    def paintEvent(self, event):            # noqa: N802 (Qt's name)
-        super().paintEvent(event)
-        if not self.placed:
-            return
-        painter = QPainter(self.viewport())
+    # ----- painting -----
+    def drawRow(self, painter, option, index):      # noqa: N802 (Qt's name)
+        item = self.itemFromIndex(index)
+        number, song = index.row(), item.data(0, SONG_ROLE)
+        painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        header, palette = self.header(), theme.PALETTE
-        left, width = header.sectionViewportPosition(CHANGE), header.sectionSize(CHANGE)
-        first, last = self.visualItemRect(self.topLevelItem(0)), self.visualItemRect(self.topLevelItem(self.placed - 1))
-        painter.fillRect(QRect(left, first.top(), width, last.bottom() + 1 - first.top()), QColor(palette['list_ground']))
-        painter.setPen(QPen(QColor(palette['line']), 1))
-        painter.drawLine(QPointF(left + 0.5, first.top()), QPointF(left + 0.5, last.bottom() + 1))
-        height, font = first.height(), self.font()
-        begin = max(0, (-first.top() - height) // height)
-        # the long reasons in the whole list, or the short ones: never some of each
-        room = width - 2 * PAD - 4 - ICON - 5 - 8
-        metrics, strong = QFontMetrics(font), QFontMetrics(heavy(font, QFont.Weight.DemiBold))
-        short = any(strong.horizontalAdvance(texts.CHANGE_WORDS[c.fit]) + metrics.horizontalAdvance(c.reason()) > room
-                    for c in set(self.changes))
-        for number in range(begin, len(self.changes)):
-            cell = self._change_cell(number)
-            if cell.top() > self.viewport().height():
-                break
-            change = self.changes[number]
-            tinted = change.fit == setorder.HARD
-            if tinted:
-                painter.fillRect(cell.adjusted(1, 0, 0, -1), QColor(palette['danger_tint']))
-            x, middle = left + 0.5, cell.center().y() + 0.5         # a small bracket holds the two songs together
-            painter.setPen(QPen(QColor(palette['line_strong']), 1))
-            painter.drawPolyline([QPointF(x - 5, middle - 8), QPointF(x, middle - 8), QPointF(x, middle + 8), QPointF(x - 5, middle + 8)])
-            place = QRectF(cell).adjusted(PAD + 4, 0, -PAD, 0)
-            if self.only_words:
-                place.setWidth(min(place.width(), ICON + 5 + self._wide(texts.CHANGE_WORDS[change.fit]) * 1.1 + 6))
-            sign = 'pause' if number == self.heard else 'play' if number == self.near else None
-            draw_change(painter, place, change, short=short, font=font, on_tint=tinted, sign=sign)
-        painter.end()
+        if song is None:
+            row = self.visualItemRect(item)
+            self._words(painter, QRectF(PAD, row.top(), self.viewport().width() - 2 * PAD, row.height() - 4), item.text(0), 'list_dim')
+        else:
+            self._draw_card(painter, item, number, song)
+            if number < len(self.changes):
+                self._draw_link(painter, number, self.changes[number])
+        painter.restore()
+
+    def _words(self, painter, rect: QRectF, words: str, colour: str, font: QFont | None = None, right: bool = False) -> int:
+        font = font or self.font()
+        metrics = QFontMetrics(font)
+        painter.setFont(font)
+        painter.setPen(QColor(theme.PALETTE[colour]))
+        words = metrics.elidedText(words, Qt.TextElideMode.ElideRight, max(0, int(rect.width())))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignVCenter | (Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft), words)
+        return metrics.horizontalAdvance(words)
+
+    def _draw_card(self, painter, item, number: int, song):
+        palette, card = theme.PALETTE, self.card(item)
+        chosen, placed = item.isSelected(), number < self.placed
+        painter.setPen(QPen(QColor(palette['primary' if chosen else 'border']), 1, Qt.PenStyle.SolidLine if placed or chosen else Qt.PenStyle.DashLine))
+        painter.setBrush(QColor(palette['primary' if chosen else 'list_ground']))
+        painter.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS_PANEL, theme.RADIUS_PANEL)
+        plain, quiet = ('on_primary', 'on_primary') if chosen else ('list_text', 'list_dim')
+        middle = card.center().y() + 0.5
+        if song.pinned:
+            painter.drawPixmap(QPointF(card.left() + 5, round(middle - 6)), icons.line_icon('pin', palette[plain], 12))
+        if placed:
+            self._words(painter, QRectF(card.left(), card.top(), WORDS_AT - 11, CARD), str(number + 1), quiet, right=True)
+        bpm = self.bpm_place(item)
+        room = QRectF(WORDS_AT, card.top(), bpm.left() + self._bpm_free(item, song, bpm) - 10 - WORDS_AT, CARD)
+        used = self._words(painter, room, song.name, quiet if song.missing else plain, heavy(self.font(), QFont.Weight.DemiBold))
+        room.setLeft(room.left() + used + 9)
+        if room.width() > 40:
+            more = texts.SET_GONE if song.missing else song.artist if placed else why_aside(song)
+            self._words(painter, room, more, plain if chosen else 'danger' if song.missing else 'list_dim')
+        self._draw_bpm(painter, item, song, bpm, chosen, plain, quiet)
+        found, left = song.found, card.right() - PAD - self._key_width() + 1
+        if not found.camelot:
+            self._words(painter, QRectF(left, card.top(), 40, CARD), '—', quiet)
+            return
+        wide = draw_chip(painter, left, middle, found.camelot, self.font())
+        name = logic.short_key(found.key) + (' ?' if song.unsure_key else '')
+        if self._narrow():
+            name = '?' if song.unsure_key else ''
+        self._words(painter, QRectF(left + wide + 6, card.top(), card.right() - left - wide - 6, CARD), name,
+                    'warning' if song.unsure_key and not chosen else quiet)
+
+    def _bpm_free(self, _item, song, place: QRect) -> int:
+        """px of the BPM's place a sure one leaves to the name."""
+        if song.unsure_bpm:
+            return -18 if song.to_decide else 0
+        unit = 0 if self._narrow() else 5 + self._wide('BPM')
+        return max(0, place.width() - unit - self._wide(song.result.bpm_text() or '—', heavy(self.font(), QFont.Weight.DemiBold)))
+
+    def _draw_bpm(self, painter, item, song, place: QRect, chosen: bool, plain: str, quiet: str):
+        palette, unit = theme.PALETTE, 0 if self._narrow() else 5 + self._wide('BPM')
+        if unit:
+            self._words(painter, QRectF(place.right() + 1 - self._wide('BPM'), place.top(), self._wide('BPM') + 1, CARD), 'BPM', quiet)
+        choices = self.choices(item)
+        if not choices:
+            self._words(painter, QRectF(place.left(), place.top(), place.width() - unit, CARD), song.result.bpm_text() or '—', plain,
+                        heavy(self.font(), QFont.Weight.DemiBold), right=True)
+            return
+        if song.to_decide:
+            painter.drawPixmap(QPointF(choices[0][1].left() - 18, round(place.center().y() - 6)),
+                               icons.line_icon('question', palette['on_primary' if chosen else 'warning'], 14))
+        # the one that counts is filled: on a chosen (dark) card the other way round
+        full, words_full, empty, words_empty, edge = (('on_primary', 'primary', 'primary', 'on_primary', 'on_primary') if chosen else
+                                                      ('primary', 'on_primary', 'field', 'text', 'control_border'))
+        for number, (bpm, box) in enumerate(choices):
+            on, under = abs(bpm - song.result.bpm) < 0.01, self.pointed == (song.id, number)
+            painter.setPen(QPen(QColor(palette[edge]), 1))
+            painter.setBrush(QColor(palette[full if on else 'panel_hover' if under and not chosen else empty]))
+            painter.drawRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5))
+            painter.setFont(small(self.font()))
+            painter.setPen(QColor(palette[words_full if on else words_empty]))
+            painter.drawText(QRectF(box), Qt.AlignmentFlag.AlignCenter, logic.bpm_text(bpm))
+
+    def _draw_link(self, painter, number: int, change):
+        palette, link = theme.PALETTE, self.link(number)
+        hard = change.fit == setorder.HARD
+        colour = 'line_strong' if change.fit in (setorder.GOOD, setorder.UNKNOWN) else FIT_COLOURS[change.fit]
+        pen = QPen(QColor(palette[colour]), 2)
+        if hard:                                    # broken: also without its colour
+            pen.setDashPattern([2, 2])
+        painter.setPen(pen)
+        painter.drawLine(QPointF(LINE_AT, link.top()), QPointF(LINE_AT, link.bottom() + 1))
+        heard, near, key = number == self.heard, number == self.near, self.key_place(number)
+        shows_key = heard or near or hard
+        place = QRectF(WORDS_AT, link.top(), (key.left() - 8 if shows_key else link.right()) - WORDS_AT, LINK)
+        draw_change(painter, place, change, font=self.font(), sign='pause' if heard else 'play' if near else None)
+        if shows_key:
+            painter.setPen(QPen(QColor(palette['border']), 1))
+            painter.setBrush(QColor(palette['panel_hover' if near else 'panel']))
+            painter.drawRoundedRect(QRectF(key).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS_SMALL, theme.RADIUS_SMALL)
+            painter.drawPixmap(QPointF(key.left() + 7, round(key.center().y() - 6)), icons.line_icon('pause' if heard else 'speaker', palette['text'], 13))
+            self._words(painter, QRectF(key).adjusted(7 + 13 + 5, 0, -4, 0), texts.LISTEN_STOP if heard else texts.LISTEN, 'text', small(self.font()))
 
 
 class _Drag(rowdrag.RowDrag):
@@ -520,7 +431,7 @@ class _Drag(rowdrag.RowDrag):
     def takes(self, at: QPoint) -> bool:
         item = self.table.itemAt(at)
         return item is not None and item.data(0, SONG_ROLE) is not None and self.table._choice_at(at) is None \
-            and self.table._sign_at(at) is None and self.table.isEnabled()
+            and self.table.change_at(at) is None and self.table.isEnabled()
 
     def words(self) -> str | None:
         songs = [item.data(0, SONG_ROLE) for item in self.table.selectedItems()]
@@ -532,13 +443,14 @@ class _Drag(rowdrag.RowDrag):
             return None
         if not table.placed:
             return rowdrag.Place(None, 0, 0, 0)
-        item = table.itemAt(QPoint(1, min(max(mouse.y(), 0), self.view.height() - 1)))
+        item = table.itemAt(QPoint(5, min(max(mouse.y(), 0), self.view.height() - 1)))
         number = table.indexOfTopLevelItem(item) if item is not None else table.placed
         if number >= table.placed:
-            return rowdrag.Place(None, table.placed, table.visualItemRect(table.topLevelItem(table.placed - 1)).bottom() + 1, 0)
-        rect = table.visualItemRect(item)
-        lower = mouse.y() > rect.center().y()
-        return rowdrag.Place(None, number + lower, rect.bottom() + 1 if lower else rect.top(), 0)
+            return rowdrag.Place(None, table.placed, table.card(table.topLevelItem(table.placed - 1)).bottom() + GAP // 2 + 1, 0)
+        card = table.card(item)
+        lower = mouse.y() > card.center().y()
+        last = number == table.placed - 1
+        return rowdrag.Place(None, number + lower, card.bottom() + (GAP if last else LINK) // 2 + 1 if lower else card.top() - LINK // 2, 0)
 
     def drop(self, place: rowdrag.Place):
         self.table.moved.emit(self.table.selected_ids(), place.at)

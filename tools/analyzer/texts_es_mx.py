@@ -47,9 +47,6 @@ CHANGE_WORDS = {'good': 'Bien', 'possible': 'Posible', 'hard': 'Difícil', 'unkn
 MAKE_SET = 'Hacer un set de DJ…'
 MAKE_SET_COUNT = 'Hacer un set de DJ ({count})…'
 MAKE_SET_TIP = 'Pone las canciones seleccionadas, o todas, en un buen orden para mezclar.'
-OPEN_SET = 'Abrir el set de DJ'
-OPEN_SET_TIP = 'Sigue con tu set.'
-SET_SHORT = 'Set de DJ'
 SET_NEEDS = 'Primero agrega canciones.'
 SET_INVITE = ' Sigue: “Hacer un set de DJ…” las pone en un buen orden para mezclar.'
 SET_PICK = 'Selecciona canciones para el set nuevo (o ninguna, para todas) y presiona “Hacer un set de DJ…”.'
@@ -58,8 +55,8 @@ SET_MENU_ADD = 'Agregar al set de DJ'
 SET_ADDED = Plural('Se agregó {count} canción al set de DJ, donde mejor queda.', 'Se agregaron {count} canciones al set de DJ, cada una donde mejor queda.')
 SET_HAS_THEM = 'Estas canciones ya están en el set de DJ.'
 
-SET_BACK = 'Volver a las canciones'
-SET_BACK_TIP = 'El set se conserva.'
+SETS_TITLE = 'Sets de DJ'
+SETS_TIP = 'Canciones en un buen orden para mezclar.'
 SET_NEW = 'Set nuevo'
 SET_NEW_TIP = 'Deshacer recupera este.'
 SET_UNDO = 'Deshacer'
@@ -72,7 +69,7 @@ SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan.
 SET_PIN = 'Fijar'
 SET_UNPIN = 'Soltar'
 SET_PIN_TIP = '“Ordenar otra vez” deja las canciones fijadas en su lugar.'
-SET_SWAP = 'Cambiar…'
+SET_SWAP = 'Buscar una mejor…'
 SET_SWAP_TIP = 'Muestra canciones que quedan mejor aquí.'
 SET_OUT = 'Quitar del set'
 SET_OUT_TIP = 'Quita del set las canciones seleccionadas. No se borra ningún archivo.'
@@ -83,16 +80,17 @@ SET_UP = 'Subir'
 SET_DOWN = 'Bajar'
 SET_COUNT_AS = 'Contar como {bpm} BPM'
 
-SET_COLUMNS = ('#', 'Canción', 'BPM', 'Tonalidad', 'Energía', 'Cambio a la siguiente')
-SET_CHANGE_SHORT = 'Cambio'
 SET_LIST_NAME = 'Set de DJ, canciones en el orden en que suenan'
-SET_EMPTY = 'El set está vacío. Vuelve y elige canciones, o presiona Deshacer.'
-SET_ONE = 'Un set necesita al menos dos canciones. Vuelve a las canciones y elige más.'
+SET_ONE = 'Un set necesita al menos dos canciones. Agrega más.'
 SET_SONGS = Plural('{count} canción', '{count} canciones')
 SET_LENGTH_HOURS = '{hours} h {minutes} min'
 SET_LENGTH = '{minutes} min'
-SET_COUNTS = {'good': '{count} bien', 'possible': '{count} posibles', 'hard': '{count} difíciles', 'unknown': '{count} sin saber'}
+SET_GOOD, SET_POSSIBLE = Plural('{count} bien', '{count} bien'), Plural('{count} posible', '{count} posibles')
+SET_HARD, SET_UNKNOWN = Plural('{count} difícil', '{count} difíciles'), Plural('{count} sin saber', '{count} sin saber')
 SET_CHANGES = 'Cambios: {counts}'
+RIGHT_BPM, RIGHT_KEY = 'BPM correcto', 'Tonalidad correcta'
+LET_APP_DECIDE = 'Que decida la app'
+NOTE_CHOSEN = 'Elegido por ti'
 SET_BPM_TIP = 'BPM dudoso. Haz clic en la velocidad correcta.'
 SET_KEY_TIP = 'Tonalidad dudosa; también podría ser {key}.'
 SET_KEY_TIP_PLAIN = 'Tonalidad dudosa.'
@@ -102,11 +100,11 @@ SET_GONE_TIP = 'El archivo se movió, cambió de nombre o se borró: {path}'
 
 HINT_BPM = Plural('{count} canción tiene un BPM dudoso. Haz clic en la velocidad correcta y luego en Ordenar otra vez.',
                   '{count} canciones tienen un BPM dudoso. Haz clic en las velocidades correctas y luego en Ordenar otra vez.')
-HINT_BPM_SHOW = 'Ver la siguiente'
+HINT_SHOW = 'Mostrar'
 HINT_ORDER = 'Cambió una velocidad. Presiona Ordenar otra vez.'
 HINT_CLASH = '{hard} de {all} cambios son difíciles. Agrega canciones con tonalidades y velocidades más cercanas.'
-HINT_HARD = Plural('{count} cambio es difícil. Haz clic en una canción de al lado y luego en Cambiar.',
-                   '{count} cambios son difíciles. Haz clic en una canción de al lado y luego en Cambiar.')
+HINT_HARD = Plural('{count} cambio es difícil. Busca una canción mejor, o escúchalo primero.',
+                   '{count} cambios son difíciles. Busca canciones mejores, o escúchalos primero.')
 HINT_KEY = Plural('{count} canción tiene una tonalidad dudosa (“?”). Escucha sus cambios.',
                   '{count} canciones tienen una tonalidad dudosa (“?”). Escucha sus cambios.')
 HINT_READY = 'Todos los cambios quedan bien.'
@@ -173,6 +171,26 @@ SAVED_LINE = Plural('{name}  ({count} canción)', '{name}  ({count} canciones)')
 SAVED_OPENED = 'Se abrió “{name}”.'
 SAVED_GONE = 'Ya no se encuentran las canciones de “{name}”.'
 SET_NOT_KEPT = 'No se pudo recordar el set para el próximo inicio: {reason}'
+
+SET_ADD, SET_ADD_TIP = 'Agregar canciones', 'Cada una va a donde mejor queda.'
+SET_ADD_LIST, SET_ADD_FILES, SET_ADD_FOLDER = 'De BPM y tonalidad…', 'Archivos…', 'Carpeta…'
+SET_PICK_MORE = 'Selecciona canciones, presiona “Hacer un set de DJ…” y elige “Agregar al set de DJ”.'
+SET_FROM_FILES = 'Leyendo y analizando las canciones…'
+SET_NOTHING_NEW = 'No hay canciones nuevas que agregar.'
+ROW_INTO = 'Hacia la siguiente: {change}'
+PANEL_NUMBER = 'Canción {number}'
+PANEL_ASIDE = 'Sin colocar'
+PANEL_NONE = 'Haz clic en una canción para trabajar en ella. Arrastra las canciones para moverlas.'
+PANEL_SEVERAL = Plural('{count} canción seleccionada', '{count} canciones seleccionadas')
+PANEL_SPEED = '¿Velocidad correcta?'
+PANEL_LISTEN = 'Escuchar el cambio'
+ENERGY_WORD = 'Energía'
+ENERGY_LINE = 'Energía desde la primera canción hasta la última'
+EMPTY_TITLE = 'Haz tu primer set de DJ'
+EMPTY_CHOOSE = 'Elegir canciones'
+EMPTY_STEPS = ('1. Elige canciones', '2. Revisa el orden', '3. Guárdalo')
+EMPTY_STEPS_MORE = ('De BPM y tonalidad, o directo de tus carpetas.', 'La app las ordena. Ves qué cambios quedan bien.',
+                    'Una carpeta con canciones numeradas para tu USB o programa de DJ.')
 
 SHAPE_NAME = 'Orden'
 SHAPES = {'tempo': 'De lento a rápido', 'rising': 'La energía sube', 'peak': 'Clímax casi al final'}
@@ -412,8 +430,8 @@ TOUR_UNSURE_TEXT = ('Notas dice qué otro BPM podría ser. Si muchas canciones s
 TOUR_MIX_TITLE = 'Canciones que se mezclan con esta'
 TOUR_MIX_TEXT = 'Haz clic derecho en una canción y elige “{mix}”. Solo esas se quedan en la lista.'
 TOUR_MAKE_TITLE = 'Haz un set de DJ'
-TOUR_MAKE_TEXT = ('Selecciona canciones, o ninguna para usar todas, y presiona este botón. La app las pone en un buen orden para '
-                  'mezclar.')
+TOUR_MAKE_TEXT = ('Selecciona canciones, o ninguna para usar todas, y presiona este botón. La app las pone en un buen orden, en '
+                  '“{sets}”.')
 TOUR_ORDER_TITLE = 'Tres formas de ordenar'
 TOUR_ORDER_TEXT = ('“{tempo}” va por velocidad; “{rising}” y “{peak}” van por energía. La energía, de 1 a 10, dice qué tan fuerte, '
                    'movida y brillante es una canción.')
@@ -430,8 +448,7 @@ TOUR_MOVE_TEXT = ('Arrastra una canción para moverla, y usa “{pin}” para qu
 TOUR_ASIDE_TITLE = 'Canciones sin lugar'
 TOUR_ASIDE_TEXT = 'No se encontró el BPM de esta, así que espera al final. Arrástrala al set para usarla de todos modos.'
 TOUR_LATER_TITLE = 'Agrega canciones después'
-TOUR_LATER_TEXT = ('Vuelve a las canciones y haz clic derecho en las nuevas. Elige “{add}”, y cada una va a donde queda '
-                   'mejor.')
+TOUR_LATER_TEXT = 'Presiona esto y elige dónde están las canciones. Cada una va a donde queda mejor.'
 TOUR_HEAR_TITLE = 'Escúchalo'
 TOUR_HEAR_TEXT = ('“{listen}” reproduce solo el cambio después de la canción en la que hiciste clic. “{play}” lo reproduce todo en '
                   'el Reproductor, en este orden.')
@@ -441,3 +458,6 @@ TOUR_SAVE_TEXT = ('“{save}” hace una carpeta en “{folder}” con copias nu
 TOUR_TAGS_TITLE = 'Solo el BPM y la tonalidad'
 TOUR_TAGS_TEXT = ('En la lista de canciones, esto escribe el BPM y la tonalidad en las etiquetas. Hace copias, a menos que elijas '
                   'los originales.')
+
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'BPM y tonalidad', 'BPM y tonalidad con Audio Multitool'

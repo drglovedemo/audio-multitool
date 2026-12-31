@@ -120,6 +120,9 @@ class FakeRegistry:
     def delete_value(self, key, name):
         self.values.pop((key, name), None)
 
+    def delete_if_empty(self, key):
+        pass                    # (a dict has no keys without values)
+
     def delete_tree(self, key):
         for found in [k for k in self.values if k[0] == key or k[0].startswith(key + '\\')]:
             del self.values[found]
@@ -142,7 +145,18 @@ def fake_run_registry(monkeypatch):
     monkeypatch.setattr(autostart, 'default_registry', lambda: fake)
     from app import rightclick                   # right-click → Add to queue (v.8.7.0): the same fake registry
     monkeypatch.setattr(rightclick, 'default_registry', lambda: fake)
+    from app import fileassoc                    # Open audio files (v.8.42.0): the same one, and Windows' own page stays closed
+    monkeypatch.setattr(fileassoc, 'default_registry', lambda: fake)
+    monkeypatch.setattr(fileassoc, 'open_default_apps', lambda: None)
+    monkeypatch.setattr(fileassoc, 'notify_shell', lambda: None)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def stand_ins(tmp_path, monkeypatch):
+    """Programs, Downloads, the desktop and the Recycle Bin of every test are folders of its own (app/trial.py), also for a program it starts."""
+    monkeypatch.setenv('AUDIO_MULTITOOL_TRIAL', str(tmp_path / 'trial'))
+    return tmp_path / 'trial'
 
 
 @pytest.fixture(autouse=True)

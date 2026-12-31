@@ -29,6 +29,7 @@ ROWS_COMPACT, ROWS_ROOMY = PLAYER_ROWS = ('compact', 'roomy')     # 'folder_rows
 BUTTON_LAYOUT = 'button_layout'
 LAYOUT_CLASSIC, LAYOUT_TOP, LAYOUT_SIDE, LAYOUT_MINIMAL = ALL_LAYOUTS = ('classic', 'top', 'side', 'minimal')
 LAYOUT_BOTTOM = 'bottom'                    # the Player's own
+SIDE_MENU_OPEN = 'side_menu_open'       # the tools whose smaller pages are unfolded in the side menu (app/underpages.py)
 SIDE_MENU_NARROW = 'side_menu_narrow'   # the side menu shows only its icons (app/sidemenu.py)
 BUTTON_LAYOUTS = {'downloader': ALL_LAYOUTS,             # page -> the layouts it can have, in the sidebar's order
                   'library': (LAYOUT_CLASSIC, LAYOUT_SIDE, LAYOUT_MINIMAL),     # (too many buttons for one bar)
@@ -52,7 +53,7 @@ DEFAULTS = {
     # Look of the window (core.theme, v.8.6.0): 'system' (follow Windows/macOS), 'light' or 'dark'.
     'appearance': 'system',
     # The skin (core/skins, v.8.9.0): one of skins.NAMES; an unknown one means the default.
-    'skin': 'silver',
+    'skin': 'mono',
     # The bottom bar with messages and Activity (redesign step 4). Off: messages pop up for 4 s in the window's
     # bottom-right corner, and Activity opens with Ctrl+J (Cmd+J on a Mac).
     STATUS_BAR: True,
@@ -63,6 +64,7 @@ DEFAULTS = {
     ASK_ORIGINALS: True,
     BUTTON_LAYOUT: dict.fromkeys(BUTTON_LAYOUTS, LAYOUT_CLASSIC),
     SIDE_MENU_NARROW: False,
+    SIDE_MENU_OPEN: [],
     # Self-update of the packaged app (app/update, V7.45): when GitHub was last asked (seconds since 1970; at most once
     # a day at start-up), and the newer release found then (None: none).
     'update_checked': 0,
@@ -159,6 +161,8 @@ class Settings:
             saved = {key: value for key, value in saved.items() if value is not None or DEFAULTS.get(key) is None}
             wrong = [key for key, value in saved.items() if not _fits(DEFAULTS.get(key), value)]
             self._data = _merge(DEFAULTS, {key: value for key, value in saved.items() if key not in wrong})
+            if 'skin' not in saved:         # used since before there were skins: it keeps the look it had (v.8.42.0, a new copy begins with another)
+                self._data['skin'] = 'silver'
             if wrong:
                 self.problem = ('values', None, ', '.join(wrong))
 

@@ -222,6 +222,34 @@ environment for a new copy, unwritable folders, leftovers, the helper itself on 
 a crash, app does not close, folder in use on Windows), Settings → General → Updates, the bottom-bar note, Restart now and Later.
 `--online` reads the real release list.
 
+### 3.3 The app moves itself to its place (`app/moving/`, v.8.42.0, as in Video Multitool)
+
+`%LOCALAPPDATA%\Programs\Audio Multitool` on Windows, `/Applications` (or `~/Applications`) on a Mac. Setup's options offer it, switched on for a new
+copy, unless the app is on a stick or another drive (`place.standing`); others get one line in the window, once, and a row in Settings. The source
+version never moves.
+
+1. **Get ready** (`work.prepare`, a job): enough room; a hidden folder beside the place, with the updates' prefix; every file of the app's own is copied,
+   compared by checksum and written to the disk; the copy is started once with its start check. Until here nothing has changed.
+2. **Close** as Quit does, with the usual questions (`MainWindow.restart_for_move`). Not while a job runs.
+3. **Put in place** (`work.put_in_place`): what is there is looked at once more; an older copy with anybody else's file in its folder stops the move. An
+   older copy is renamed into the hidden folder, the new one into its place. `app-move.json` beside the settings says how far it is (`note.py`).
+4. **Start there** (`work.start_there`): the old copy waits until the new one says that it runs. If that one ends without a word, everything is renamed
+   back and the old copy opens again with the reason.
+5. **The new copy** (`arrive.settle`) waits for the old one to end, lets the entries follow (`entries.py`: Start menu, desktop shortcut, Explorer's menu,
+   "Open with", Start with Windows; only those that led to the old place or nowhere) and moves the old folder to the Recycle Bin, and an older copy that
+   was here too (`work.finish`). The note goes last: after a crash the next start does it again. Setup goes on at the programs.
+
+- **What is the app's own** is written down by the build: `_internal/app-files.json`, every file with its checksum (`files.write_list`). A file that is
+  not in it, or not as it was built, keeps the old folder where it is. On a Mac the app's signature answers that.
+- **After a power cut** at any step one whole copy is there; `work.recover` puts an older copy back that was set aside. `tests/test_moving.py` cuts at
+  every single step.
+- **A copy as new or newer** is there: it is opened instead, and offers to take this one away.
+- **A second start** while the app moves waits for the new copy (`app.main.wait_while_moving`).
+- On a Mac a download runs from a random read-only place; `launch.original_bundle` asks macOS where it really is. If macOS does not say, the app says that
+  the old copy can be deleted by hand.
+- **To try a build without touching this computer:** `AUDIO_MULTITOOL_TRIAL` names a folder that stands in for Programs, Downloads, the desktop, the Start
+  menu, the registry and the Recycle Bin (`app/trial.py`). All tests run with it.
+
 ## 4. What is different inside a packaged copy
 
 `app/launch.py` answers "what starts this copy": the source version's `.venv` pythonw.exe + `run.pyw`, or the packaged
@@ -315,7 +343,8 @@ runner: the project is public.
 
 ### 5.2 The pictures in README.md
 
-`python design/preview.py` makes all of `docs/screenshots/` again, hidden and silent; `--only player,library` some of them. Do it when a
+`python design/preview.py` makes all of `docs/screenshots/` again, hidden and silent; `--only player,library` some of them. The front page shows
+Monochrome only. `--skins` makes `docs/skins/` (every page in every skin, about 4 MB) for `docs/skins.md`: for a release, when pages changed visibly. Do it when a
 change shows in one of them, and look through them before each release. The songs come from `design/preview-music/` (a folder per album,
 songs with tags and covers; git ignores it, so another computer needs its own). A picture that would show a name or folder of the
 computer is not saved. Look at each one before committing it: no links, no private names. `tests/test_front_page.py` checks that README

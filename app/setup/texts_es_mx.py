@@ -21,12 +21,14 @@ LAYOUT_NOTES = {'classic': 'Botones arriba y abajo de la lista.', 'top': 'Todos 
 # ----- its fourth step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Elige tus opciones'
 OPTIONS_INTRO = 'Puedes cambiarlas después en Configuración.'
-START_MENU_NOTE = 'Si quieres guardar la carpeta de la app en otro lugar, muévela primero.'
+MOVE = 'Mover la app a {place}'
+MOVE_NOTE = 'La app se reinicia. La carpeta anterior va después a la {bin}.'
 TRAY_NOTE = 'Para salir, usa el menú del ícono de la bandeja.'
+RIGHT_CLICK = 'Agregar a la cola desde el menú del clic derecho'
 RIGHT_CLICK_NOTE = 'En el Explorador, en Mostrar más opciones.'
 VISUALIZER_WHERE = 'Algunas distribuciones de botones, como {layout}, no tienen espacio para él. La vista grande lo muestra en todas.'
 SAVE_ORIGINALS_NOTE = 'Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: se guardan copias.'
-OPEN_WITH_NOTE = 'La agrega a "Abrir con". Luego la eliges tú.'
+OPEN_WITH_NOTE = 'Al final se abre la página de Windows, donde lo eliges una vez.'
 
 # ----- the setup window -----
 WINDOW_TITLE = 'Configurar programas'

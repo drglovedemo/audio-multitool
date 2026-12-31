@@ -18,8 +18,8 @@ FLAG = '--background'               # run.pyw's argument for a start without a w
 
 
 def default_registry():
-    from .fileassoc import WindowsRegistry
-    return WindowsRegistry()
+    from . import fileassoc
+    return fileassoc.default_registry()
 
 
 def command(program: Path, script: Path | None = None) -> str:

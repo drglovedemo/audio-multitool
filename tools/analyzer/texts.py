@@ -54,9 +54,6 @@ CHANGE_WORDS = {'good': 'Good', 'possible': 'Possible', 'hard': 'Hard', 'unknown
 MAKE_SET = 'Make a DJ set…'
 MAKE_SET_COUNT = 'Make a DJ set ({count})…'
 MAKE_SET_TIP = 'Put the selected songs, or all, in a good order for mixing.'
-OPEN_SET = 'Open the DJ set'
-OPEN_SET_TIP = 'Go on with your set.'
-SET_SHORT = 'DJ set'
 SET_NEEDS = 'Add songs first.'
 SET_INVITE = ' Next: “Make a DJ set…” puts them in a good order for mixing.'
 SET_PICK = 'Select songs for the new set (or none, for all), then press “Make a DJ set…”.'
@@ -65,8 +62,8 @@ SET_MENU_ADD = 'Add to the DJ set'
 SET_ADDED = Plural('Added {count} song to the DJ set, where it fits best.', 'Added {count} songs to the DJ set, each where it fits best.')
 SET_HAS_THEM = 'These songs are in the DJ set already.'
 
-SET_BACK = 'Back to the songs'
-SET_BACK_TIP = 'The set is kept.'
+SETS_TITLE = 'DJ sets'
+SETS_TIP = 'Songs in a good order for mixing.'
 SET_NEW = 'New set'
 SET_NEW_TIP = 'Undo brings this one back.'
 SET_UNDO = 'Undo'
@@ -79,7 +76,7 @@ SET_ORDER_TIP = 'Find the best order again. Pinned songs stay.'
 SET_PIN = 'Pin'
 SET_UNPIN = 'Unpin'
 SET_PIN_TIP = '“Order again” leaves pinned songs where they are.'
-SET_SWAP = 'Swap…'
+SET_SWAP = 'Find a better song…'
 SET_SWAP_TIP = 'Show songs that fit better here.'
 SET_OUT = 'Take out'
 SET_OUT_TIP = 'Take the selected songs out of the set. No file is deleted.'
@@ -90,16 +87,17 @@ SET_UP = 'Move up'
 SET_DOWN = 'Move down'
 SET_COUNT_AS = 'Count as {bpm} BPM'
 
-SET_COLUMNS = ('#', 'Song', 'BPM', 'Key', 'Energy', 'Change to the next song')
-SET_CHANGE_SHORT = 'Change'
 SET_LIST_NAME = 'DJ set, songs in the order they play'
-SET_EMPTY = 'The set is empty. Go back and choose songs, or press Undo.'
-SET_ONE = 'A set needs at least two songs. Go back to the songs and choose more.'
+SET_ONE = 'A set needs at least two songs. Add more.'
 SET_SONGS = Plural('{count} song', '{count} songs')
 SET_LENGTH_HOURS = '{hours} h {minutes} min'
 SET_LENGTH = '{minutes} min'
-SET_COUNTS = {'good': '{count} good', 'possible': '{count} possible', 'hard': '{count} hard', 'unknown': '{count} can’t tell'}
+SET_GOOD, SET_POSSIBLE = Plural('{count} good', '{count} good'), Plural('{count} possible', '{count} possible')
+SET_HARD, SET_UNKNOWN = Plural('{count} hard', '{count} hard'), Plural('{count} can’t tell', '{count} can’t tell')
 SET_CHANGES = 'Changes: {counts}'
+RIGHT_BPM, RIGHT_KEY = 'Right BPM', 'Right key'
+LET_APP_DECIDE = 'Let the app decide'
+NOTE_CHOSEN = 'Chosen by you'
 SET_BPM_TIP = 'Unsure BPM. Click the right speed.'
 SET_KEY_TIP = 'Unsure key; could also be {key}.'
 SET_KEY_TIP_PLAIN = 'Unsure key.'
@@ -110,11 +108,11 @@ SET_GONE_TIP = 'The file was moved, renamed or deleted: {path}'
 # the one line above the list that says what to do next
 HINT_BPM = Plural('{count} song has an unsure BPM. Click the right speed, then Order again.',
                   '{count} songs have an unsure BPM. Click the right speeds, then Order again.')
-HINT_BPM_SHOW = 'Show the next one'
+HINT_SHOW = 'Show it'
 HINT_ORDER = 'A speed was changed. Press Order again.'
 HINT_CLASH = '{hard} of {all} changes are hard. Add songs with closer keys and speeds.'
-HINT_HARD = Plural('{count} change is hard. Click a song beside it, then Swap.',
-                   '{count} changes are hard. Click a song beside one, then Swap.')
+HINT_HARD = Plural('{count} change is hard. Find a better song, or listen first.',
+                   '{count} changes are hard. Find better songs, or listen first.')
 HINT_KEY = Plural('{count} song has an unsure key (“?”). Listen to its changes.',
                   '{count} songs have an unsure key (“?”). Listen to their changes.')
 HINT_READY = 'Every change fits.'
@@ -181,6 +179,26 @@ SAVED_LINE = Plural('{name}  ({count} song)', '{name}  ({count} songs)')
 SAVED_OPENED = 'Opened “{name}”.'
 SAVED_GONE = 'The songs of “{name}” cannot be found any more.'
 SET_NOT_KEPT = 'The set could not be remembered for the next start: {reason}'
+
+SET_ADD, SET_ADD_TIP = 'Add songs', 'Each goes where it fits best.'
+SET_ADD_LIST, SET_ADD_FILES, SET_ADD_FOLDER = 'From BPM & Key…', 'Files…', 'Folder…'
+SET_PICK_MORE = 'Select songs, then press “Make a DJ set…” and choose “Add to the DJ set”.'
+SET_FROM_FILES = 'Reading and analyzing the songs…'
+SET_NOTHING_NEW = 'No new songs to add.'
+ROW_INTO = 'Into the next song: {change}'
+PANEL_NUMBER = 'Song {number}'
+PANEL_ASIDE = 'Not placed'
+PANEL_NONE = 'Click a song to work on it. Drag songs to move them.'
+PANEL_SEVERAL = Plural('{count} song selected', '{count} songs selected')
+PANEL_SPEED = 'Right speed?'
+PANEL_LISTEN = 'Listen to the change'
+ENERGY_WORD = 'Energy'
+ENERGY_LINE = 'Energy from the first song to the last'
+EMPTY_TITLE = 'Make your first DJ set'
+EMPTY_CHOOSE = 'Choose songs'
+EMPTY_STEPS = ('1. Choose songs', '2. Check the order', '3. Save it')
+EMPTY_STEPS_MORE = ('From BPM & Key, or straight from your folders.', 'The app orders them. You see which changes fit.',
+                    'A folder with numbered songs for your stick or DJ program.')
 
 SHAPE_NAME = 'Order'
 SHAPES = {'tempo': 'Slow to fast', 'rising': 'Energy rises', 'peak': 'Peak near the end'}
@@ -412,7 +430,7 @@ TOUR_UNSURE_TEXT = ('Notes says what else the BPM could be. If many songs come o
 TOUR_MIX_TITLE = 'Songs that mix with this one'
 TOUR_MIX_TEXT = 'Right-click a song and choose “{mix}”. Only those stay in the list.'
 TOUR_MAKE_TITLE = 'Make a DJ set'
-TOUR_MAKE_TEXT = 'Select songs, or none for all, and press this button. The app puts them in a good order for mixing.'
+TOUR_MAKE_TEXT = 'Select songs, or none for all, and press this button. The app puts them in a good order, under “{sets}”.'
 TOUR_ORDER_TITLE = 'Three ways to order'
 TOUR_ORDER_TEXT = ('“{tempo}” goes by speed; “{rising}” and “{peak}” go by energy. Energy, 1 to 10, is how loud, busy and bright a '
                    'song is.')
@@ -429,7 +447,7 @@ TOUR_MOVE_TEXT = 'Drag a song to move it, and “{pin}” it so “{order}” le
 TOUR_ASIDE_TITLE = 'Songs without a place'
 TOUR_ASIDE_TEXT = 'No BPM was found for this one, so it waits at the end. Drag it into the set to use it anyway.'
 TOUR_LATER_TITLE = 'Add songs later'
-TOUR_LATER_TEXT = 'Go back to the songs and right-click the new ones. Choose “{add}”, and each goes where it fits best.'
+TOUR_LATER_TEXT = 'Press this and choose where the songs are. Each one goes where it fits best.'
 TOUR_HEAR_TITLE = 'Hear it'
 TOUR_HEAR_TEXT = ('“{listen}” plays only the change after the song you clicked. “{play}” plays all of it in the Player, in this '
                   'order.')
@@ -439,5 +457,8 @@ TOUR_SAVE_TEXT = ('“{save}” makes a folder in “{folder}” with numbered c
 TOUR_TAGS_TITLE = 'Only the BPM and key'
 TOUR_TAGS_TEXT = ('In the song list, this writes BPM and key into the songs’ tags. It makes copies unless you choose the '
                   'originals.')
+
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'BPM & Key', 'BPM and key with Audio Multitool'
 
 language.register(__name__)

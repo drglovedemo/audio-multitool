@@ -81,10 +81,12 @@ audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, dialogbar.py (the title bar of every window that opens), fullscreen.py (F11 as a movement), registry.py (finds tools), activity.py,
 │   │                        settings_page.py, settings_overview.py (its overview and search), visualizer_settings.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
-│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
+│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py + rightclick_row.py (Explorer's right-click menu, its row in Settings), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
-│   │                        keys_window.py (F1), sidemenu.py (only icons), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
+│   │                        keys_window.py (F1), sidemenu.py (only icons), underpages.py (DJ sets under BPM & Key), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
+│   ├── moving/              The packaged app moves itself to Programs / Applications (v.8.42.0): `docs/packaging.md` 3.3
+│   ├── openwith/            Opening every audio type with the app (v.8.42.0): what opens them now, the window beside Windows' page
 │   ├── tour/                Guided tours: dimming, card, steps about the window (v.8.41.0). Can be deleted: the app then offers none
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
@@ -157,9 +159,10 @@ Deliberate design decisions. Don't break them.
 
 ## 5. Main flows
 
-- **Add to queue (v.8.7.0, Windows):** `rightclick` writes per-user verbs (audio extensions' `SystemFileAssociations`,
-  `Directory`) that run `run.pyw --queue "%1"`; the copy hands the item over with `"queue": true`, `single.Incoming`
-  gathers a selection (`queued` signal) and `MainWindow.queue_paths` → Player `queue_files` appends without playing.
+- **Explorer's right-click menu (v.8.7.0, a line per page v.8.42.0; Windows):** a tool says in `ToolSpec.explorer` which lines it has and on which files;
+  `rightclick` writes them per user (`SystemFileAssociations`, `Directory`), each on its own or in one submenu. They run `run.pyw --queue "%1"` or
+  `--to=<page> "%1"` ("Play" on a file is the same as opening it); the copy hands the item over, `single.Incoming` gathers a selection (`queued`,
+  `sent`), and `MainWindow.queue_paths` / `send_paths` give it to the page.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`; the packaged
   Windows program does that even earlier, `packager/hooks/first_hand_over.py`, v.8.13.4), else create
   `QApplication`, claim the single copy (`single`), choose the language, build `MainWindow` (tools found by `registry`), show
@@ -174,7 +177,7 @@ Deliberate design decisions. Don't break them.
   the new copy) → "Restart to finish?" → a helper script swaps the folders and puts the old copy back if it fails: `docs/packaging.md` 3.2.
 - **Sidebar playback, status bar setting, main window frame, language switch, mini player:** the Player's sidebar panel and
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
-  the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
+  the title area (`app/titlebar.py`); a language change needs **Restart now** (not on the first start: asked before the window is built). Full text: `docs/app-and-core.md` 5.1.
 - **Guided tours (v.8.41.0):** a button → `ctx.tours.start(key)` (`app/tour/tours.py`) → the steps from `app/tour/general.py` and each tool's
   `tour.py` (`core/tour.py`: `Step`, `Spot`, `Tour`) → `guide.py` opens the page, dims the rest and puts the card beside the control; at
   the end the page, Activity and the keyboard are put back. The tour of DJ sets shows a second BPM & Key page with invented songs that can
@@ -213,7 +216,7 @@ Deliberate design decisions. Don't break them.
 | Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data; `language`: `en`, `es-MX`, or `null` until chosen (v.8.4.0); `skin`: a key of `core/skins` (v.8.9.0) |
 | (settings problems) | A damaged `settings.json` is moved to `settings.broken-<date>.json` beside it and the standard settings are used; the window says so once (`Settings.problem`, `MainWindow.report_settings_problem`). A file that cannot be read right now is left alone and not written over during that run |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
-| Beside settings.json | `startup-times.log`; `activity.log` (+ `.old`), `crash.log`, `start-error.log`; `unfinished-downloads.json` (links and choices not finished); `library-unsaved.json` (edits not saved, for after a crash); `player-list.json` (+ `-earlier`); `bpm-key-results.json`; `dj-sets.json` (the DJ set and the saved ones) |
+| Beside settings.json | `startup-times.log`; `activity.log` (+ `.old`), `crash.log`, `start-error.log`; `unfinished-downloads.json` (links and choices not finished); `library-unsaved.json` (edits not saved, for after a crash); `player-list.json` (+ `-earlier`); `bpm-key-results.json`, `bpm-key-chosen.json` (BPM and key put right by hand), `app-move.json` (while the app moves); `dj-sets.json` (the DJ set and the saved ones) |
 | Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp (Windows: a `yt-dlp` folder, v.8.6.2), deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports`, `Playlists`, `DJ Sets\<name>` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |

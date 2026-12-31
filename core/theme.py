@@ -361,11 +361,13 @@ QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparen
     color: {p['nav_text']}; padding: 6px 1px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
     /* little room on the right: "Biblioteca y etiquetas" in the open page's bolder letters just fits */
 QPushButton[nav="true"]:hover {{ background: {p['nav_hover']}; }}
+QPushButton[nav="true"][under="true"] {{ font-size: 9pt; padding-top: 4px; padding-bottom: 4px; }}      /* DJ sets, under BPM & Key */
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['nav_text']};
     font-weight: 600; }}
     /* no outline of its own: it would stand there before the marker arrives */
 QPushButton[nav="true"]:checked {{ border-color: transparent; }}
 QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: {r}px; }}
+QTreeWidget[chain="true"], QTreeWidget[chain="true"]:focus {{ background: transparent; border: none; }}     /* a DJ set: cards on the page */
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: {small}px; padding: 3px; }}
 QToolButton[navmenu="true"]:hover {{ background: {p['nav_spot']}; }}
 QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: {small}px; padding: 2px; }}

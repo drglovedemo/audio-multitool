@@ -1,6 +1,5 @@
-"""v.8.7.0: right-click → "Add to Audio Multitool queue" for audio files and folders (Windows). The registry entries (a
-fake registry), the --queue hand-over from other copies, gathering a selection in order, the Player adding without
-playing, and the Settings switch."""
+"""v.8.7.0: right-click → "Add to Audio Multitool queue" (Windows): the --queue hand-over from other copies, gathering a selection in order, the
+Player adding without playing, and the switch setup offers. What is written for Explorer: tests/test_right_click.py."""
 from __future__ import annotations
 
 import os
@@ -11,47 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from app import fileassoc, rightclick, single
-from conftest import FakeRegistry
+from app import fileassoc, single
 
 pytestmark = pytest.mark.gui
 ROOT = Path(__file__).resolve().parents[1]
 PATHS = (Path(r'C:\Tools\Python\pythonw.exe'), Path(r'C:\Apps\Audio Multitool\run.pyw'), Path(r'C:\icon.ico'))
 QUEUE_COPY = ('import sys\nfrom app import handover\n'
               'print("SENT" if handover.send(sys.argv[1:], queue=True) else "NOT SENT")\n')
-
-
-# ----- the registry -----
-
-def test_every_audio_type_and_folders_get_the_entry_and_nothing_else():
-    registry = FakeRegistry()
-    rightclick.turn_on(registry, paths=PATHS)
-    keys = {key for key, _ in registry.values}
-    for extension in fileassoc.audio_extensions():
-        verb = rf'Software\Classes\SystemFileAssociations\{extension}\shell\AudioMultitool.Queue'
-        assert registry.get(verb, '') == 'Add to Audio Multitool queue'
-        assert registry.get(verb, 'MultiSelectModel') == 'Player'
-        assert registry.get(verb + r'\command', '') == \
-            r'"C:\Tools\Python\pythonw.exe" "C:\Apps\Audio Multitool\run.pyw" --queue "%1"'
-    assert registry.get(r'Software\Classes\Directory\shell\AudioMultitool.Queue\command', '').endswith('--queue "%1"')
-    assert '.mp4' not in ' '.join(keys)                         # videos are left alone
-    assert all('AudioMultitool.Queue' in key for key in keys)   # no default, no other app's keys
-
-
-def test_turning_off_removes_only_its_own_entries():
-    registry = FakeRegistry()
-    registry.set(fileassoc.Value(r'Software\Classes\Directory\shell\OtherApp', '', 'Other'))
-    rightclick.turn_on(registry, paths=PATHS)
-    rightclick.turn_off(registry)
-    assert list(registry.values) == [(r'Software\Classes\Directory\shell\OtherApp', '')]
-
-
-def test_the_state_says_off_on_or_moved():
-    registry = FakeRegistry()
-    assert rightclick.state(registry) == 'off'
-    rightclick.turn_on(registry, paths=(PATHS[0], fileassoc.ROOT / 'run.pyw', PATHS[2]))
-    assert rightclick.state(registry, program=PATHS[0]) == 'on'
-    assert rightclick.state(registry, program=Path(r'C:\elsewhere\pythonw.exe')) == 'moved'
 
 
 # ----- gathering and handing over -----
@@ -121,6 +86,7 @@ def test_the_settings_switch_turns_it_on_and_off(qtbot, isolated_settings, fake_
     monkeypatch.setattr(fileassoc, 'windows_paths', lambda: PATHS)
     page = SettingsPage(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
     qtbot.addWidget(page)
+    page.right_click_row._here = True            # (on a Mac the row is hidden and asks nothing)
     assert not page.right_click.isChecked()
     page.right_click.setChecked(True)
     assert fake_run_registry.get(r'Software\Classes\Directory\shell\AudioMultitool.Queue\command', '')

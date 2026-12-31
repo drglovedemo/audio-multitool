@@ -523,14 +523,13 @@ goes over the network. Analyzing only reads; written are an optional CSV and, wh
      number → snapped (most produced music is at whole BPMs).
   4. `alternative`: half or double tempo whose score is ≥ `ALSO_RATIO` (0.4) of the winner's
      and inside 70–185 → shown as "Could also be …".
-  5. `_half_speed` (v.8.10.0): slow songs score best at double speed. The snare (heard in the middle and high sounds
-     at once, not in the low ones) plays every second beat; if its pattern repeats after four of the found beats and
-     hardly after two, and there is no kick on every beat, the found beat is half a beat: the half is shown (down to
-     `HALF_LOW`, 74 BPM) and the double goes into the note. Below 74 only the note says so (140 with a half-speed
-     snare is as often called 140 as 70). `tools/analyzer/tests/patterns.py` makes hundreds of songs of known tempo and
-     prints how often the right speed is shown; on 250 songs with random patterns, not used for tuning, slow songs
-     went from 31 to 68 of 100 right, and none of the 150 house, techno, rock and drum & bass songs changed.
-     Made-up songs only: not yet compared with real ones.
+  5. **Half or double?** (`_octave`, v.8.42.0; before: `_half_speed`) First the drums (`_drums`): the snare (heard in the middle and high sounds at once, not
+     in the low ones) plays on every second beat, so at the right speed its pattern repeats after two beats. After four and hardly after two = these are half
+     beats; well after two, or a steady kick on every one = real beats; a dembow has a sign of its own. Then where songs usually are: a half-speed beat
+     is shown at half speed down to `HALF_LOW` (80), below that at double (75 counts as 150: trap), and without any sign up to 160 the upper one of a pair
+     whose lower one is under 85. 165-180 without a sign stays unsure. `Tempo.octave_sure` says that it is clear; the other one is kept in `alternative`.
+     **Measured** with dice-rolled drum songs (`patterns.random_style`; the limits were found on 550, then checked on 400 others): shown right 385 of 400,
+     sure about 386, 377 of those right. Before: sure about a quarter, as reliable. The owner's 17 test songs: BPM sure 14 (was 5), key sure 12 (was 11).
   6. `_changes` (v.8.10.0): a song of a minute or more is heard in 3–8 parts of at least 20 s; each finds its own
      tempo within 10 % of the song's (parts without a clear beat, and one that agrees with no neighbour, have no say).
      Fastest 2.5 % above the slowest → `Tempo.changes`, the note "Tempo changes (118–130 BPM)", an unsure BPM, and the
@@ -552,12 +551,18 @@ most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its len
 10 minutes as before. `song_length` reads the length with mutagen (1 ms), else ffprobe),
 `analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
 `analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
-found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
+found; `bpm_sure`, `key_sure` from `SURE_*` thresholds: a clear beat, or 60 % of the song's parts have exactly this tempo (`beat_steady`: a weak beat of a made song
+keeps it all the same), and no doubt between half and double; a clear key, or five of six parts that have it by themselves (`key_votes`); `notes()` / `status()` in plain
 language), `fold` / **`in_range`** (applies the BPM range at display time, so changing the
 range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), `camelot`
 (C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `shown_key` / `short_key` (A minor / Am; in Spanish La menor / Lam), `camelot_order`, `bpm_text`
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**Putting a result right (v.8.42.0):** right-click a song → **Right BPM** (half, as it is, double) or **Right key** (found, runner-up, relative). It is
+remembered in `bpm-key-chosen.json` by the song's path (`memory.choose`), counts more than a BPM range and any later analysis (`logic.with_choice`), and
+**Let the app decide** takes it back. **Checking by ear:** `tests/earcheck.py FOLDER` makes an offline page with a piece of each song, clicks at every speed
+it could have and chords of the keys it could be in; `--judge` compares the copied answers with the app.
 
 **`memory.py` (v.8.10.0, no Qt):** results are remembered in `bpm-key-results.json` next to settings.json, per full path
 with the file's size and change time, so a known song shows its result at once ("Analyzed 4 songs. 96 were known from
@@ -608,8 +613,11 @@ result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title 
 (`tagging.playlist_lines`), else the file name.
 
 **The DJ set (v.8.26.0, saving and listening v.8.27.0): `setorder.py`, `setlist.py`, `setstore.py`, `setsave.py`, `transition.py` (no Qt), `setview.py`,
-`setrows.py`, `swappanel.py`, `savewindow.py`.** The page is a
-`QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting.
+`setrows.py`, `energyline.py`, `songpanel.py`, `swappanel.py`, `emptyset.py`, `savewindow.py`.** The page is a
+`QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting. Since v.8.42.0 the
+set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `show_under(key)`, `shown_under()`, the signal `under_shown`.
+- **Songs from the computer** (`files_wanted` → `_files_for_set`): they are read and analyzed in the list like any others, then `_give_to_set` puts those
+  with a result in the set. With a set there, **Make a DJ set…** asks: a new one, or add to it.
 - **A change** (`setorder.change(one, other)`): *good* = keys that fit (same code, one step, the other letter) within `GOOD_WITHIN` (the
   6 % of `logic.mixes`; a test holds the two together); *possible* = two steps up within 6 %, or keys that fit within
   `POSSIBLE_WITHIN` (10 %); else *hard*; *unknown* without a BPM or key. The nearer of half, same and double speed counts. The limits are
@@ -620,11 +628,15 @@ result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title 
   put in, stay at their places. About 0.4 s for 25 to 200 songs, so it runs in a background job.
 - **The set** (`SetList`): songs that never change, only get replaced (`SetSong`), so a step of Undo is the set before it. A speed chosen by
   hand is `SetSong.times`: the remembered analysis is not touched. `know` holds what is no step (titles, a file that is gone).
-- **The list** (`SetRows`): the changes are painted over the last column, half a row lower than the songs (`paintEvent`), and stand in the
-  cells' text too, for screen readers. Songs that could not be placed follow after a row that says so. Dragging: `core/rowdrag.py`.
-- **Swap…** (`better_for`): songs that lower the cost of the whole set at that place, from the set (the two change places) or from the page. The
-  panel stands beside the list, which then shows only the words of the changes; with less than `LEAST_LIST` px it takes the list's place.
-- **One line over the list says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well.
+- **The chain** (`SetRows`, design "B"): a `QTreeWidget` of one column whose rows are painted whole (`drawRow`): a card (`CARD` px) and under it the link
+  into the next song (`LINK` px). `card`, `link`, `key_place`, `bpm_place` and `choices` say where things are, for clicks, dragging and the tour. A row's
+  text says all of it, for screen readers. Songs not placed follow after a line that says so. Dragging: `core/rowdrag.py`.
+- **Find a better song…** (`better_for`): songs that lower the cost of the whole set at that place, from the set (the two change places) or from the page. The
+  panel takes the place of the song's own, in the same width.
+- **One line at the bottom says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well. Its button
+  does it (`_do_hint`).
+- **The panel for a song** (`SongPanel`) holds `SetView`'s own keys and shows only those that fit what is selected. **The energy** (`EnergyLine`) shows when
+  two songs have one and the page is at least `LINE_FROM` px high. Without a set `EmptySet` stands in its place (`SetView.front`).
 - **Play** goes through `Bus.play_in_order` → the Player's `play_set`: exactly this order, also with shuffle on, in place of the set sent before.
 - **Energy (v.8.27.0):** `dsp.estimate_energy`, 1 to 10: half how loud the loud parts are, 0.3 how much starts per second, 0.2 how bright it is. Our own
   measure, there is no standard. It is part of an analysis; songs remembered from before get only their energy (`memory.fill_energy`), so
