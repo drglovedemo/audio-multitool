@@ -27,7 +27,7 @@ from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shor
 
 from . import logic, memory, setlist, tagging, texts
 from .mixbar import MixBar
-from .setview import SetView
+from .setview import SetView, tour_buttons
 from .tag_window import TagSaver
 
 MIX_KEYS = 'Ctrl+Shift+M'
@@ -95,7 +95,8 @@ class _Entry:
 
 
 class AnalyzerTab(QWidget):
-    def __init__(self, ctx: Context, parent=None):
+    def __init__(self, ctx: Context, parent=None, store=None):
+        """``store``: where the DJ set is remembered (``SetView``)."""
         super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.ctx = ctx
@@ -201,7 +202,7 @@ class AnalyzerTab(QWidget):
         foot.addLayout(actions)
         foot.addWidget(self.status)
         page_box.addWidget(strip)
-        self.set_view = SetView(ctx, self._for_a_set)
+        self.set_view = SetView(ctx, self._for_a_set, store=store)
         self.set_view.back.connect(self.show_list)
         self.set_view.new_wanted.connect(self._choose_for_new_set)
         self.set_view.changed.connect(self._set_enabled)
@@ -215,7 +216,7 @@ class AnalyzerTab(QWidget):
                    self.playlist_button: texts.SAVE_PLAYLIST_SHORT, self.tags_button: texts.SAVE_TAGS_SHORT,
                    self.set_button: texts.SET_SHORT},
             narrow_foot=[[self.copy_button, self.save_button, self.playlist_button, self.tags_button], [self.set_button]],
-            own=[range_pair], choices={range_pair: self.range_box}, finish=[self.cancel_button, self.start_button],
+            help=tour_buttons(ctx), own=[range_pair], choices={range_pair: self.range_box}, finish=[self.cancel_button, self.start_button],
             needed=[self.cancel_button], longest=texts.ANALYZE_SELECTED.format(count=999)),
             across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
         self._set_enabled()

@@ -344,3 +344,7 @@ AUDIO_CHANGED = 'el audio cambió al escribir las etiquetas, así que el archivo
 ALBUM_TAGS_FAILED_ERROR = ('{position}. {name}: se descargó, pero no se pudieron escribir las etiquetas del álbum: '
                            '{error}')
 ALBUM_TAGS_FAILED_ITEM = 'Se descargó, pero no se pudieron escribir las etiquetas del álbum: {error}'
+
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Descargar'
+TOUR_TEXT = 'Guarda canciones y videos de YouTube, SoundCloud y más de 1,000 sitios. Pega un enlace aquí y presiona “{download}”.'

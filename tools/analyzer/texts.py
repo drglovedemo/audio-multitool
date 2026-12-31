@@ -392,4 +392,52 @@ FFMPEG_CANT_READ = 'FFmpeg could not read this file. {detail}'
 TOO_SHORT = 'Too short: BPM & Key needs at least {seconds:.0f} seconds of audio.'
 SILENT = 'This file is silent.'
 
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_NAME = 'How DJ sets work'
+TOUR_TIP = 'A short tour with example songs.'
+TOUR_EXAMPLE = 'Example songs'
+TOUR_TITLE = 'BPM & Key'
+TOUR_TEXT = 'Finds each song’s speed and key, and puts songs in a good order for a DJ set. Start with “{add}”.'
+
+# the tour of DJ sets: title and text of each step, in its order
+TOUR_ADD_TITLE = 'Add your songs'
+TOUR_ADD_TEXT = ('The app finds speed and key by itself as soon as songs are added. These songs are only an example; yours come back '
+                 'after the tour.')
+TOUR_KEY_TITLE = 'Speed and key'
+TOUR_KEY_TEXT = ('BPM is a song’s speed, and the code (such as 8A) is its key. Songs with the same code, the next number (8A, 9A) or '
+                 'the other letter (8A, 8B) sound good together.')
+TOUR_UNSURE_TITLE = 'When the app is not sure'
+TOUR_UNSURE_TEXT = ('Notes says what else the BPM could be. If many songs come out at half or double speed, choose a '
+                    '“{range}”.')
+TOUR_MIX_TITLE = 'Songs that mix with this one'
+TOUR_MIX_TEXT = 'Right-click a song and choose “{mix}”. Only those stay in the list.'
+TOUR_MAKE_TITLE = 'Make a DJ set'
+TOUR_MAKE_TEXT = 'Select songs, or none for all, and press this button. The app puts them in a good order for mixing.'
+TOUR_ORDER_TITLE = 'Three ways to order'
+TOUR_ORDER_TEXT = ('“{tempo}” goes by speed; “{rising}” and “{peak}” go by energy. Energy, 1 to 10, is how loud, busy and bright a '
+                   'song is.')
+TOUR_CHANGES_TITLE = 'How songs go together'
+TOUR_CHANGES_TEXT = ('{good}: speed and key fit; {possible}: a bigger step; {hard}: they clash. It is only a guide, so trust '
+                     'your ears.')
+TOUR_HINT_TITLE = 'Follow this line'
+TOUR_HINT_TEXT = ('It always says what to do next. Here, click the right speed, then press “{order}”; it counts only in this '
+                  'set.')
+TOUR_SWAP_TITLE = 'Fix a hard change'
+TOUR_SWAP_TEXT = 'Click a song beside it and press “{swap}”. The app offers songs that fit better there.'
+TOUR_MOVE_TITLE = 'Move, pin, undo'
+TOUR_MOVE_TEXT = 'Drag a song to move it, and “{pin}” it so “{order}” leaves it there. “{undo}” takes back each step.'
+TOUR_ASIDE_TITLE = 'Songs without a place'
+TOUR_ASIDE_TEXT = 'No BPM was found for this one, so it waits at the end. Drag it into the set to use it anyway.'
+TOUR_LATER_TITLE = 'Add songs later'
+TOUR_LATER_TEXT = 'Go back to the songs and right-click the new ones. Choose “{add}”, and each goes where it fits best.'
+TOUR_HEAR_TITLE = 'Hear it'
+TOUR_HEAR_TEXT = ('“{listen}” plays only the change after the song you clicked. “{play}” plays all of it in the Player, in this '
+                  'order.')
+TOUR_SAVE_TITLE = 'Save the set'
+TOUR_SAVE_TEXT = ('“{save}” makes a folder in “{folder}” with numbered copies, a playlist and a track list, ready for a USB stick. '
+                  '“{saved}” opens it again.')
+TOUR_TAGS_TITLE = 'Only the BPM and key'
+TOUR_TAGS_TEXT = ('In the song list, this writes BPM and key into the songs’ tags. It makes copies unless you choose the '
+                  'originals.')
+
 language.register(__name__)

@@ -177,3 +177,7 @@ STOPPED_CANCELLED = 'Cancelado'
 STOPPED_WITH = 'Detenido: {reason}'
 STOPPED_FAILED = 'el trabajo falló'
 STOPPED_SUMMARY = '{reason}: {saved} guardados, {failed} fallaron, {not_done} sin convertir.'
+
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Convertir'
+TOUR_TEXT = 'Pasa canciones a otros formatos, como MP3 o FLAC. Agrega canciones, elige un formato aquí y presiona “{convert}”.'

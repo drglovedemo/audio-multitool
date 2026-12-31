@@ -17,6 +17,9 @@ CLOSE = 'Cerrar'
 # ----- restarting -----
 BUTTON_RESTART = 'Reiniciar ahora'
 RESTART_TIP = 'Cierra Audio Multitool y lo vuelve a abrir.'
+RESTART_TOUR_TITLE = '¿Reiniciar primero?'
+RESTART_TOUR = 'La app se reinicia primero, para mostrar el recorrido en {language}. Las listas que tienes abiertas no se conservan.\n\n¿Reiniciar ahora?'
+TOUR_FAILED = 'No se pudo iniciar el recorrido. Actividad → Registro dice por qué.'
 RESTART_FAILED = 'Audio Multitool no pudo volver a abrirse solo ({reason}). Ábrelo tú de nuevo.'
 
 # ----- the app could not start (app/startfail.py): a system message box, before any window -----
@@ -59,7 +62,7 @@ FIND_SETTING_CLEAR = 'Borrar la búsqueda'
 FIND_SETTING_NONE = 'Ningún ajuste tiene “{text}”. Prueba con otra palabra, o con menos.'
 FIND_WORDS = {
     'language': 'inglés español traducción language', 'updates': 'versión nueva actualizar automática segundo plano descargar buscar',
-    'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
+    'tours': 'recorrido guía ayuda tutorial introducción aprender set dj', 'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
     'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium yt-dlp edad',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
     'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras',
@@ -109,6 +112,7 @@ LOCATE = 'Ubicar {name}'
 FILTER_PROGRAMS = 'Programas (*.exe)'
 FILTER_ALL = 'Todos los archivos (*)'
 SETUP = 'Configuración inicial'
+TOURS = 'Recorridos guiados'
 CHECKING = 'Revisando…'
 CHECKING_NAME = '{name}: revisando'
 FOUND_NAME = '{name}: encontrado, {text}'

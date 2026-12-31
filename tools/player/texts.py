@@ -270,4 +270,10 @@ RATE_NOTE = Plural('The {listed} band is too high for this sound output ({rate})
                    'The {listed} bands are too high for this sound output ({rate}) and are switched off.')
 AND = ' and '                                   # joins the last two band names: "62 Hz, 125 Hz and 16 kHz"
 
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Player'
+TOUR_TEXT = 'Plays songs, and the sound of videos. Start with “{add}”.'
+TOUR_FIRST_TITLE = 'Start here'
+TOUR_FIRST_TEXT = 'In the Player, press “{add}” and choose a folder with songs.'
+
 language.register(__name__)

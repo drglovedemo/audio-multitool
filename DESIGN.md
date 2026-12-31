@@ -67,7 +67,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Its size grip** (v.8.33.0): in the header before "Title", 24 px, the two corner lines of the page cover's grip in the header's own colour
   (`Skin.header_ink`); under the mouse a panel with a line round it. Covers 20-96 px, corners never rounder than 10 px, letters as much bigger as the row from
   46 px on (v.8.39.0; pixel letters in whole steps), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
-- **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 4 px wide with round ends, one every 10 px, 18 px from the cover or the song's name; the first up to 92 % of the
+- **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 9 px wide with round ends, one every 16 px (the only size since v.8.40.0), 18 px from the cover or the song's name; the first up to 92 % of the
   cover's height and 55 % opaque in the colour for what plays, the last 12 % and 5 %. Both sides alike. Still: a 2 px line. Never behind words or
   buttons, and quieter than the title and the Play key. Other looks by choice (v.8.37.0, `core/visuals.py`): wave or dots, thin or thick; with the person's
   or the cover's colours it is stronger (85-95 %), and a gradient keeps 45 % at the end, so its last colour is seen.
@@ -118,6 +118,10 @@ Camelot/tag chip (2 px, outlined); progress (phosphor-teal fill with the words i
 Player panel, mini player); status line with icon, red error block, problem row (`app/parts.py`). The title strip is
 32 px with 46×32 window buttons. Library's list starts with eight columns (Album Artist, Disc, Explicit and Cover
 hidden; all in the editor, Columns… shows them). New component or colour? Add it to `PALETTE` and here first.
+
+**Guided tour (v.8.41.0):** everything is dimmed (`VEIL` in `core/theme.py`, 46 % over light, 62 % over dark) but the real control, 6 px of light round it
+with a 2 px line; controls side by side share one field. The card is a panel, 344 px, no shadow or arrow: title, one or two sentences, the
+step's number ("3 of 10"), Back quiet, Next as the main key, × at the top. Never over what it is about. No movement between steps.
 
 **Button layouts (v.8.16.0, Settings → Look → Button layout; Download v.8.17.0):** Classic, Top bar, Side column, Minimal (`core/buttonlayout.py`). In every
 one: the main key is in sight (in the column and in Minimal at the bottom right, as in Classic), Cancel stands beside it, the

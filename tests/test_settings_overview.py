@@ -135,7 +135,7 @@ def test_the_update_note_leads_to_the_updates(window, view):
 
 def test_every_setting_is_in_a_section_once(view):
     rows = [row for section in view.sections.values() for group in section.groups for row in group.rows]
-    assert len(rows) == len(set(map(id, rows))) == 32
+    assert len(rows) == len(set(map(id, rows))) == 33
     assert all(row.title.text() for row in rows)
     assert set(texts.FIND_WORDS) and len(view._words) == len(texts.FIND_WORDS)
 

@@ -1,11 +1,13 @@
 """Main window: sidebar navigation, one page per tool, and a slim bottom bar with an Activity drawer."""
 from __future__ import annotations
 
+import importlib.util
 import inspect
 import sys
 import threading
 import traceback
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal
@@ -375,6 +377,14 @@ class NavMarker(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
 
+def guided_tours(window):
+    """The guided tours (``app/tour``), or None in a copy of the app without that folder: then no button offers one."""
+    if importlib.util.find_spec('app.tour') is None:
+        return None
+    from .tour.tours import Tours
+    return Tours(window)
+
+
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
     programs_tried = Signal(object, object)     # programs that started: {name: version}; the ones that did not: [name]
@@ -406,7 +416,10 @@ class MainWindow(QMainWindow):
         self.jobs = JobManager(log=self.sink.show)
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
                            guard=safety.current_guard)
+        self.built_language = language.current()        # what its words are in until a restart
+        self.ctx.tours = guided_tours(self)             # before the pages: they make their buttons for it
         self.tool_widgets: dict[str, QWidget] = {}     # the pages built so far
+        self._specs: list = []                          # the tools that were found, in the sidebar's order
         self._waiting: dict[str, tuple] = {}            # tool id → (spec, empty page in its place)
         # Only the real start opens on the page of last time (not the tests and pictures); never Settings, which starts
         # every program to ask for its version when it is shown
@@ -575,6 +588,7 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'Tool {loaded.name} failed to load:\n{loaded.error}')
                 continue
             spec = loaded.spec
+            self._specs.append(spec)
             name = texts.TOOL_NAMES.get(spec.id, spec.title)     # in the language in use (v.8.4.0)
             if self._lazy and self._waiting_allowed(spec.id):
                 empty = QWidget(self.stack)                 # its page (and its code) comes later (v.8.6.2)
@@ -633,6 +647,15 @@ class MainWindow(QMainWindow):
         if tool_id in self._waiting:
             self._build_waiting(tool_id)
         return self.tool_widgets.get(tool_id)
+
+    def tool_specs(self) -> list:
+        """What every tool says about itself (``ToolSpec``), in the sidebar's order."""
+        return list(self._specs)
+
+    def tool_page(self, tool_id: str) -> QWidget | None:
+        """A tool's page, but None when it failed to load and only its error shows."""
+        widget = self.tool_widget(tool_id)
+        return None if isinstance(widget, ToolError) else widget
 
     def _build_at(self, index: int):
         """The Navigator is about to show page ``index``: build it first if it is still waiting."""
@@ -1265,16 +1288,32 @@ class MainWindow(QMainWindow):
             return self.settings_page.open_setup(language_step=True)
         return None
 
-    def restart_app(self):
+    def start_with_tour(self, key: str):
+        """``app.main``, in the copy that a tour asked for in a new language started: that tour now. What the start would have asked
+        (a program is missing) waits until the tour is over."""
+        tours = self.ctx.tours
+        if tours is not None:
+            tours.start(key)
+        if tours is None or not tours.running:
+            self.offer_setup_when_checked()
+            return
+
+        def over():
+            tours.over.disconnect(over)
+            if self.isVisible():
+                self.offer_setup_when_checked()
+        tours.over.connect(over)
+
+    def restart_app(self, *, tour: str = ''):
         """Restart now (a new language, v.8.4.0): close as Quit does (the usual questions still come, e.g. about running
         jobs), then stop taking files from new copies, start a new copy and end this one. If the window stays open
-        after all, nothing happens."""
-        if not self.quit_app(again=self.restart_app):
+        after all, nothing happens. ``tour``: the guided tour the new copy starts with; only that one start knows of it."""
+        if not self.quit_app(again=partial(self.restart_app, tour=tour) if tour else self.restart_app):
             return False
         if self.listener is not None:
             self.listener.stop_listening()          # else the new copy would hand its start back to this one
         try:
-            launch.start_new_copy()
+            launch.start_new_copy(*([launch.TOUR + tour] if tour else []))
         except OSError as problem:
             error_box(None, 'Audio Multitool', texts.RESTART_FAILED.format(reason=problem))
         self._quit_application()

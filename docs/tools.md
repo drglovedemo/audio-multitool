@@ -641,6 +641,13 @@ result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title 
   tempo (`atempo`) when they are within 12 %, and shifted by less than four beats to where their onsets agree best (`beat_shift`). Played by a sink of
   its own on the Player's output with its volume, after `Bus.hush` paused the Player.
 
+**The tour of DJ sets (v.8.41.0, `tour.py`, `tour_example.py`):** 15 steps on an example: a second `AnalyzerTab`, put over the person's page in its
+`QStackedLayout` and deleted afterwards. The person's page stays behind it and goes on working, so nothing has to be put back and it can run
+during an analysis. The example lasts nowhere: `Nowhere` instead of `setstore.Store` (`AnalyzerTab(store=)`, `SetView(store=)`: the 0.7 s timer
+writes into nothing), `NoJobs` (it cannot analyze, order or save), a bus of its own (no Player), no output folder, and settings it can only
+read. Its nine songs have no files; their order is what `propose` gives, with one unsure BPM, one hard change, one song not placed and one that
+only Swap offers (a test holds all that). Every step's `show` builds the whole state, so steps work in any order.
+
 **Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
 the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot
 code, one step (12–1 too) or the other letter of the same number, and speeds within `MIX_WITHIN` (6 %), also at half or

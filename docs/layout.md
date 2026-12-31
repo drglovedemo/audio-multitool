@@ -67,6 +67,8 @@ audio-multitool/
 │   │                        start_new_copy (Restart now after a new language)
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
+│   ├── tour/                Guided tours (v.8.41.0): tours.py (which there are, start, end, putting the window back), guide.py (from step to
+│   │                        step), veil.py (dim ground, holes, blocked clicks, the card's place), card.py, general.py (the tour of the app), texts
 │   ├── setup/               Language step + installs missing programs (V7.3): texts.py (every text; Spanish in
 │   │                        texts_es_mx.py),
 │   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
@@ -120,6 +122,7 @@ audio-multitool/
 │   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate, RowFadeIn: new list
 │   │                        rows fade in); wrapping button rows
 │   │                        (add_stretch: right-hand part); resizable/hideable columns
+│   ├── tour.py              What a guided tour is made of: Spot, Step, Tour (v.8.41.0); every tool describes its steps in its own tour.py
 │   ├── buttonlayout.py      Classic, Top bar, Side column, Minimal: places a page's buttons (not the Player's; v.8.16.0)
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── unfold.py            A part of a page that opens and closes in place (fold-out rows, More options, EQ bands)
@@ -144,7 +147,7 @@ audio-multitool/
 │   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + swappanel.py + savewindow.py (the set's page, list, Swap panel and Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + swappanel.py + savewindow.py (the set's page, list, Swap panel and Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),

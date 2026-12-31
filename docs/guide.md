@@ -8,6 +8,10 @@ How every part of Audio Multitool works. To install it, see the [front page](../
 
 **Your original files stay as they are** unless you choose otherwise: only the **Save to original** buttons (Library & Tags, BPM & Key) and Convert's **Convert next to originals** work in your own folders. They ask first (Library & Tags until you tick "Don't ask again") and keep the old version (Recycle Bin or Trash, else `Originals backup`). Everything else goes into the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
 
+**New here?** **Show me around** (at the end of setup, or in Settings → General) is a two-minute tour of every tool. **How DJ sets work** (on the
+BPM & Key page, or in Settings → General) shows everything around DJ sets with a few made-up songs; your own songs and set are not touched.
+In a tour, Enter or → goes on, ← goes back and Esc closes it; then everything is where you left it.
+
 ## Tools
 
 ### Download
@@ -33,6 +37,8 @@ Converts between formats with ffmpeg: presets (also **Car or phone**, MP3 320) o
 ### BPM & Key
 
 Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`.
+
+**How DJ sets work**, at the top right of the page, shows all of the following step by step with example songs.
 
 **Make a DJ set…** puts the selected songs (or all with a result) in a good order for mixing, and says between every two songs how the change will be:
 
@@ -106,7 +112,8 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+I (Mac: ⌘I) | File info: the selected song's codec, bit rate, sample rate… (Player) |
 | Ctrl+Shift+M | Mini player: open / close (Player). In the mini player: Space, Left / Right, Ctrl+Left / Ctrl+Right (previous / next song), Up / Down (volume), Esc (close) |
 | Tab | Move to the next button or list; the one you are on gets an outline |
-| Esc | Close Activity, when you are inside it |
+| Esc | Close Activity, when you are inside it; close a guided tour |
+| Enter or Right / Left | Next / back in a guided tour |
 | F11 (Windows) | Enter or leave fullscreen |
 | F1 | The list of all keyboard shortcuts |
 | Delete | Take the selected songs or files off the list (Library & Tags, Convert, BPM & Key, Player); nothing is deleted |
@@ -123,7 +130,7 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 ## Settings
 
-Settings opens with six sections: **General** (language, updates, keyboard shortcuts, setup), **Look** (light or dark, button layout, animations,
+Settings opens with six sections: **General** (language, updates, keyboard shortcuts, setup, guided tours), **Look** (light or dark, button layout, animations,
 skins), **Player**, **Files** (output folder, your originals, downloading), **Windows** or **Mac** (opening songs, starting and closing) and
 **Advanced** (ffmpeg and the other programs, files at once, tests). Under each name you see how things stand. Click one to open it; **All
 settings** or Esc goes back. Or type in **Find a setting** (Ctrl+F, ⌘F on a Mac): the settings that have your words appear, ready to be changed.
@@ -155,6 +162,7 @@ its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multi
 computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Programs that are already installed (for
 example with winget or Homebrew) are used as they are. Later starts open the window only when a program is missing.
 Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again).
+**Show me around**, beside Continue, closes setup and begins the tour; after a new language the app restarts first.
 
 **Updating by itself (version 8.34 and later):** the app looks for a new version every day, a few seconds after it starts, downloads and tests it
 in the background and then shows a strip at the bottom: **Restart now** or **Later**. It never restarts by itself. Settings → General:

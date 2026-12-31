@@ -335,7 +335,7 @@ def _setup(window, missing: dict, installable=True, job=None):
     runner.missing_programs = lambda unit: missing.get(unit, [])
     runner.can_install = lambda unit: installable
     window._setup_restore = saved
-    setup = SetupWindow(window.settings_page.installs, None)
+    setup = SetupWindow(window.settings_page.installs, None, page=window.settings_page)
     _hidden(setup)
     setup.resize(600, 420)
     window._setup = setup

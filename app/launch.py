@@ -10,6 +10,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent      # the project folder (in a packaged build: its ``_internal`` folder)
 
 
+TOUR = '--tour='        # + a tour's key: the copy that was started for it begins with it (never a separate word: that could be a file)
+
+
 def packaged() -> bool:
     """True in a packaged build: PyInstaller sets ``sys.frozen`` (a function, so tests can pretend)."""
     return bool(getattr(sys, 'frozen', False))
@@ -28,15 +31,17 @@ def command_line(program: Path, script: Path | None, *args: str) -> str:
     return ' '.join([f'"{program}"'] + ([f'"{script}"'] if script else []) + list(args))
 
 
-def start_new_copy():
+def start_new_copy(*args: str):
     """Start another copy of the app the way the owner starts it, on its own (Restart now after a new language,
     v.8.4.0). The caller then quits; the new copy waits for nothing, so this copy must already have stopped listening
-    for other copies (``single.Incoming.stop_listening``)."""
+    for other copies (``single.Incoming.stop_listening``). ``args``: what the new copy is told, e.g. ``TOUR`` and a tour's key."""
     import os
     import subprocess
     program_path, script = program()
     bundle = mac_bundle()
-    args = ['open', '-n', str(bundle)] if bundle else [str(program_path)] + ([str(script)] if script else [])
+    told = list(args)
+    args = (['open', '-n', str(bundle)] + (['--args', *told] if told else []) if bundle
+            else [str(program_path)] + ([str(script)] if script else []) + told)
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
                    cwd=str(ROOT))
     if os.name != 'nt':

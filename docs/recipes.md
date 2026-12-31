@@ -6,9 +6,11 @@ Moved out of ARCHITECTURE.md section 14 on 12 December 2026 to keep that file sh
   'tools.<name>.ui:<Class>', description=)`), `logic.py` (no Qt), `ui.py` (a `QWidget` taking `ctx`; call
   `widgets.page(self)`), optional `cli.py` + `__main__.py`, `tests/`. Add a sidebar glyph in `theme.ICONS` and a drawing
   in `core/icons.py`; write only through `ctx.guard()`; slow work with `ctx.jobs.submit`; add the tests folder to
-  `selftest.SUITES`; update this file, README, `docs/guide.md` and CHANGELOG.
+  `selftest.SUITES`; give it a step in the tour (`tour.py`, `ToolSpec.tour`); update this file, README, `docs/guide.md` and CHANGELOG.
 - **Add or translate user-facing text:** a constant in the area's `texts.py` and its Spanish in `texts_es_mx.py`
   (same name and `{fields}`); never a bare string in the code. Translating a whole tool: `docs/translation.md`.
+- **Add a step to a guided tour:** in the tool's `tour.py` (`core/tour.py` says what a step is), words as `TOUR_*` in its texts, both languages; then
+  the number of steps in `tests/test_tour.py` and `design/scenes_tour.py`, and a look at the picture.
 - **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
   `settings.current().section/update_section('<tool>')`.
 - **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`

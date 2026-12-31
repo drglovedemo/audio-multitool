@@ -347,4 +347,8 @@ AUDIO_CHANGED = 'the audio changed while writing tags, so the file was left as d
 ALBUM_TAGS_FAILED_ERROR = '{position}. {name}: downloaded, but the album tags could not be written: {error}'
 ALBUM_TAGS_FAILED_ITEM = 'Downloaded, but the album tags could not be written: {error}'
 
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Download'
+TOUR_TEXT = 'Saves songs and videos from YouTube, SoundCloud and 1,000+ other sites. Paste a link here, then press “{download}”.'
+
 language.register(__name__)
