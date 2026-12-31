@@ -554,8 +554,9 @@ def _playing(view):
     view._show_playing(str(view.set.songs[4].path))
 
 
-def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: str = '', knobs=(0.5, 0, -0.35, 0), mixing: bool = False):
-    """The set's own player in the middle of a song. Nothing is heard and no file is read: what it knows is made up."""
+def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: str = '', knobs=(0.5, 0, -0.35, 0), mixing: bool = False, real: bool = False):
+    """The set's own player in the middle of a song. Nothing is heard and no file is read: what it knows is made up (``real``: the song's own
+    shape and cover, for the pictures of the front page)."""
     def shown(view):
         import math
         import random
@@ -569,8 +570,9 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
                            for n in range(int(long / heard.LEVEL_S))]) * 0.4
         player.songs, player.current, player.state = view.set.songs, song.id, state
         player._last_song, player._last_number = song, number
-        player._known = {str(song.path): heard.Heard(song.path, long, levels, 0.0, long, long, -9.0, levels[:0], levels[:0], 0.0)}
-        player.mix, player._mix_for = plan.Mix(plan.BLEND, 178.0, 0.0, 15.0, 1.02), (song.id, following.id)
+        known = heard.listen(song.path) if real else heard.Heard(song.path, long, levels, 0.0, long, long, -9.0, levels[:0], levels[:0], 0.0)
+        player._known = {str(song.path): known}
+        player.mix, player._mix_for = plan.Mix(plan.BLEND, known.full_to - 19.0 if real else 178.0, 0.0, 15.0, 1.02), (song.id, following.id)
         player.audio = type('Quiet', (), {'position': 0.0, 'state': state, **{name: (lambda *_a, **_k: None) for name in ('stop', 'pause', 'resume', 'seek', 'close', 'set_volume', 'set_output', 'play')}})()
         player.stream = type('Still', (), {'mixing': mixing, 'where': lambda _s, _t: mixer.Place(song.id, at, 1.0, following.id if mixing else 0, 4.0, 0.3), 'knobs': None})()
         player.plan_again = lambda: None
@@ -581,13 +583,15 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
         from PySide6.QtGui import QImage
 
         from design.scenes_player import _cover
-        for place, one in enumerate((song, following)):
+        for place, one in enumerate(() if real else (song, following)):
             picture = song.path.with_name(f'cover{place}.png')
             _cover(picture, place + 1)
             view.deck._cover_read(str(one.path), QImage(str(picture)))
         view._player_changed()
         view.refresh()
         player.changed.emit()
+        if real:
+            wait(lambda: {str(song.path), str(following.path)} <= set(view.deck._covers), 20)
         view.table.go_to([view.set.songs[number + 1].id])
     return shown
 
