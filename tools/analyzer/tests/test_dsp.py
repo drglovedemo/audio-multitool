@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from tools.analyzer import dsp
+from tools.analyzer.tests import patterns
 
 PITCHES = 'C C# D D# E F F# G G# A A# B'.split()
 NAMES = {'A minor': (9, True), 'E major': (4, False), 'F# minor': (6, True), 'Bb major': (10, False)}
@@ -67,3 +68,37 @@ def test_profiles_line_up_with_their_tonic():
     for row, profile in enumerate((dsp.MAJOR_PROFILE, dsp.MINOR_PROFILE)):
         scores = dsp.key_scores(profile)
         assert divmod(int(np.argmax(scores)), 12) == (row, 0)
+
+
+# ----- energy -----
+
+def loud(signal, share=0.9):
+    return (signal / np.abs(signal).max() * share).astype(np.float32)
+
+
+def test_a_held_chord_has_no_energy_however_loud():
+    """The score before v.9.0.0 gave this pad 8 of 10."""
+    t = np.arange(20 * dsp.RATE) / dsp.RATE
+    pad = sum(np.sin(2 * np.pi * hertz * t) for hertz in (110, 165, 220, 262, 330)) * (0.7 + 0.3 * np.sin(2 * np.pi * t / 9))
+    assert dsp.estimate_energy(loud(pad)) < 2 and dsp.estimate_energy(loud(pad, 0.1)) == 1
+
+
+def test_energy_from_soft_to_hard(synth):
+    piano = synth.chords([('A', True), ('D', True), ('E', True)] * 4, 2.0)
+    drums = patterns.TUNE['drum & bass']['amen']
+    ballad = patterns.song(patterns.TUNE['very slow']['ballad'], 64, 24)
+    house = patterns.song(patterns.TUNE['club and rock']['house'], 128, 24)
+    order = [dsp.estimate_energy(one) for one in (loud(piano, 0.3), loud(piano), ballad, house, np.tanh(house * 5),
+                                                  np.tanh(patterns.song(drums, 174, 24) * 5))]
+    assert order == sorted(order) and len(set(order)) == len(order)
+    assert order[1] < 3 and order[-1] > 7.5
+
+
+def test_energy_still_tells_songs_apart_that_are_as_loud_as_can_be():
+    """Both far above the loudness where the score before v.9.0.0 stopped counting: one is nearly all bass, the other hits all over."""
+    t = np.arange(24 * dsp.RATE) / dsp.RATE
+    house = patterns.song(patterns.TUNE['club and rock']['house'], 128, 24)
+    bass = np.tanh(3 * np.sin(2 * np.pi * 50 * t) + house)
+    full = np.tanh(12 * house)
+    loudness = [20 * np.log10(np.sqrt(np.mean(np.square(one)))) for one in (bass, full)]
+    assert min(loudness) > -9 and dsp.estimate_energy(full.astype(np.float32)) - dsp.estimate_energy(bass.astype(np.float32)) > 1

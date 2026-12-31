@@ -451,6 +451,7 @@ def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monke
     from app.window import MainWindow
     from app.visualizer_settings import Swatch
     from core.picturecard import PictureCard          # (the skins and the button layouts: they fade themselves)
+    from tools.analyzer.live.mixkey import MixKey     # (it fades itself too: tools/analyzer/tests/test_transitions.py)
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
     win = MainWindow()
     qtbot.addWidget(win)
@@ -464,7 +465,7 @@ def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monke
     assert missing == []
     assert any(isinstance(b, QToolButton) for b in buttons)            # the sidebar's ▾ is among them
     kinds = {b.metaObject().className() for b in buttons
-             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, PictureCard, Swatch, QCheckBox))}
+             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, PictureCard, Swatch, MixKey, QCheckBox))}
     assert kinds <= {'QTableCornerButton'}, kinds        # a new kind of button needs its own fade (Qt's table corner is
                                                          # the headers' empty corner, not a button anyone sees)
 

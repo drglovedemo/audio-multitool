@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QInputDialog, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QInputDialog, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from core import icons, motion, safety, theme
 from core.bus import missing_note, play_note
@@ -31,8 +31,11 @@ from .emptyset import EmptySet
 from .energyline import EnergyLine
 from .live.column import Column
 from .live.deck import SetPlayer
+from .live.knobs import How
+from .live.mixplace import MixPlace
 from .live.panel import SetPlayerPanel
 from .setrows import SONG_ROLE, SetRows
+from .shapebox import ShapeBox
 from .songpanel import SongPanel
 
 PAGE_MARGIN = 28
@@ -108,11 +111,7 @@ class SetView(QWidget):
         self.clear_button = button(texts.SET_CLEAR, self.clear_list, 'ghost', texts.SET_CLEAR_TIP, icon='clear')
         self.undo_button = button(texts.SET_UNDO, self.undo, 'ghost', texts.SET_UNDO_NONE, icon='undo')
         self.saved_button = MenuButton(texts.SAVED_SETS, 'ghost', texts.SAVED_SETS_TIP)
-        self.shape_box = QComboBox()
-        self.shape_box.setAccessibleName(texts.SHAPE_NAME)
-        self.shape_box.setToolTip(texts.SHAPE_TIP)
-        for shape in setorder.SHAPES:
-            self.shape_box.addItem(texts.SHAPES[shape], shape)
+        self.shape_box = ShapeBox()
         self.shape_box.setCurrentIndex(max(0, self.shape_box.findData(logic.options()['set_shape'])))
         self.shape_box.currentIndexChanged.connect(self._shape_chosen)
         self.order_button = button(texts.SET_ORDER, self.order_again, None, texts.SET_ORDER_TIP, icon='sort')
@@ -126,7 +125,7 @@ class SetView(QWidget):
         self.table.speed_chosen.connect(self.count_as)
         self.table.moved.connect(self.move)
         self.table.listen_wanted.connect(self.listen)
-        self.table.how_wanted.connect(self._ask_how)
+        self.table.how_wanted.connect(lambda number: self.transition.show(number))
         self.table.itemSelectionChanged.connect(self._selected)
         self.table.itemDoubleClicked.connect(self._double_clicked)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -147,8 +146,12 @@ class SetView(QWidget):
         self.player.said.connect(self._say)
         self.player.lost.connect(lambda number: (self.set.know({number: {'missing': True}}), self.refresh()))
         self.deck = SetPlayerPanel(self.player)
-        self.deck.how_chosen.connect(self.set_how)
         self.beside = Column(self.song, self.panel, self.deck)
+        self.transition = MixPlace(self, self.table, self.beside, self.player)         # the card for one transition
+        self.transition.card.how_chosen.connect(self.set_how)
+        self.transition.card.listen_wanted.connect(lambda number: self.listen(self.set.place(number)))
+        self.deck.mix_wanted.connect(lambda: self.transition.show(self.player.number if self.player.number is not None else -1))
+        self.deck.moved.connect(self.transition.follow_sound)
         body = QHBoxLayout()
         body.setSpacing(16)
         body.addWidget(self.table, 1)
@@ -200,7 +203,7 @@ class SetView(QWidget):
             key.add_action(texts.SET_ADD_FOLDER, lambda: self.files_wanted.emit(True))
 
         add_shortcut(self, UNDO_KEYS, self.undo, what=texts.SET_UNDO)
-        add_shortcut(self, 'Escape', self.close_swap, what=texts.SWAP_CLOSE_WHAT)
+        add_shortcut(self, 'Escape', lambda: self.transition.close() if self.transition.open else self.close_swap(), what=texts.SWAP_CLOSE_WHAT)
         add_shortcut(self, ORDER_KEYS, self.order_again, shown_on=self.order_button)
         add_shortcut(self, SAVE_KEYS, self.save_set, shown_on=self.save_button)
         add_shortcut(self, LISTEN_KEYS, self.listen, shown_on=self.listen_button)
@@ -641,27 +644,13 @@ class SetView(QWidget):
             with motion.blend(self):
                 self.beside.open(self.player.active)
             self._set_enabled()
+        elif self.player.active:
+            self.beside.fit()                       # (the last song has no key for a transition)
 
-    def set_how(self, number: int, kind: str):
+    def set_how(self, number: int, how: How):
         """How this song goes into the next one."""
-        if not self.busy and self.set.set_how(number, kind):
-            self.refresh('')
-            self.player.plan_again()
-
-    def _ask_how(self, number: int, at):
-        """The menu at the end of a link."""
-        song = self.set.songs[number]
-        menu, now = QMenu(self), self.set.how(*self.set.songs[number:number + 2])
-        self._add_hows(menu, song, now)
-        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        menu.popup(at)
-
-    def _add_hows(self, menu: QMenu, song, now: str):
-        for kind, words in texts.MIX_KINDS.items():
-            action = menu.addAction(f'{words}\t{texts.MIX_TIPS[kind]}')
-            action.setCheckable(True)
-            action.setChecked(kind == now)
-            action.triggered.connect(lambda _=False, kind=kind: self.set_how(song.id, kind))
+        if not self.busy and self.set.set_how(number, how):
+            self.refresh('')                    # (the player hears of it there, as after Undo)
 
     def play_here(self):
         place = self.set.place(self.table.current_id() or 0)
@@ -740,6 +729,7 @@ class SetView(QWidget):
         changes = self.set.changes()
         self.table.show_set(self.set.songs, self.set.aside, changes, [self.set.how(*pair) for pair in zip(self.set.songs, self.set.songs[1:])])
         self.player.show_set(self.set.songs)
+        self.transition.refresh()
         if not len(self.set) and self.player.active:        # its page would be out of sight
             self.player.stop()
         counts = {fit: sum(change.fit == fit for change in changes) for fit in (setorder.GOOD, setorder.POSSIBLE, setorder.HARD, setorder.UNKNOWN)}
@@ -904,7 +894,7 @@ class SetView(QWidget):
             line(texts.SET_PLAY_HERE, lambda: self.play(place), on=place is not None)
             line(texts.LISTEN_MENU, lambda: self.listen(place), LISTEN_KEYS, place is not None and place + 1 < len(self.set))
             if place is not None and place + 1 < len(self.set):
-                self._add_hows(menu.addMenu(texts.MIX_NAME), song, self.set.how(*self.set.songs[place:place + 2]))
+                line(texts.MIX_NAME + '…', lambda: self.transition.show(place))
             menu.addSeparator()
             line(texts.SET_UNPIN if song.pinned else texts.SET_PIN, self.pin, PIN_KEYS, place is not None)
             line(texts.SET_SWAP, self.swap, SWAP_KEYS, self.swap_button.isEnabled())
@@ -929,7 +919,7 @@ class SetView(QWidget):
 def _with_energy(songs, shape: str, job) -> list[setlist.SetSong]:
     """The songs with their energy, where the set's shape needs it now (else it is found later, ``_find_energy``)."""
     wanted = [one.path for one in songs if one.energy is None and not one.missing and one.can_be_placed]
-    if shape == setorder.SLOW_TO_FAST or not wanted:
+    if shape not in setorder.GROUPS['energy'] or not wanted:
         return list(songs)
     energy = memory.fill_energy(wanted, cancel=job.token, on_song=lambda count: job.report(count / len(wanted) * 100))
     return [replace(one, found=replace(one.found, energy=energy[one.path])) if one.path in energy and one.energy is None else one for one in songs]

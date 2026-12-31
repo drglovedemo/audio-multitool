@@ -12,6 +12,24 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.9.0.0 — 31 December 2026
+
+- **Choose how each transition sounds.** Click "Auto" between two songs, or the key at the bottom of the set's player:
+  - **Bass swap** (was Blend), **Filter out**, **Open up**, **Layers**, **Drop**, **Echo out**, **Fade** and **Cut**, each with a picture of what is heard of both songs: highs on
+    top, bass at the bottom. In none but a plain Fade do two basses clash.
+  - **Length:** the app chooses it, and for each transition you can take 4, 8, 16, 32 or 64 beats. A double click gives it back to the app.
+  - **A suggestion** for these two songs, with the reason. Presets that cannot work are grey and say why.
+  - **Two sizes:** small beside the player, or big between the two songs in the list, where a line moves through the picture while you hear it. The key at the top of the card
+    goes from one to the other.
+  - Your choices stay with the set, and Undo takes them back.
+- **Six new ways to order a DJ set:** Fast to slow, Smoothest mixes, Around the keys, Mix up the artists, Waves, and Strong start and finish.
+- **The energy of a song means more.** Loud modern songs nearly all got an 8; now a calm one is a 5 and a hard one a 9. The songs in your sets get the new number by themselves.
+- **Fixed in the set's player:**
+  - Another sound output (headphones plugged in) could send the set back to an earlier song. It goes on where it was.
+  - "Mix now" soon after a transition could drift off the beat, and "Next" in the middle of one jumped. Both are smooth now.
+  - Several quick clicks in the song's shape could make the set stop after that song.
+- Tests: when one passes only on its second try, the test runner says what went wrong the first time.
+
 ## v.8.44.0 — 31 December 2026
 
 - **Play the set is a live set now.** It has a player of its own at the bottom right of the DJ sets page:

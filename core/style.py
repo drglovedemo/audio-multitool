@@ -163,6 +163,10 @@ class AppStyle(QProxyStyle):
             paint_check(painter, rect, amount, hover=bool(state & QStyle.StateFlag.State_MouseOver),
                         enabled=bool(state & QStyle.StateFlag.State_Enabled), partial=partial)
             return
+        if element == QStyle.PrimitiveElement.PE_IndicatorToolBarSeparator:     # between the groups of a drop-down box
+            middle = option.rect.center().y()
+            painter.fillRect(option.rect.left() + 8, middle, option.rect.width() - 16, 1, QColor(theme.PALETTE['border']))
+            return
         if element == QStyle.PrimitiveElement.PE_IndicatorBranch and getattr(widget, 'draws_arrows', False):
             return                                  # the lists draw their own (core/rowfold.py)
         super().drawPrimitive(element, option, painter, widget)

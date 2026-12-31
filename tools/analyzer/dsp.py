@@ -52,6 +52,9 @@ CHANGE_SHOWN = 0.025                       # fastest part this much faster than 
 PART_BEAT = 0.25                           # a part whose beat repeats less clearly has no say (a breakdown)
 MIN_FLUX = 0.2                             # average onset strength below this: no beat at all
 
+# --- energy settings ---
+PUSH_LOW, PUSH_HIGH = -42.0, -6.0          # dB (see _push): a held chord, and the hardest of the songs it was measured on
+
 # --- key settings ---
 KEY_SIZE, KEY_HOP = 16384, 4096            # 0.74 s frames: 1.35 Hz per bin
 KEY_LOW_HZ, KEY_HIGH_HZ = 52.0, 2000.0
@@ -396,23 +399,31 @@ def estimate_key(signal: np.ndarray) -> Key:
 # ---------------------------------------------------------------- energy
 
 def estimate_energy(signal: np.ndarray) -> float:
-    """How much drive a song has, 1 (calm) to 10 (full power): the app's own estimate, there is no standard for it. Half of it
-    is how loud the loud parts are, the rest how much starts per second and how bright the sound is."""
-    step = RATE // 5
-    if len(signal) < 5 * step:
+    """How much drive a song has, 1 (calm) to 10 (full power): the app's own estimate, there is no standard for it. It is how
+    hard new sounds hit (``_push``), and up to 30 % less where few of them start. Another formula: raise
+    ``memory.ENERGY_VERSION``."""
+    if len(signal) < RATE:
         return 1.0
-    blocks = np.sqrt(np.mean(np.square(signal[:len(signal) // step * step], dtype=np.float64).reshape(-1, step), axis=1))
-    loud = 20 * np.log10(max(1e-6, float(np.percentile(blocks, 80))))
     curve = _together(onset_curves(signal))
     peaks = (curve[1:-1] > 1.0) & (curve[1:-1] >= curve[:-2]) & (curve[1:-1] > curve[2:])
     busy = peaks.sum() / (len(signal) / RATE)
-    freqs, weight, total = np.fft.rfftfreq(ONSET_SIZE, 1 / RATE), 0.0, 0.0
-    for block in _spectra(signal, ONSET_SIZE, ONSET_SIZE * 4):
-        power = np.square(block, dtype=np.float64).sum(axis=0)
-        weight, total = weight + float((power * freqs).sum()), total + float(power.sum())
-    bright = weight / total if total > 0 else 0.0
-    parts = (0.5 * _part(loud, -26.0, -9.0), 0.3 * _part(busy, 0.5, 6.0), 0.2 * _part(bright, 250.0, 2500.0))
-    return round(1 + 9 * sum(parts), 1)
+    return round(1 + 9 * _part(_push(signal), PUSH_LOW, PUSH_HIGH) * (0.7 + 0.3 * _part(busy, 0.5, 6.0)), 1)
+
+
+def _push(signal: np.ndarray) -> float:
+    """How much sound is added from frame to frame, on average, in dB: every band's increase, weighted as the ear hears it
+    (A-weighting), so deep bass does not drown the rest. A held chord adds nothing however loud it is; and unlike plain
+    loudness, which is the same for most modern songs, it still tells those apart."""
+    freqs = np.square(np.fft.rfftfreq(ONSET_SIZE, 1 / RATE))
+    ear = 1.2589 * 12194.0 ** 2 * freqs ** 2 / ((freqs + 20.6 ** 2) * np.sqrt((freqs + 107.7 ** 2) * (freqs + 737.9 ** 2)) * (freqs + 12194.0 ** 2))
+    bands = (_band_matrix(ONSET_SIZE)[0] * ear).T.astype(np.float32)
+    added, frames, last = 0.0, 0, None
+    for block in _spectra(signal, ONSET_SIZE, ONSET_HOP):
+        levels = block @ bands
+        steps = np.diff(levels, axis=0, **({} if last is None else {'prepend': last}))
+        added, frames, last = added + float(np.maximum(steps, 0.0).sum()), frames + len(steps), levels[-1:]
+    full = np.sqrt(np.square(np.hanning(ONSET_SIZE)).sum() * ONSET_SIZE / 2)       # so that the level does not depend on the frame's size
+    return 20 * np.log10(max(1e-6, added / max(1, frames) / full))
 
 
 def _part(value: float, low: float, high: float) -> float:

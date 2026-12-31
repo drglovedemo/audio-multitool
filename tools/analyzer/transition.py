@@ -26,8 +26,8 @@ class Clip:
     matched: bool                   # the beats fall together
 
 
-def make(one, other, kind: str = '', *, rate: int = 44100, cancel=None) -> Clip:
-    """The change from set song ``one`` into ``other`` (``kind``: how, '' for what the app chooses)."""
+def make(one, other, how: tuple = ('', 0), *, rate: int = 44100, cancel=None) -> Clip:
+    """The change from set song ``one`` into ``other`` (``how``: ``live.knobs.How``)."""
     logic.check_ready()
     import numpy as np
 
@@ -37,7 +37,7 @@ def make(one, other, kind: str = '', *, rate: int = 44100, cancel=None) -> Clip:
     a, b = heard.listen(one.path, cancel=cancel), heard.listen(other.path, cancel=cancel)
     if min(a.ends - a.begins, b.ends - b.begins) < SHORTEST_S:
         raise MultitoolError(texts.CLIP_TOO_SHORT)
-    mix = plan.make(a, b, one.result, other.result, kind)
+    mix = plan.make(a, b, one.result, other.result, *how)
     begin = max(a.begins, mix.out_at - ALONE_S)
     cancel = cancel or proc.CancelToken()
     stream = mixer.MixStream(mixer.Song(1, one.path, plan.trim_db(a)), begin, rate).start()

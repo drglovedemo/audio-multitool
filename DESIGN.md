@@ -61,6 +61,9 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   sign + word + reason (✓ Good, ≈ Possible, ⚠ Hard; Lucide icons). Hard = the line is broken, so it is seen without its colour. The chosen card is filled.
 - **The set's player** (v.8.44.0, the owner's choice "A"): a panel in the right column, under the song's: cover and name, the song's shape with the mix to come tinted,
   the keys, four round knobs, the volume, what comes next and how. Knobs: a 270° ring, lit from its middle in the playing colour, name and value under it.
+- **The card for one transition** (v.9.0.0, the owner's choice: both sizes, a key on the card between them): a picture per preset, two bands of small squares, the song that goes (quiet)
+  over the one that comes (playing colour), highs on top, bass at the bottom, bright = heard. The chosen tile is filled; a dot marks the suggested one, the words say why. Its size changes in 320 ms, every
+  part gliding to its new place; nothing fades out and in again.
 - **A smaller page in the sidebar** (v.8.42.0): 26 px further in, 9 pt, under the page it belongs to; the page's arrow unfolds it.
 - **Moving rows by hand** (v.8.20.0): a 2 px teal line where they will go, starting at that folder's indent, and a small tag (panel,
   1 px border) beside the mouse with the song's name or "3 songs". The rows themselves stay put until let go.
@@ -107,7 +110,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 | Download | links in, files out | empty, links pasted, downloading, failed row, done |
 | Library & Tags | edit tags and covers | empty, rows, selection (1 / several), unsaved, saved, failed, long file name |
 | Convert / BPM & Key | batch work on files | empty, queued, running %, done, failed, missing ffmpeg |
-| DJ sets (under BPM & Key) | order songs for mixing | empty, one song, all fine, unsure, not placed, clash, 200+, long names, file gone, Swap open; its player: playing, mixing, paused, last song, low window |
+| DJ sets (under BPM & Key) | order songs for mixing | empty, one song, all fine, unsure, not placed, clash, 200+, long names, file gone, Swap open; its player: playing, mixing, paused, last song, low window; the card for a transition: small, big, half-way, no beat, being heard |
 | Settings | change something, find it fast | overview, each section, search with hits, nothing found, a program missing, small window, Spanish |
 | Player | listen | nothing playing, playing, paused, big view, mini player, EQ folded/unfolded |
 | Settings, setup, dialogs | set up once | groups, fold-outs, program missing, error text |

@@ -645,10 +645,13 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
 - **Play** opens the set's own player (below). *Play in the Player* (the menu behind the name) goes through `Bus.play_in_order` → the Player's `play_set`:
   exactly this order, also with shuffle on, in place of the set sent before.
 - **What is heard is marked** (`SetRows.set_playing`, `EnergyLine.set_playing`): the set player's song, else the Player's (`Bus.playing`).
-- **Energy (v.8.27.0):** `dsp.estimate_energy`, 1 to 10: half how loud the loud parts are, 0.3 how much starts per second, 0.2 how bright it is. Our own
-  measure, there is no standard. It is part of an analysis; songs remembered from before get only their energy (`memory.fill_energy`), so
-  `ANALYSIS_VERSION` stayed. `setorder.SHAPES`: *tempo*, *rising*, *peak* (three quarters in, `PEAK_AT`); the last two put a price on being away
-  from the energy a place should have (`_out_of_shape`) instead of the speed.
+- **Energy (v.8.27.0, new in v.9.0.0):** `dsp.estimate_energy`, 1 to 10: how hard new sounds hit, weighted as the ear hears them, up to 30 % less where few of them start. Our own
+  measure, there is no standard. The one before was mostly loudness: 16 of 17 loud modern songs got 7.5 to 8.4, and a loud held chord 8.0; now they spread from 4.5 to 9.4, and both
+  halves of a song agree (0.93, was 0.48). Never compared with people's ears. It is part of an analysis; `memory.ENERGY_VERSION` stands beside each, and one from another version is only
+  found again (`memory.fill_energy`), without a new BPM and key.
+- **The nine orders** (`setorder.SHAPES`, in the `GROUPS` of the box, `shapebox.py`): a price for each place (`tempo`, `falling_tempo`: the speed it should have; `rising`, `peak`, `waves`, `ends`:
+  the energy, `_height`) or for each pair of songs (`keys`: round the wheel, `_wheel_cost`; `artists`: `SAME_ARTIST`, just under a hard change; `smooth`: none of both). Hard changes stay
+  the dearest, so in a small mixed set several orders can look alike. `curve` is the outline in the box.
 - **Remembered (`setstore.py`):** `dj-sets.json` next to settings.json holds the set being worked on (0.7 s after each change, and at the end) and the
   last 50 saved ones. A saved set opens from the original songs, or from its copies where those are gone. A damaged file is set aside.
 - **Save set… (`setsave.py`, `savewindow.py`):** every copy is made and checked in a work folder of the guard (`tagsave.edit_copy`: tags as asked, the
@@ -659,25 +662,34 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
 - **Listen (`transition.py`, `core/clip.py`):** `transition.make` runs the set player's own mixer over one change (8 s before, the mix, 8 s after), as fast as
   FFmpeg gives the songs. Played by a sink of its own on the Player's output with its volume, after `Bus.hush` paused whatever plays.
 
-**The set's player (v.8.44.0, `live/`):** plays a set as one mix. Nothing of it but `knobs.py`, `knob.py`, `wave.py`, `column.py`, `panel.py` and `deck.py` is imported
-before the first Play: the rest needs numpy and scipy.
+**The set's player (v.8.44.0, `live/`):** plays a set as one mix. Only `knobs.py`, `recipes.py` and the parts that are seen are imported
+before the first Play: the rest needs numpy and scipy (the card for a transition counts as one).
 - **`heard.py` listens to a whole song once** (0.2 s for four minutes): its shape, where it begins, ends and stops being loud (`full_to`), its loudness, and 48 s of
   each end. `find_beat` describes the bar that repeats best as a Fourier series per band (low, middle, high onsets of `dsp.onset_curves`), which gives the beat's exact
   length. `Beat.first` says where the beats are, from kick and snare; `one` which of them is the "one", counted from the song's first sound. Laying two songs over
   each other and taking the best fit slipped by half a beat in 1 of 10 pairs of real songs; so that fit only chooses which beat of the bar goes with which
   (`shift_between`). Measured: 98 % of dice-rolled drum songs within 35 ms (`tests/patterns.py`), and in 13 real songs the beat at the end is the one from the beginning.
-- **`plan.py` decides one change** (`Mix`): kind, where in both songs, how long, the next song's speed and its way back (`GLIDE_BEATS`). A mix ends where the song stops
-  being loud. "Mix now" is the same with a place (`now`).
+- **`recipes.py` (v.9.0.0): a preset is only data**: for each of the two songs, points on curves for the bass, the middle, the highs, the filter and the loudness, from 0 to 1 over the mix.
+  `recipe(kind, beats, seconds)` makes it; steps stand at quarters of the mix, whole bars from 16 beats on. The sound (`mixer._Voice`) and the pictures (`heard_at`) come from the same
+  curves. A new preset: its name in `knobs.KINDS`, its curves here, its words in `texts.MIX_KINDS` and `MIX_TIPS`, its usual length in `plan.USUAL`. Tests hold: it begins with one song and
+  ends with the other, never two basses, no clicks, and that the picture tells the truth. The bass swap keeps the name `blend` it had in saved sets.
+- **`plan.py` decides one change** (`Mix`): preset, where in both songs, how long, the next song's speed and its way back (`GLIDE_BEATS`). A mix ends where the song stops being loud. The app's
+  own length is halved while it is longer than 24 s; one chosen by hand only ends where there is no room (`_Two.room`: 12 s of the song alone, 40 % of the next). "Mix now" is the same with a
+  place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass).
+- **The echo** (`MixStream._last_beat`) is the last beat that was heard, without its bass, repeated and each time fainter (`ECHOES`).
+- **The card (`mixcard.py`)** has one set of parts with a place in each of its two sizes; `spread` (0 … 1) is how far it is between them, so everything glides. `mixplace.py` says where the card
+  itself is: beside the player, or in the room `SetRows.set_gap` makes under a link, cut off at the edges of the list with a mask. It is always a child of the page, never moved to another
+  parent. `mixtiles.py` draws all presets, `mixpicture.py` the pictures (kept; while the size changes they are only stretched), `mixlength.py` the length, `mixkey.py` the key in the player.
 - **`stretch.py` changes a song's speed, not its pitch.** FFmpeg's `atempo` drifts 10 ms at one speed and 80 ms while it changes; `rubberband` is not in every build.
   This one counts the place in the song and jumps to a like-sounding spot nearby when it is 11 ms off ("WSOLA"); at its own speed it touches nothing. On 6 real songs its
   sound stayed closer to the original than `atempo`'s and `rubberband`'s in 11 of 12 tries.
 - **`mixer.py` (`MixStream`)** looks like a `Decoder` to the sound engine, so `core/sound/output.py` plays a set like one endless song. In it: two songs at most, the
-  crossfade, the basses' change-over (`_Bass`, 180 Hz), a trim per song (`plan.trim_db`), then `Tone` and the limiter. A next song that is not there in time comes a bar later;
-  one that cannot be played is left out. `where(seconds)` says what is heard. It costs at most 15 % of the time there is.
+  curves of the preset (a `_Voice` per song: three bands that meet at 180 and 2500 Hz, a filter, the loudness), a trim per song (`plan.trim_db`), then `Tone` and the limiter. A next song that is not there in time comes a bar later;
+  one that cannot be played is left out. `where(seconds)` says what is heard. During a mix it costs about a tenth of the time there is, up to a half while the computer is busy.
 - **`tone.py`**: three bands (Linkwitz-Riley at 200 and 2500 Hz: together they are the song again) and the filter. All knobs in the middle: the sound passes untouched.
 - **`deck.py` (`SetPlayer`, Qt)** keeps one song ahead (listened to and planned on a thread), follows what is heard ten times a second, and goes on when the set changes
   under it. A new place or song is a new `MixStream` from `_cue`, started by the engine's `seek`, which merges many in a row.
-- **How a change is made** is kept with the song that goes out, for that next song only (`SetSong.into`, `SetList.how`), and is a step of Undo.
+- **How a transition is made** (`knobs.How`: preset, beats) is kept with the song that goes out, for that next song only (`SetSong.into`, `SetList.how`), and is a step of Undo.
 - **`column.py`** gives the player and the song's panel their room: in a low window the player leaves out what comes next, then the song's panel goes.
 - To judge it by ear: `design/ear-check/` (not in git) can hold a page with real mixes.
 

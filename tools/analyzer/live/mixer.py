@@ -18,14 +18,15 @@ from core.sound.limiter import Limiter
 from core.sound.stream import FRAME_BYTES, Decoder
 
 from . import plan
+from .knobs import ECHO, FADE
+from .recipes import BASS_HZ, ECHOES, HIGH_HZ, NOTHING, ONE, Part, Recipe, recipe, value
 from .stretch import Stretcher
-from .tone import Knobs, Tone
+from .tone import SMALL, Knobs, Split, Sweep, Tone
 
 AHEAD_S = 6.0                       # the next song's decoder starts this long before it is heard
 BLOCK = 1024                        # frames made at once, at most
-BASS_HZ = 180.0                     # what changes over in the middle of a blend
-SWAP_S = 0.5                        # how long that takes, at most a beat or so
-EASE_S = 0.04                       # from the untouched song into its bass and the rest, and back
+RECENT_S, SOFT_S = 2.1, 0.006       # what is kept of a song for its echo, and how soft each repeat begins and ends
+EASE_S, SUDDEN_S = 0.04, 0.006      # from the untouched song into its bands, and back; the second where all of it is there at once
 BOTH = 0.18                         # so much quieter where both are full: two songs are louder than one
 SKIP_S = 0.35                       # "Next": how long the one song goes over into the other
 TRIM_S = 1.5                        # a loudness that is known late is reached within this
@@ -60,6 +61,17 @@ class _Deck:
         self.decoder = decoder(song.path, rate, at).start()
         self.stretch = Stretcher(rate, at, tempo)
         self.trim = 10 ** (song.trim / 20)
+        self._recent: deque[np.ndarray] = deque()   # the last two seconds, for an echo
+        self._kept = 0
+
+    def remember(self, sound: np.ndarray):
+        self._recent.append(sound)
+        self._kept += len(sound)
+        while self._kept - len(self._recent[0]) > RECENT_S * self.rate:
+            self._kept -= len(self._recent.popleft())
+
+    def recent(self) -> np.ndarray:
+        return np.concatenate(self._recent) if self._recent else np.zeros((1, 2), np.float32)
 
     @property
     def at(self) -> float:
@@ -94,21 +106,34 @@ class _Deck:
         return sound * ramp
 
 
-class _Bass:
-    """Takes a song apart into its bass and the rest (Linkwitz-Riley, 4th order: together they are the song, a little delayed)."""
+class _Voice:
+    """One song during a mix: its bands, its filter and its loudness follow the curves of the preset (``recipes.Part``)."""
 
-    def __init__(self, rate: int):
-        from scipy.signal import butter, sosfilt
-        self._filter = sosfilt
-        self._sections = [np.concatenate([one, one]) for one in (butter(2, BASS_HZ, kind, fs=rate, output='sos') for kind in ('lowpass', 'highpass'))]
-        self._memory = [np.zeros((2, 2, 2)), np.zeros((2, 2, 2))]
+    def __init__(self, rate: int, part: Part):
+        self.part = part
+        self._split = None if (part.low, part.mid, part.high) == (ONE, ONE, ONE) else Split(rate, BASS_HZ, HIGH_HZ)
+        self._sweep = None if part.filter == NOTHING else Sweep(rate, part.filter[0][1])
 
-    def split(self, sound: np.ndarray) -> list[np.ndarray]:
-        parts = []
-        for number, sections in enumerate(self._sections):
-            part, self._memory[number] = self._filter(sections, sound, axis=0, zi=self._memory[number])
-            parts.append(part)
-        return parts
+    def shaped(self, sound: np.ndarray, places: np.ndarray, quieter) -> np.ndarray:
+        """``quieter``: a factor for all but the bass, where both songs are full."""
+        part = self.part
+        if self._split is not None:
+            low, mid, high = self._split.parts(sound)
+            sound = low * _loud(part.low, places) + (mid * _loud(part.mid, places) + high * _loud(part.high, places)) * quieter
+        else:
+            sound = sound * quieter
+        if self._sweep is not None:
+            sound = np.concatenate([self._sweep.step(sound[start:start + SMALL], value(part.filter, float(places[min(start + SMALL, len(places)) - 1])))
+                                    for start in range(0, len(sound), SMALL)])
+        return sound * _loud(part.level, places)
+
+
+def _loud(points, places: np.ndarray):
+    """The curve as a factor for every sample: equal power, so half and half is as loud as one."""
+    if len(points) == 1:
+        return points[0][1]
+    at, values = zip(*points)
+    return np.sin(np.interp(places, at, values) * (math.pi / 2))[:, None]
 
 
 def _ramp(places: np.ndarray, begin: float, end: float) -> np.ndarray:
@@ -129,7 +154,10 @@ class MixStream:
         self._coming: _Deck | None = None           # its deck, once it is needed
         self._mix: plan.Mix | None = None           # the change that is going on …
         self._mixed = 0                             # … and how many frames of it were made
-        self._bass: tuple[_Bass, _Bass] | None = None
+        self._recipe: Recipe | None = None          # what its preset does …
+        self._hurry: int | None = None              # frames made since "Next" was pressed during a mix
+        self._voices: tuple[_Voice, _Voice] | None = None           # … to the song that goes, and to the one that comes
+        self._echo: np.ndarray | None = None        # the beat that repeats
         self._leaving: list[threading.Thread] = []
         self._tone = Tone(rate)
         self._tone.knobs = knobs
@@ -167,7 +195,7 @@ class MixStream:
         """Into the next song now, from its beginning, without a mix."""
         with self._lock:
             if self._mix is not None:
-                self._mixed = max(self._mixed, int((self._mix.seconds - SKIP_S) * self.rate))
+                self._hurry = self._hurry or 0          # out of the middle of it into the next song
             elif self._next is not None and self._deck is not None:
                 song, mix = self._next
                 self.set_next(song, plan.Mix(plan.FADE, self._deck.at, mix.in_at if mix is not None else 0.0, SKIP_S))
@@ -288,6 +316,7 @@ class MixStream:
         sound, over = deck.take(frames)
         self._made += len(sound)
         sound = deck.level(sound)
+        deck.remember(sound)
         if over and not len(sound):
             self._follow()
             return nothing
@@ -298,10 +327,28 @@ class MixStream:
             self._coming = _Deck(song, mix.in_at if mix is not None else 0.0, self.rate, self._make, mix.speed if mix is not None else lambda at: 1.0)
 
     def _begin(self, mix: plan.Mix):
-        self._mix, self._mixed = mix, 0
         speed = self._deck.speed
+        if mix.pace and abs(speed / mix.pace - 1) > 1e-6:       # this song was still gliding to its own speed when it was planned: the next one goes along
+            mix = replace(mix, tempo=mix.tempo * speed / mix.pace, seconds=mix.seconds * mix.pace / speed, pace=speed)
+            self._coming.stretch.tempo = mix.speed
+        self._mix, self._mixed, self._hurry = mix, 0, None
         self._deck.stretch.tempo = lambda at: speed         # it does not change any more, so the beats stay together
-        self._bass = (_Bass(self.rate), _Bass(self.rate)) if mix.kind == plan.BLEND and mix.on_beat else None
+        self._recipe = made = recipe(mix.kind if mix.on_beat or mix.kind == ECHO else FADE, mix.beats, mix.seconds)
+        self._voices = _Voice(self.rate, made.goes), _Voice(self.rate, made.comes)
+        self._echo = self._last_beat(mix) if made.echo else None
+
+    def _last_beat(self, mix: plan.Mix) -> np.ndarray:
+        """What was heard last of the song that goes, one beat long, without its bass and with soft ends, so it can repeat."""
+        recent = self._deck.recent()
+        frames = max(1, min(round(mix.seconds / max(1, mix.beats) * self.rate), len(recent)))
+        _low, mid, high = Split(self.rate, BASS_HZ, HIGH_HZ).parts(recent[-2 * frames:])
+        beat = (mid + high)[-frames:]
+        soft = min(int(SOFT_S * self.rate), frames // 4)
+        if soft:
+            ramp = np.linspace(0, 1, soft)[:, None]
+            beat[:soft] *= ramp
+            beat[-soft:] *= ramp[::-1]
+        return beat
 
     def _mix_sound(self, frames: int) -> np.ndarray:
         mix, one, other = self._mix, self._deck, self._coming
@@ -310,33 +357,52 @@ class MixStream:
         if not (one.ready(frames) and other.ready(frames)):         # a slow drive: both wait, or their beats would come apart
             return np.zeros((0, 2), np.float32)
         share = self._mixed / total
-        heard, second = (one, other) if share < 0.5 else (other, one)
+        heard, second = (one, other) if share < 0.5 and self._hurry is None else (other, one)
         self._note(Place(heard.song.key, heard.at, heard.speed, second.song.key, second.at, share))
         (incoming, _over), (outgoing, _over) = other.take(frames), one.take(frames)
         size = max(len(incoming), len(outgoing))
         incoming, outgoing = _filled(other.level(incoming), size), _filled(one.level(outgoing), size)
         places = (self._mixed + np.arange(size)) / total
+        dry = outgoing
+        if self._echo is not None:
+            outgoing = self._echoes(size)
         self._mixed += size
         self._made += size
         sound = self._lay_over(places, outgoing, incoming)
-        if self._mixed >= total or not size:
+        if self._echo is not None and places[0] * mix.seconds < SOFT_S:         # the song itself ends softly under its echo
+            sound = (sound + dry * (1 - _ramp(places, 0.0, SOFT_S / mix.seconds))).astype(np.float32)
+        done = self._mixed >= total or not size
+        if self._hurry is not None:
+            share = np.clip((self._hurry + np.arange(1, size + 1)) / (SKIP_S * self.rate), 0, 1)[:, None]
+            sound = (sound * (1 - share) + incoming * share).astype(np.float32)
+            self._hurry += size
+            done = done or self._hurry >= SKIP_S * self.rate
+        if done:
             self._let_go(one)
-            self._deck, self._coming, self._mix, self._next, self._bass = other, None, None, None, None
+            self._deck, self._coming, self._mix, self._next, self._voices, self._echo = other, None, None, None, None, None
         return sound
 
+    def _echoes(self, size: int) -> np.ndarray:
+        """The last beat again and again, each time fainter."""
+        beat, at = self._echo, self._mixed + np.arange(size)
+        return beat[at % len(beat)] * (ECHOES ** (at // len(beat) + 1))[:, None]
+
     def _lay_over(self, places: np.ndarray, outgoing: np.ndarray, incoming: np.ndarray) -> np.ndarray:
-        if self._bass is None:
-            turn = places[:, None] * (math.pi / 2)
-            return (outgoing * np.cos(turn) + incoming * np.sin(turn)).astype(np.float32)
-        # a blend: the next song comes in without its bass, in the middle the basses change over, then the first one goes
-        swap, ease = min(0.1, SWAP_S / self._mix.seconds / 2), min(0.1, EASE_S / self._mix.seconds)
-        (low_out, rest_out), (low_in, rest_in) = self._bass[0].split(outgoing), self._bass[1].split(incoming)
-        bass = _ramp(places, 0.5 - swap, 0.5 + swap)
-        comes, goes = np.sin(_ramp(places, 0.0, 0.5) * (math.pi / 2)), np.cos(_ramp(places, 0.5, 1.0) * (math.pi / 2))
-        sound = low_out * (1 - bass) + low_in * bass + (rest_out * goes + rest_in * comes) * (1 - BOTH * comes * goes)
-        apart = _ramp(places, 0.0, ease) * (1 - _ramp(places, 1.0 - ease, 1.0))     # from the untouched song into its parts, and back
-        if apart[0, 0] < 1 or apart[-1, 0] < 1:
-            sound = sound * apart + (outgoing if places[0] < 0.5 else incoming) * (1 - apart)
+        made, (goes, comes) = self._recipe, self._voices
+        if goes.part.plain and comes.part.plain:
+            return (goes.shaped(outgoing, places, 1) + comes.shaped(incoming, places, 1)).astype(np.float32)
+        together = _loud(goes.part.mid, places) * _loud(goes.part.level, places) * _loud(comes.part.mid, places) * _loud(comes.part.level, places)
+        quieter = 1 if made.echo else 1 - BOTH * together
+        sound = goes.shaped(outgoing, places, quieter) + comes.shaped(incoming, places, quieter)
+        # from the untouched song into its bands, and at the end back to the other one, which is untouched again
+        ease = min(0.1, EASE_S / self._mix.seconds)
+        back = min(0.1, SUDDEN_S / self._mix.seconds) if made.sudden else ease
+        if places[0] < ease and not made.echo:
+            share = _ramp(places, 0.0, ease)
+            sound = sound * share + outgoing * (1 - share)
+        if places[-1] > 1 - back:
+            share = _ramp(places, 1 - back, 1.0)
+            sound = sound * (1 - share) + incoming * share
         return sound.astype(np.float32)
 
     def _follow(self):

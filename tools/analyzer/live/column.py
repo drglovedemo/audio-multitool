@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 GAP = 12                        # px between the two
-SONG_LEAST = 128                # px the song's panel needs to be of use (it scrolls)
+SONG_LEAST = 90                # px the song's panel needs to be of use (it scrolls)
 
 
 class Column(QWidget):

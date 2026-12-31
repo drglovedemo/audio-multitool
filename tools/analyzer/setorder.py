@@ -1,13 +1,14 @@
 """The order of a DJ set: how well one song goes into the next, and the best order for all of them. No window code here.
 
 What decides, in this order: as few hard changes as possible (keys that clash, a jump in tempo), then small steps in key and
-tempo, then slow to fast over the whole set. Half and double speed count as the same speed (87 and 174), as in
-``logic.mixes``. The same songs always give the same order, whatever order they came in.
+tempo, then what the set does as a whole (its shape: slow to fast, energy in waves, …). Half and double speed count as the
+same speed (87 and 174), as in ``logic.mixes``. The same songs always give the same order, whatever order they came in.
 """
 from __future__ import annotations
 
 import math
 import random
+import re
 from collections import deque
 from dataclasses import dataclass
 
@@ -32,10 +33,17 @@ SPEED_COST = 3.0            # into half or double speed: it fits, but not back a
 OUT_OF_PLACE = 90.0         # a song away from "slow to fast", per doubling of the speed
 
 # What the set does as a whole (its shape)
-SLOW_TO_FAST, RISING, PEAK = 'tempo', 'rising', 'peak'      # by speed; by energy; energy up to a peak, then down again
-SHAPES = (SLOW_TO_FAST, RISING, PEAK)
+SLOW_TO_FAST, FAST_TO_SLOW = 'tempo', 'falling_tempo'
+SMOOTH, KEYS, ARTISTS = 'smooth', 'keys', 'artists'         # only the changes count; round the wheel; no artist twice in a row
+RISING, PEAK, WAVES, ENDS = 'rising', 'peak', 'waves', 'ends'       # energy: up; up to a peak, then down; up and down; high, calm, high
+GROUPS = {'speed': (SLOW_TO_FAST, FAST_TO_SLOW), 'mix': (SMOOTH, KEYS, ARTISTS), 'energy': (RISING, PEAK, WAVES, ENDS)}     # for a menu
+SHAPES = GROUPS['speed'] + GROUPS['mix'] + GROUPS['energy']
 OUT_OF_SHAPE = 34.0         # a song away from the energy its place should have, over the set's whole range
 PEAK_AT, PEAK_END = 0.75, 0.35      # where in the set the peak is, and how much energy is left at the end
+WAVE_SONGS, WAVES_DRAWN = 6, 3      # songs in one wave, about; waves in the small drawing
+WHEEL_COST = {'up': 0.0, TWIN: 3.0, SAME: 5.0, 'down': 8.0}         # KEYS, on top of cost(): what is not one step up
+WHEEL_STEPS = 6             # in the small drawing
+SAME_ARTIST = 50.0          # ARTISTS, on top of cost(): nearly as bad as a hard change, worse than anything else
 
 NEIGHBOURS = 14             # the search tries a song beside the ones it goes with best
 LONGEST_PIECE = 3           # songs moved together
@@ -106,6 +114,12 @@ def cost(one, other) -> float:
             + (SPEED_COST if step.speed != 1 else 0.0))
 
 
+def _wheel_cost(one, other) -> float:
+    """The same for KEYS: one step up the wheel is the cheapest."""
+    step = change(one, other)
+    return cost(one, other) + WHEEL_COST.get(('up' if step.steps > 0 else 'down') if step.keys == STEP else step.keys, 0.0)
+
+
 def changes(songs) -> list[Change]:
     """Every change of a set, one fewer than its songs."""
     return [change(one, other) for one, other in zip(songs, songs[1:])]
@@ -127,31 +141,69 @@ def suggest(before, after, songs) -> list[int]:
     return sorted((n for n, song in enumerate(songs) if logic.can_mix(song)), key=lambda n: (worth(songs[n]), n))
 
 
-def propose(songs, fixed=(), shape: str = SLOW_TO_FAST) -> list[int]:
+def curve(shape: str, count: int = 24) -> list[float] | None:
+    """The outline of a shape for a small drawing: ``count`` heights from 0 to 1. None where there is none to show (SMOOTH, ARTISTS)."""
+    if shape in (SMOOTH, ARTISTS):
+        return None
+    return [_height(shape, n / max(1, count - 1), WAVES_DRAWN) for n in range(count)]
+
+
+def _height(shape: str, at: float, waves: int) -> float:
+    """How high (0 … 1) a shape is at this part of the set (0: its first song, 1: its last)."""
+    if shape in (FAST_TO_SLOW, ENDS):
+        return 1 - at if shape == FAST_TO_SLOW else abs(1 - 2 * at)
+    if shape == PEAK:
+        return at / PEAK_AT if at <= PEAK_AT else 1 - (at - PEAK_AT) / (1 - PEAK_AT) * (1 - PEAK_END)
+    if shape == WAVES:
+        return 1 - abs(1 - 2 * (at * waves % 1))
+    if shape == KEYS:           # stairs
+        return min(WHEEL_STEPS - 1, int(at * WHEEL_STEPS)) / (WHEEL_STEPS - 1)
+    return at
+
+
+_GUESTS = re.compile(r'[\s(\[]+(?:feat|ft|featuring|with)\b.*', re.IGNORECASE)
+_BETWEEN = re.compile(r'\s*[&,;/+×]\s*|\s+(?:x|vs\.?|and|y)\s+', re.IGNORECASE)
+
+
+def main_artists(artist: str | None) -> frozenset[str]:
+    """Who a song is by, without its guests: "A & B feat. C" is a and b. Nobody for an empty one."""
+    return frozenset(' '.join(name.split()).casefold() for name in _BETWEEN.split(_GUESTS.sub('', artist or '')) if name.strip())
+
+
+def propose(songs, fixed=(), shape: str = SLOW_TO_FAST, artists=None) -> list[int]:
     """The best order found for ``songs`` (Results as shown), as their numbers. Songs at the places ``fixed`` stay there,
     and so do songs without a BPM or key: only somebody who knows them can say where they go. ``shape``: one of SHAPES; those
-    with energy fall back to SLOW_TO_FAST where fewer than two songs have one."""
+    with energy fall back to SLOW_TO_FAST where fewer than two songs have one. ``artists``: of each song, for ARTISTS ('' or
+    None: not known, so never the same as another)."""
     stay = set(fixed) | {n for n, song in enumerate(songs) if not logic.can_mix(song)}
     free = [n for n in range(len(songs)) if n not in stay]
     if len(free) < 2:
         return list(range(len(songs)))
-    return _Search(songs, stay, free, shape).run()
+    return _Search(songs, stay, free, shape, artists).run()
 
 
 class _Search:
-    """Begins slow to fast, then keeps every move that makes the set better: two songs swapped, or up to three in a row
-    put elsewhere between two fixed songs. Then it shakes the best order and tries again, a set number of times."""
+    """Two tables say what an order costs: ``price`` for each change (from song, into song) and ``off`` for each song at each
+    place. A shape is no more than these two. Begins by speed, then keeps every move that makes the set better: two songs
+    swapped, or up to three in a row put elsewhere between two fixed songs. Then it shakes the best order and tries again, a
+    set number of times."""
 
-    def __init__(self, songs, stay: set[int], free: list[int], shape: str = SLOW_TO_FAST):
+    def __init__(self, songs, stay: set[int], free: list[int], shape: str = SLOW_TO_FAST, artists=None):
         self.size = len(songs)
         self.stay = stay
         self.places = free                          # the places that can change
-        self.price = self._prices(songs)
+        self.price = self._prices(songs, _wheel_cost if shape == KEYS else cost)
+        if shape == ARTISTS and artists:
+            self._keep_apart([main_artists(artist) for artist in artists])
         energies = sorted(songs[n].energy for n in range(self.size) if logic.can_mix(songs[n]) and songs[n].energy is not None)
-        by_energy = shape in (RISING, PEAK) and len(energies) > 1 and energies[-1] > energies[0]
-        self.off = self._out_of_shape(songs, energies, shape) if by_energy else self._out_of_place(songs)
+        if shape in GROUPS['mix']:
+            self.off = [[0.0] * self.size for _ in songs]
+        elif shape in GROUPS['energy'] and len(energies) > 1 and energies[-1] > energies[0]:
+            self.off = self._out_of_shape(songs, energies, shape)
+        else:
+            self.off = self._out_of_place(songs, falling=shape == FAST_TO_SLOW)
         by_speed = sorted(free, key=lambda n: (songs[n].bpm, logic.camelot_order(songs[n].camelot),
-                                               str(songs[n].path).casefold(), str(songs[n].path)))
+                                               str(songs[n].path).casefold(), str(songs[n].path)), reverse=shape == FAST_TO_SLOW)
         self.order = list(range(self.size))
         for place, song in zip(free, by_speed):
             self.order[place] = song
@@ -167,19 +219,28 @@ class _Search:
                 begin = place + 1
 
     @staticmethod
-    def _prices(songs) -> list[list[float]]:
-        """cost() of every pair; songs with the same speed and key are worked out once."""
+    def _prices(songs, cost) -> list[list[float]]:
+        """What every pair costs; songs with the same speed and key are worked out once."""
         kinds = {}
         kind = [kinds.setdefault((song.bpm, song.camelot), n) for n, song in enumerate(songs)]
         known = {(a, b): cost(songs[a], songs[b]) for a in kinds.values() for b in kinds.values()}
         return [[known[a, b] for b in kind] for a in kind]
 
-    def _out_of_place(self, songs) -> list[list[float]]:
-        """What each song costs at each place: its distance from the speed that "slow to fast" would have there. A song
-        may count at half or double speed too, where the set has such speeds."""
+    def _keep_apart(self, artists):
+        """Two songs by the same artist cost more side by side."""
+        for row, one in zip(self.price, artists):
+            for n, other in enumerate(artists):
+                if one & other:
+                    row[n] += SAME_ARTIST
+
+    def _out_of_place(self, songs, falling: bool = False) -> list[list[float]]:
+        """What each song costs at each place: its distance from the speed that "slow to fast" (``falling``: fast to slow)
+        would have there. A song may count at half or double speed too, where the set has such speeds."""
         speeds = sorted(songs[n].bpm for n in range(self.size) if logic.can_mix(songs[n]))
         low, high = speeds[0], speeds[-1]
         wanted = [math.log2(speeds[round(place * (len(speeds) - 1) / max(1, self.size - 1))]) for place in range(self.size)]
+        if falling:
+            wanted.reverse()
         table = []
         for song in songs:
             if not logic.can_mix(song):
@@ -192,12 +253,9 @@ class _Search:
 
     def _out_of_shape(self, songs, energies: list[float], shape: str) -> list[list[float]]:
         """The same for a shape made of energy. A song whose energy is not known may stand anywhere."""
-        def share(place: int) -> float:         # how far up the set's energies this place should be
-            at = place / max(1, self.size - 1)
-            if shape == RISING:
-                return at
-            return at / PEAK_AT if at <= PEAK_AT else 1 - (at - PEAK_AT) / (1 - PEAK_AT) * (1 - PEAK_END)
-        wanted = [energies[round(share(place) * (len(energies) - 1))] for place in range(self.size)]
+        waves = max(1, round((self.size - 1) / WAVE_SONGS))
+        # how far up the set's energies each place should be
+        wanted = [energies[round(_height(shape, place / max(1, self.size - 1), waves) * (len(energies) - 1))] for place in range(self.size)]
         span = energies[-1] - energies[0]
         return [[0.0] * self.size if song.energy is None or not logic.can_mix(song) else
                 [OUT_OF_SHAPE * abs(song.energy - goal) / span for goal in wanted] for song in songs]

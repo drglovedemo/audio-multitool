@@ -13,6 +13,7 @@ from core import icons, rowdrag, skins, theme
 from core.folders import songs_text
 
 from . import logic, setorder, texts
+from .live.knobs import How
 
 SONG_ROLE = Qt.ItemDataRole.UserRole + 30
 CARD, LINK = 34, 24             # px: a song, and the way into the next one
@@ -35,6 +36,11 @@ def why_aside(song) -> str:
         return texts.ASIDE_WHY[song.why]
     bpm, key = song.found.bpm is None, not song.found.camelot
     return texts.ASIDE_WHY['both' if bpm and key else 'bpm' if bpm else 'key']
+
+
+def how_words(how: How) -> str:
+    """"Bass swap · 32"; without what the app chooses."""
+    return texts.MIX_KINDS[how.kind] + (f' · {how.beats}' if how.beats else '')
 
 
 def change_words(change) -> str:
@@ -101,7 +107,7 @@ class SetRows(QTreeWidget):
     speed_chosen = Signal(int, float)       # song id, BPM
     moved = Signal(list, int)               # song ids, before which place
     listen_wanted = Signal(int)             # to the change after song number …
-    how_wanted = Signal(int, QPoint)        # … how it goes into the next one is to be chosen, at this place on the screen
+    how_wanted = Signal(int)                # … how it goes into the next one is to be chosen
 
     def __init__(self):
         super().__init__()
@@ -121,7 +127,10 @@ class SetRows(QTreeWidget):
         self.viewport().setAutoFillBackground(False)
         self.placed = 0                             # how many rows are the set's songs
         self.changes: list[setorder.Change] = []
-        self.kinds: list[str] = []                  # how each song goes into the next one ('': the app chooses)
+        self.kinds: list[How] = []                  # how each song goes into the next one
+        self._measured = '', 0
+        self.gap_song: int | None = None            # under this song's link there is room for the card of its transition …
+        self.gap_height = 0                         # … so high
         self.pointed: tuple[int, int] | None = None     # (song id, 0 or 1): the speed under the mouse
         self.heard: int | None = None           # the change that is played now …
         self.near: int | None = None            # … and the one under the mouse: a click on its key plays it
@@ -134,7 +143,7 @@ class SetRows(QTreeWidget):
         """Show the set as it is now. The selection, the current row and the place in the list stay."""
         chosen, current = set(self.selected_ids()), self.current_id()
         place = self.verticalScrollBar().value()
-        self.placed, self.changes, self.kinds = len(songs), list(changes), list(kinds)
+        self.placed, self.changes, self.kinds = len(songs), list(changes), [How(*kind) for kind in kinds]
         quiet = self.blockSignals(True)
         self.setUpdatesEnabled(False)
         self.clear()
@@ -162,15 +171,13 @@ class SetRows(QTreeWidget):
         self.itemSelectionChanged.emit()
         self.viewport().update()
 
-    @staticmethod
-    def _row(song, number: int, change, playing: bool = False) -> QTreeWidgetItem:
+    def _row(self, song, number: int, change, playing: bool = False) -> QTreeWidgetItem:
         """``number``: its place in the set, 0 for one that is not placed."""
         row = QTreeWidgetItem()
-        SetRows._describe(row, song, number, change, playing)
+        self._describe(row, song, number, change, playing)
         return row
 
-    @staticmethod
-    def _describe(row: QTreeWidgetItem, song, number: int, change, playing: bool):
+    def _describe(self, row: QTreeWidgetItem, song, number: int, change, playing: bool):
         """The row's text is what a screen reader says."""
         result = song.result
         name = f'{song.name} – {song.artist}' if song.artist else song.name
@@ -180,7 +187,7 @@ class SetRows(QTreeWidget):
                  *([texts.ROW_INTO.format(change=change_words(change))] if change else [] if number else [why_aside(song)])]
         row.setText(0, '. '.join(words))
         row.setData(0, SONG_ROLE, song)
-        row.setSizeHint(0, QSize(0, CARD + (LINK if change else GAP)))
+        row.setSizeHint(0, QSize(0, CARD + (LINK if change else GAP) + self._gap(song)))
         tip = [texts.SET_GONE_TIP.format(path=song.path) if song.missing else f'{name}\n{song.path}', energy]
         if song.pinned:
             tip.append(texts.SET_PINNED_TIP)
@@ -214,6 +221,45 @@ class SetRows(QTreeWidget):
         if now is not None and follows and not self.drag.dragging:
             self.scrollToItem(now, QAbstractItemView.ScrollHint.PositionAtCenter)
         self.viewport().update()
+
+    # ----- the room for the card of one transition -----
+    def _gap(self, song) -> int:
+        return self.gap_height if song is not None and song.id == self.gap_song else 0
+
+    def set_gap(self, song_id: int | None, height: int):
+        """Room under this song's link; None: none."""
+        if (song_id, height) == (self.gap_song, self.gap_height):
+            return
+        changed = {self.gap_song, song_id}
+        self.gap_song, self.gap_height = song_id, height if song_id is not None else 0
+        for number in range(self.topLevelItemCount()):
+            item = self.topLevelItem(number)
+            song = item.data(0, SONG_ROLE)
+            if song is not None and song.id in changed:
+                item.setSizeHint(0, QSize(0, CARD + (LINK if number < len(self.changes) else GAP) + self._gap(song)))
+        self.doItemsLayout()
+        self.viewport().update()
+
+    def gap_number(self) -> int | None:
+        item = self.row_of(self.gap_song) if self.gap_song is not None else None
+        return self.indexOfTopLevelItem(item) if item is not None else None
+
+    def gap_rect(self) -> QRect:
+        """That room in the viewport (its width also while there is none)."""
+        number, left = self.gap_number(), LINE_AT + 11
+        top = self.link(number).bottom() + 1 if number is not None else 0
+        return QRect(left, top, self.viewport().width() - left - 1, max(0, self.gap_height - GAP))
+
+    def gap_scroll(self) -> int:
+        """Where the list has to stand for the room, with the songs around it, to be in sight as well as can be."""
+        number = self.gap_number()
+        if number is None:
+            return self.verticalScrollBar().value()
+        row, here, high = self.visualItemRect(self.topLevelItem(number)), self.verticalScrollBar().value(), self.viewport().height()
+        top, bottom = row.top() + here, row.bottom() + here + CARD
+        if bottom - top >= high or top < here:
+            return top
+        return max(here, bottom - high)
 
     # ----- reading -----
     def selected_ids(self) -> list[int]:
@@ -265,10 +311,17 @@ class SetRows(QTreeWidget):
         wide = max(self._wide(words, small(self.font())) for words in (texts.LISTEN, texts.LISTEN_STOP)) + 13 + 5 + 14
         return QRect(right - wide, link.top() + 2, wide, LINK - 4)
 
+    def _how_wide(self) -> int:
+        """px of the longest of those words (asked for by every link that is drawn: measured once for each font)."""
+        font = heavy(small(self.font()))
+        if self._measured[0] != font.key():
+            self._measured = font.key(), max(self._wide(how_words(How(kind, 64 if kind else 0)), font) for kind in texts.MIX_KINDS)
+        return self._measured[1]
+
     def how_place(self, number: int) -> QRect:
         """At the end of a link: how the change is made ("Auto", "Blend" …); no wider than nothing where there is no room."""
         link = self.link(number)
-        wide = 0 if self._narrow() or not self.kinds else max(self._wide(words, heavy(small(self.font()))) for words in texts.MIX_KINDS.values()) + 5 + ARROW + 12
+        wide = 0 if self._narrow() or not self.kinds else self._how_wide() + 5 + ARROW + 12
         return QRect(link.right() - wide + 1, link.top() + 2, wide, LINK - 4)
 
     def _narrow(self) -> bool:
@@ -329,7 +382,7 @@ class SetRows(QTreeWidget):
                 return
             if (how := self._how_at(at)) is not None:
                 event.accept()
-                self.how_wanted.emit(how, self.viewport().mapToGlobal(self.how_place(how).bottomLeft()))
+                self.how_wanted.emit(how)
                 return
             if (sign := self._sign_at(at)) is not None:
                 event.accept()
@@ -364,7 +417,7 @@ class SetRows(QTreeWidget):
             number = self.change_at(event.pos())
             if (how := self._how_at(event.pos())) is not None:
                 kind = self.kinds[how]
-                QToolTip.showText(event.globalPos(), f'{texts.MIX_NAME}: {texts.MIX_KINDS[kind]}\n{texts.MIX_TIPS[kind]}', self)
+                QToolTip.showText(event.globalPos(), f'{texts.MIX_NAME}: {how_words(kind)}\n{texts.MIX_TIPS[kind.kind]}', self)
                 return True
             if number is not None:
                 QToolTip.showText(event.globalPos(), change_words(self.changes[number]), self)
@@ -475,7 +528,7 @@ class SetRows(QTreeWidget):
         if hard:                                    # broken: also without its colour
             pen.setDashPattern([2, 2])
         painter.setPen(pen)
-        painter.drawLine(QPointF(LINE_AT, link.top()), QPointF(LINE_AT, link.bottom() + 1))
+        painter.drawLine(QPointF(LINE_AT, link.top()), QPointF(LINE_AT, link.bottom() + 1 + self._gap(self.topLevelItem(number).data(0, SONG_ROLE))))
         heard, near, key = number == self.heard, number == self.near, self.key_place(number)
         shows_key = heard or near or hard
         how = self.how_place(number)
@@ -498,10 +551,11 @@ class SetRows(QTreeWidget):
             painter.setPen(QPen(QColor(palette['border']), 1))
             painter.setBrush(QColor(palette['panel_hover']))
             painter.drawRoundedRect(QRectF(place).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS_SMALL, theme.RADIUS_SMALL)
-        ink, font = 'text' if under else 'list_text' if kind else 'list_dim', small(self.font())
+        chosen, open_now = kind != How(), self.gap_song is not None and number == self.gap_number()
+        ink, font = 'text' if under else 'list_text' if chosen or open_now else 'list_dim', small(self.font())
         words = QRectF(place).adjusted(6, 0, -6 - ARROW - 4, 0)
-        self._words(painter, words, texts.MIX_KINDS[kind], ink, heavy(font) if kind else font, right=True)
-        painter.drawPixmap(QPointF(place.right() - 6 - ARROW + 1, round(place.center().y() - ARROW / 2 + 1)), icons.line_icon('chevron_down', palette[ink], ARROW))
+        self._words(painter, words, how_words(kind), ink, heavy(font) if chosen else font, right=True)
+        painter.drawPixmap(QPointF(place.right() - 6 - ARROW + 1, round(place.center().y() - ARROW / 2 + 1)), icons.line_icon('chevron_up' if open_now else 'chevron_down', palette[ink], ARROW))
 
 
 class _Drag(rowdrag.RowDrag):

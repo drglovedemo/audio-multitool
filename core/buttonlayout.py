@@ -405,6 +405,9 @@ class ButtonLayout(QObject):
         choices.menuAction().setToolTip(box.toolTip())
         group = QActionGroup(choices)
         for index in range(box.count()):
+            if not box.itemText(index):             # the line between two groups
+                choices.addSeparator()
+                continue
             action = QAction(box.itemText(index).replace('&', '&&'), group, checkable=True)
             action.setChecked(index == box.currentIndex())
             action.triggered.connect(lambda _checked=False, i=index: box.setCurrentIndex(i))

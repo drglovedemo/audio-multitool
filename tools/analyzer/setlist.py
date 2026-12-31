@@ -11,8 +11,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import logic, setorder
+from .live.knobs import How
 
 MOST_UNDOS = 50
+NOT_CHOSEN = '', '', 0
 FASTER_BELOW = 100          # an unsure BPM with no second guess: below this the double is offered, else the half
 _numbers = itertools.count(1)
 
@@ -29,7 +31,7 @@ class SetSong:
     decided: bool = False           # its unsure BPM was looked at
     pinned: bool = False            # "Order again" leaves it at its place
     missing: bool = False           # its file was not there when it was last looked for
-    into: tuple[str, str] = ('', '')        # (how it goes into the next song: ``live.plan.KINDS``, the path of that song)
+    into: tuple[str, str, int] = NOT_CHOSEN     # (how it goes into the next song: a preset, the path of that song, how many beats)
     why: str = ''                   # not analyzed yet ('not_done') or not readable ('failed')
     id: int = 0
 
@@ -210,16 +212,17 @@ class SetList:
         times = min((0.5, 1, 2), key=lambda times: abs(one.found.bpm * times - bpm))
         return self._replace('speed', [number], times=times, decided=True)
 
-    def how(self, one: SetSong, other: SetSong) -> str:
-        """How ``one`` goes into ``other`` ('': the app chooses). What was chosen counts only for these two."""
-        return one.into[0] if one.into[1] == str(other.path) else ''
+    def how(self, one: SetSong, other: SetSong) -> How:
+        """How ``one`` goes into ``other``. What was chosen counts only for these two."""
+        return How(one.into[0], one.into[2]) if one.into[1] == str(other.path) else How()
 
-    def set_how(self, number: int, kind: str) -> bool:
+    def set_how(self, number: int, how: How) -> bool:
         """How this song goes into the one after it."""
+        how = How(*how)
         place = self.place(number)
-        if place is None or place + 1 >= len(self.songs) or self.how(*self.songs[place:place + 2]) == kind:
+        if place is None or place + 1 >= len(self.songs) or self.how(*self.songs[place:place + 2]) == how:
             return False
-        return self._replace('mix', [number], into=(kind, str(self.songs[place + 1].path)) if kind else ('', ''))
+        return self._replace('mix', [number], into=(how.kind, str(self.songs[place + 1].path), how.beats) if how != How() else NOT_CHOSEN)
 
     def swap(self, number: int, other: SetSong) -> bool:
         """``other`` takes this song's place. In the set already: the two change places; else this one goes out."""
@@ -298,8 +301,10 @@ class SetList:
 
 
 def propose(songs, shape: str = setorder.SLOW_TO_FAST) -> list[int]:
-    """The best order for these songs of a set (slow for a long one: in the background). Pinned ones stay."""
-    return setorder.propose([one.result for one in songs], [n for n, one in enumerate(songs) if one.pinned], shape)
+    """The best order for these songs of a set (slow for a long one: in the background). Pinned ones stay. ``shape``: one of
+    ``setorder.SHAPES``."""
+    return setorder.propose([one.result for one in songs], [n for n, one in enumerate(songs) if one.pinned], shape,
+                            [one.artist for one in songs])
 
 
 def _cost(results, places) -> float:

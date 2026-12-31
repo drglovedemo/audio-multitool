@@ -15,7 +15,7 @@ from core import proc, settings
 from core.errors import Cancelled, MultitoolError
 
 from .. import logic, texts
-from .knobs import AUTO, FADE, Knobs
+from .knobs import FADE, How, Knobs
 
 if TYPE_CHECKING:
     from . import heard, mixer, plan
@@ -46,14 +46,17 @@ class SetPlayer(QObject):
         self.ctx, self._output = ctx, output
         self.audio = None
         self.songs: tuple = ()
-        self.how = lambda one, other: AUTO     # (what was chosen for the change between two songs)
+        self.how = lambda one, other: How()     # (what was chosen for the change between two songs)
         self.state = STOPPED
         self.current: int | None = None             # the id of the song that is heard …
         self.mix: plan.Mix | None = None            # … and how it goes into the next one, once that is planned
         self._mix_for: tuple[int, int] | None = None
         self.stream: mixer.MixStream | None = None
         self._cue: tuple[mixer.Song, float] | None = None
-        self._planned: tuple[mixer.Song, plan.Mix | None] | None = None     # given to the stream as soon as it takes it
+        self._planned: tuple[mixer.Song, plan.Mix | None] | None = None     # what follows; the stream gets it as soon as it takes it …
+        self._given: tuple | None = None            # … (which stream got which plan)
+        self._pair: tuple = (None, None)            # the two songs the plan is about
+        self._studied: set[str] = set()             # the paths of the songs the card is about
         self._bad: set[int] = set()                 # the ids of songs that could not be played
         self._known: dict[str, heard.Heard] = {}
         self._knobs = Knobs()
@@ -108,15 +111,19 @@ class SetPlayer(QObject):
 
     def show_set(self, songs):
         """The set was changed: what is heard goes on, what follows may be another song."""
-        before = self.following
+        before = self._outlook()
         self.songs = tuple(songs)
         if self.number is not None:
             self._last_number, self._last_song = self.number, self.songs[self.number]
         if self.active:
-            after = self.following
-            if (before and before.id) != (after and after.id) or before is not None and before.result != after.result:
+            if before != self._outlook():
                 self.plan_again()
             self.changed.emit()
+
+    def _outlook(self) -> tuple:
+        """All that the next transition depends on."""
+        song, following = self.song, self.following
+        return (song and song.result, following and (following.id, following.result), self.how(song, following) if song and following else None)
 
     def plan_again(self):
         """How it goes on is decided anew: the set, or the kind of a change, is another one."""
@@ -179,7 +186,7 @@ class SetPlayer(QObject):
         song, following, stream = self.song, self.following, self.stream
         if following is None or stream is None or self._mixing() or self.state != PLAYING:
             return
-        one, other, kind = self._known.get(str(song.path)), self._known.get(str(following.path)), self.how(song, following)
+        one, other, how = self._known.get(str(song.path)), self._known.get(str(following.path)), self.how(song, following)
         if one is None or other is None:
             self.next()
             return
@@ -188,7 +195,7 @@ class SetPlayer(QObject):
         def work():
             from . import plan
             key, at, speed = stream.now
-            return plan.make(one, other, song.result, following.result, kind, now=at + LEAD_S * speed, speed=speed) if key == song.id else None
+            return plan.make(one, other, song.result, following.result, *how, now=at + LEAD_S * speed, speed=speed) if key == song.id else None
         self._in_background(work, lambda mix, error: self._take_plan(song, following, mix) if mix is not None else None)
 
     @property
@@ -207,6 +214,19 @@ class SetPlayer(QObject):
         if not isinstance(own, int) or isinstance(own, bool):
             own = settings.current().section('player', {'volume': 80})['volume']
         return max(0, min(100, own)) if isinstance(own, int) else 80
+
+    def study(self, one, other, how, answer):
+        """What can be chosen for the transition of these two songs of the set (they need not play): ``answer(plan.Look, what the app would make,
+        what ``how`` makes)``, all None when one of them cannot be read."""
+        self._studied = {str(one.path), str(other.path)}
+
+        def work():
+            from . import plan
+            from .tone import _ready
+            _ready()
+            songs = self._listen(one), self._listen(other), one.result, other.result
+            return plan.look(*songs), plan.make(*songs), plan.make(*songs, *how)
+        self._in_background(work, lambda found, _error: answer(*(found or (None, None, None))), always=True)
 
     def set_volume(self, volume: int):
         logic.save_options(set_volume=int(volume))
@@ -251,15 +271,15 @@ class SetPlayer(QObject):
         if not self._making_sound:
             self.pause()
 
-    def _in_background(self, work, answer):
-        """``work()`` on a thread, one after the other; then ``answer(result, error)`` here, unless something else was asked meanwhile."""
+    def _in_background(self, work, answer, always: bool = False):
+        """``work()`` on a thread, one after the other; then ``answer(result, error)`` here, unless something else was asked meanwhile (``always``: also then)."""
         asked, token = self._asked, self._token
 
         def run():
             result = error = None
             try:
                 with self._one_at_a_time:
-                    if asked == self._asked and not token.cancelled:
+                    if (always or asked == self._asked) and not token.cancelled:
                         result = work()
             except Cancelled:
                 return
@@ -270,7 +290,7 @@ class SetPlayer(QObject):
                 self.ctx.log(f'DJ set: {problem!r}')
             if not token.cancelled:
                 try:
-                    self._done.emit(lambda *found: answer(*found) if asked == self._asked else None, result, error)
+                    self._done.emit(lambda *found: answer(*found) if always or asked == self._asked else None, result, error)
                 except RuntimeError:                        # the window is gone
                     pass
         threading.Thread(target=run, name='set-player', daemon=True).start()
@@ -280,7 +300,7 @@ class SetPlayer(QObject):
         known = self._known.get(str(song.path))
         if known is None:
             known = self._known[str(song.path)] = heard.listen(song.path, cancel=self._token)
-            near = {str(one.path) for one in self.songs[max(0, (self.number or 0) - 2):(self.number or 0) + 4]} | {str(song.path)}
+            near = self._studied | {str(one.path) for one in self.songs[max(0, (self.number or 0) - 2):(self.number or 0) + 4]} | {str(song.path)}
             for path in [path for path in self._known if path not in near]:     # both ends of a song are 8 MB
                 del self._known[path]
         return known
@@ -307,6 +327,11 @@ class SetPlayer(QObject):
                 return
             self._start(song, known.begins, play)
         self._in_background(work, answer)
+
+    def _trim(self, song) -> float:
+        from . import plan
+        known = self._known.get(str(song.path))
+        return plan.trim_db(known) if known is not None else 0.0
 
     def _unplayable(self, song, error):
         self._bad.add(song.id)
@@ -366,6 +391,7 @@ class SetPlayer(QObject):
         """Listen to the next song and plan the change into it."""
         song, following = self.song, self.following
         self._asked += 1
+        self._pair = song, following
         if following is None:
             self._planned = (None, None)
             self._mix_for = None
@@ -374,12 +400,12 @@ class SetPlayer(QObject):
         from . import mixer
         self._planned = mixer.Song(following.id, following.path), None       # (if it is not ready in time: straight after this one)
         self._give_plan()
-        kind = self.how(song, following)
+        how = self.how(song, following)
 
         def work():
             from . import plan
             one, other = self._listen(song), self._listen(following)
-            return plan.make(one, other, song.result, following.result, kind)
+            return plan.make(one, other, song.result, following.result, *how)
 
         def answer(mix, error):
             if mix is None:
@@ -414,9 +440,15 @@ class SetPlayer(QObject):
 
     def _give_plan(self):
         stream = self.stream
-        if self._planned is not None and stream is not None and not stream.mixing and stream.now[0] == self.current:
-            (song, mix), self._planned = self._planned, None
-            stream.set_next(song, mix)
+        planned, given = self._planned, self._given
+        if planned is None or stream is None or stream.mixing or stream.now[0] != self.current or given is not None and given[0] is stream and given[1] is planned:
+            return
+        song, mix = planned
+        if mix is not None and (given is None or given[0] is not stream) and stream.now[1] > mix.out_at - 0.1:
+            self._prepare()                                 # another stream, begun behind the place of the mix: it is planned anew
+            return
+        self._given = stream, planned
+        stream.set_next(song, mix)
 
     def _follow(self):
         """Which song is heard now? And whatever waits for the stream."""
@@ -430,15 +462,30 @@ class SetPlayer(QObject):
         stream.failed.clear()
         self._give_plan()
         place = self.place()
-        if place is None or place.key == self.current or stream is not self.stream:
+        if place is None or stream is not self.stream:
+            return
+        if place.key == self.current:
+            self._remember_place(place)
             return
         song = next((one for one in self.songs if one.id == place.key), None)
+        if song is None:                                    # it was taken out of the set while it came in: it plays, and what stood after it follows
+            before = self.number
+            self._last_song = self._pair[1] if self._pair[1] is not None and self._pair[1].id == place.key else self._last_song
+            self._last_number = before + 1 if before is not None else self._last_number
         self.current = place.key
         if song is not None:
             self._last_song, self._last_number = song, self.number
+        self._remember_place(place)
         self.mix = self._mix_for = None
         self._prepare()
         self.changed.emit()
+
+    def _remember_place(self, place):
+        """Where the engine begins when it has to begin anew by itself (another sound output)."""
+        from . import mixer
+        if self.song is not None:
+            trim = self._cue[0].trim if self._cue[0].key == self.current else self._trim(self.song)
+            self._cue = mixer.Song(self.current, self.song.path, trim), place.at
 
     def _engine_state(self, state: str):
         if state in ('playing', 'paused') and self.current is not None:
@@ -451,7 +498,7 @@ class SetPlayer(QObject):
 
     def _stopped(self):
         self._timer.stop()
-        self.current = self.mix = self._mix_for = self.stream = self._planned = None        # (the cue stays: the sound thread may ask for it still)
+        self.current = self.mix = self._mix_for = self.stream = self._planned = self._given = None        # (the cue stays: the sound thread may ask for it still)
         self._set_state(STOPPED)
 
     def _set_state(self, state: str):

@@ -19,7 +19,7 @@ play them with an equalizer.** One app instead of five, open source, without ads
 | **Library & Tags** | Edit title, artist, album, cover, genre, year, BPM and key of MP3, M4A, FLAC, Ogg, Opus, WAV, AIFF and WMA files, one song or hundreds at once. Ready-made exports for Apple Music and Spotify local files. |
 | **Convert** | MP3, AAC, ALAC, FLAC, Opus, WAV and more, with presets or your own settings. Tags and covers come along. |
 | **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well and saves the results into the tags. |
-| **DJ sets** | Puts songs in a good order for mixing and shows how well each change fits. Move, pin and swap songs, then play it as a live set: mixes on the beat, EQ and filter. Or save it as a folder for your DJ program. |
+| **DJ sets** | Puts songs in a good order for mixing and shows how well each change fits. Move, pin and swap songs, then play it as a live set: mixes on the beat with eight transitions to choose from, EQ and filter. Or save it as a folder for your DJ program. |
 | **Player** | Plays your files with a live equalizer (3 to 20 bands), big view, mini player, sleep timer and playlists. |
 
 - **Your original files stay as they are** unless you press one of the buttons that say otherwise. Those ask first and keep the old version.
@@ -34,7 +34,7 @@ These pictures show the **Monochrome** skin, the one a new copy begins with. **[
 |---|---|
 | ![Download: a playlist being downloaded, some songs done, one running](docs/screenshots/download.png) **Download** | ![Library & Tags: a list of songs, and the title, artist, album and cover of the selected one](docs/screenshots/library.png) **Library & Tags** |
 | ![Convert: songs being converted to MP3, some done, two running](docs/screenshots/convert.png) **Convert** | ![BPM & Key: songs with their tempo, key and Camelot code](docs/screenshots/bpm-key.png) **BPM & Key** |
-| ![DJ sets: a chain of songs in a good order for mixing, and between every two of them how well the change will work](docs/screenshots/dj-set.png) **DJ sets** | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** in the Player, dark |
+| ![DJ sets: the transition between two songs as a picture, with presets, a length and the set's player beside it](docs/screenshots/dj-set.png) **DJ sets** | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** in the Player, dark |
 
 ## Install
 

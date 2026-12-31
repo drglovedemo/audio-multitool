@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QLabel
 from core.bus import Bus
 from tools.analyzer import logic, setlist, texts
 from tools.analyzer.live import column, deck, heard, panel, plan, wave
+from tools.analyzer.live.knobs import How
 from tools.analyzer.live.tone import Knobs
 from tools.analyzer.tests import live_sounds as sounds
 from tools.analyzer.tests.test_setview import fill, found, names, pick, ready, tab, view    # noqa: F401  (fixtures)
@@ -129,11 +130,51 @@ def test_a_change_of_the_set_while_it_plays(qtbot, player, songs):
 
 def test_how_a_change_is_made_can_be_chosen(qtbot, player, songs):
     chosen = {}
-    player.how = lambda one, other: chosen.get(one.id, '')
+    player.how = lambda one, other: chosen.get(one.id, How())
     going(qtbot, player, songs)
-    chosen[songs[0].id] = plan.CUT
+    chosen[songs[0].id] = How(plan.CUT)
     player.plan_again()
     until(qtbot, lambda: player.mix is not None and player.mix.kind == plan.CUT)
+
+
+def test_undo_of_a_choice_reaches_the_player(qtbot, player, songs):
+    player.how = lambda one, other: How(*one.into[::2]) if one.into[1] == str(other.path) else How()
+    going(qtbot, player, songs)
+    chosen = [setlist.replace(songs[0], into=(plan.CUT, str(songs[1].path), 0)), *songs[1:]]
+    for now, kind in ((chosen, plan.CUT), (songs, plan.BLEND), (chosen, plan.CUT)):
+        player.show_set(now)
+        until(qtbot, lambda: player.mix is not None and player.mix.kind == kind)
+        until(qtbot, lambda: player.stream._next[1] is player.mix)
+
+
+def test_another_sound_output_goes_on_at_the_same_place(qtbot, player, songs):
+    going(qtbot, player, songs)
+    player.seek(14)
+    until(qtbot, lambda: player.current == songs[1].id and player.at() > 3 and player.mix is not None)
+    before, stream = player.at(), player.stream
+    player.audio._feeder.post('seek', 0.0)                                      # as the engine does it by itself for another output
+    until(qtbot, lambda: player.stream is not stream and player.at() > before)
+    assert player.current == songs[1].id and player.at() < before + 6
+    until(qtbot, lambda: player.stream._next is not None and player.stream._next[1] is player.mix)
+    until(qtbot, lambda: player.current == songs[2].id)
+
+
+def test_the_song_that_comes_in_is_taken_out(qtbot, player, songs):
+    going(qtbot, player, songs)
+    player.seek(player.mix.out_at + 0.2 - 0.5)
+    until(qtbot, lambda: player.stream is not None and player.stream.mixing)
+    player.show_set([songs[0], *songs[2:]])
+    until(qtbot, lambda: player.current == songs[1].id)
+    assert player.song.id == songs[1].id and player.following.id == songs[2].id
+
+
+def test_many_seeks_in_a_row_keep_what_follows(qtbot, player, songs):
+    going(qtbot, player, songs)
+    for burst in range(12):
+        for step in range(3):
+            player.seek(3 + burst % 4 + step)
+            qtbot.wait((0, 30, 90)[step])
+        until(qtbot, lambda: player.stream is not None and player.stream._next is not None and player.stream._next[1] is not None)
 
 
 def test_a_song_that_cannot_be_played_is_left_out(qtbot, player, songs):
@@ -218,7 +259,7 @@ def test_the_panel_shows_the_song_and_what_comes(qtbot, player, songs, shown):
     player.next()
     until(qtbot, lambda: player.current == songs[3].id)
     until(qtbot, lambda: shown.soon.text() == texts.DECK_LAST)
-    assert not shown.next_button.isEnabled() and not shown.how.isEnabled()
+    assert not shown.next_button.isEnabled() and not shown.mix_key.isVisibleTo(shown)
     shown.close_button.click()
     assert not player.active
 
@@ -256,6 +297,9 @@ def test_the_player_opens_on_the_page_with_the_set(qtbot, view, monkeypatch):   
     until(qtbot, lambda: view.player.state == deck.PLAYING)
     assert view.deck.isVisibleTo(view) and not view.play_button.isEnabled()
     assert view.table.is_playing(view.set.songs[0]) and view.line.playing == view.set.songs[0].id
+    whole, short, room = view.deck.tall(True), view.deck.tall(False), view.beside.height() - column.GAP - column.SONG_LEAST
+    view.beside.fit()
+    assert short < whole and view.beside.upper.isVisibleTo(view) == (short <= room)
     view.player.next()
     until(qtbot, lambda: view.line.playing == view.set.songs[1].id)
     assert view.table.is_playing(view.set.songs[1])
@@ -269,29 +313,36 @@ def test_the_player_opens_on_the_page_with_the_set(qtbot, view, monkeypatch):   
     assert not view.player.active
 
 
-def test_the_kind_of_a_change_is_chosen_in_the_list(qtbot, view, tab, isolated_settings):    # noqa: F811
+def test_what_was_chosen_for_a_transition(qtbot, view, tab, isolated_settings):    # noqa: F811
     view.resize(1000, 600)
     asked = []
-    monkey = view.table.how_wanted
-    monkey.disconnect()
-    monkey.connect(lambda number, _at: asked.append(number))
+    view.table.how_wanted.disconnect()
+    view.table.how_wanted.connect(asked.append)
     QTest.mouseClick(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, view.table.how_place(1).center())
-    assert asked == [1] and view.table.kinds == [''] * 4
+    assert asked == [1] and view.table.kinds == [How()] * 4
     one, other = view.set.songs[1:3]
-    view.set_how(one.id, plan.CUT)
-    assert view.table.kinds == ['', plan.CUT, '', ''] and view.set.last_change == 'mix'
+    view.set_how(one.id, How(plan.FILTER, 64))
+    assert view.table.kinds == [How(), How(plan.FILTER, 64), How(), How()] and view.set.last_change == 'mix'
     view._leave()
     from tools.analyzer import setstore
     again = setstore.Store().current()[0]
-    assert again[1].into == (plan.CUT, str(other.path)) and again[0].into == ('', '')
+    assert again[1].into == (plan.FILTER, str(other.path), 64) and again[0].into == setlist.NOT_CHOSEN
     view.move([other.id], 0)                                                    # another song follows now: what was chosen does not count for it
-    assert view.table.kinds == [''] * 4
+    assert view.table.kinds == [How()] * 4
     view.undo()
-    assert view.table.kinds[1] == plan.CUT
+    assert view.table.kinds[1] == How(plan.FILTER, 64)
     view.undo()
-    assert view.table.kinds == [''] * 4
-    view.set_how(view.set.songs[-1].id, plan.CUT)                               # nothing follows the last one
-    assert view.set.songs[-1].into == ('', '')
+    assert view.table.kinds == [How()] * 4
+    view.set_how(view.set.songs[-1].id, How(plan.CUT))                          # nothing follows the last one
+    assert view.set.songs[-1].into == setlist.NOT_CHOSEN
+
+
+def test_a_choice_from_version_8_44_is_understood():
+    from tools.analyzer import setstore
+    record = {'path': 'a.mp3', 'found': {}, 'into': ['blend', 'b.mp3']}
+    assert setstore._song(record).into == ('blend', 'b.mp3', 0)
+    for broken in (['nonsense', 'b.mp3', 0], ['blend', 'b.mp3', 5], ['blend', 3, 8], 'blend', ['blend']):
+        assert setstore._song({**record, 'into': broken}).into == setlist.NOT_CHOSEN
 
 
 def test_who_has_room_in_the_column(qtbot, shown):

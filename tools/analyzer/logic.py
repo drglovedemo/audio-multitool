@@ -29,8 +29,9 @@ AUTOMATIC = 'Automatic'
 RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
           '80–160': (80, 160), '90–180': (90, 180)}
 # key_style: how Save to tags writes a key (tagging.py); set_made: a DJ set was made once (no invitation any more);
-# set_shape: how sets are ordered (setorder.SHAPES); set_volume: of the set's own player (None: the Player's)
-DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False, 'set_shape': 'tempo', 'set_volume': None}
+# set_shape: how sets are ordered (setorder.SHAPES); set_volume: of the set's own player (None: the Player's); mix_wide: the size of the
+# card for one transition
+DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False, 'set_shape': 'tempo', 'set_volume': None, 'mix_wide': False}
 
 # Key names as DJ software writes them, and the Camelot wheel (1A–12A minor, 1B–12B major).
 MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
@@ -164,7 +165,7 @@ class Result:
     key_votes: float = 0.0          # how many parts of the song have this key by themselves (0..1)
     bpm_chosen: bool = False        # the person said so (memory.choose)
     key_chosen: bool = False
-    energy: float | None = None     # 1-10 (dsp.estimate_energy); None: remembered from before v.8.27.0
+    energy: float | None = None     # 1-10 (dsp.estimate_energy); None: not known (yet), or from an older way to work it out
 
     @property
     def bpm_sure(self) -> bool:

@@ -127,3 +127,31 @@ def test_a_store_that_cannot_be_written_is_told_and_the_results_still_come(songs
     problems = []
     assert memory.analyze_many(songs, on_problem=problems.append) == (2, 0)
     assert [str(problem) for problem in problems] == ['no access']
+
+
+def test_an_energy_from_an_older_version_is_found_again_and_the_rest_stays(songs, analyzed, monkeypatch):
+    path = songs[0]
+    store = memory.Remembered()
+    store.add(logic.Result(path, bpm=120.0, camelot='8A', key='A minor', energy=8.0), memory.stamp(path))
+    store.save()
+    assert memory.Remembered().find(path).energy == 8.0
+    stored = json.loads(memory.file_path().read_bytes())
+    for song in stored['songs'].values():
+        del song[2]['energy_version']                           # as every version before v.9.0.0 wrote it
+    memory.file_path().write_bytes(json.dumps(stored).encode())
+    known = memory.Remembered().find(path)
+    assert (known.bpm, known.camelot, known.energy) == (120.0, '8A', None)
+    monkeypatch.setattr(logic, 'energy_of', lambda path, cancel=None: 6.5)
+    assert memory.fill_energy([path]) == {path: 6.5}
+    monkeypatch.setattr(logic, 'energy_of', None)
+    assert memory.fill_energy([path]) == {path: 6.5}            # remembered with its version
+    assert memory.Remembered().find(path).bpm == 120.0 and not analyzed
+    monkeypatch.setattr(memory, 'ENERGY_VERSION', memory.ENERGY_VERSION + 1)
+    assert memory.Remembered().find(path).energy is None
+
+
+def test_a_result_is_the_same_after_it_was_stored(tmp_path):
+    for result in (logic.Result(tmp_path / 'a.mp3', bpm=120.0, energy=7.5, partial=True), logic.Result(tmp_path / 'b.mp3')):
+        values = memory.to_stored(result)
+        before = dict(values)
+        assert memory.from_stored(result.path, values) == result and values == before

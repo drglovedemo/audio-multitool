@@ -63,14 +63,26 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 
 **The set's player** goes from song to song on the beat. The next song comes in at the speed of the one that ends (its pitch stays) and then glides to its own speed.
 
-| Change | What happens |
-|---|---|
-| **Auto** | The app chooses: a blend for Good and Possible, a fade where the keys clash, a cut where the speeds are too far apart |
-| **Blend** | 16 or 32 beats together; the basses change over in the middle |
-| **Fade** | 8 beats, or 4 seconds where one of the songs has no clear beat |
-| **Cut** | Straight over, on the beat |
+**Each transition** can be done in its own way. Click **Auto** at the end of the line between two songs, or the key at the bottom of the player:
 
-- Choose it at the end of the line between two songs, or in the player for the next change.
+| Preset | What happens |
+|---|---|
+| **Auto** | The app chooses: a bass swap for Good and Possible, a short fade where the keys clash, a cut where the speeds are too far apart |
+| **Bass swap** | The next song comes in without its bass; halfway the basses change over |
+| **Filter out** | The song gets thinner from the bass up, until it is gone |
+| **Open up** | The next song starts muffled and opens up |
+| **Layers** | Highs, middle and bass move over one by one |
+| **Drop** | The bass goes, a beat of silence, then the next song with everything |
+| **Echo out** | The last beat echoes away under the next song. Works between any two speeds |
+| **Fade** / **Cut** | One gets softer while the other gets louder / straight over, on the beat |
+
+- **Length:** drag it to 4, 8, 16, 32 or 64 beats, or double-click to let the app choose. It ends where the songs have no more room.
+- **The dot** marks the preset the app suggests; the words below say why. It knows beat, speed, key, bass and loudness, not singing or taste.
+- **A grey preset** does not work for these two songs: it needs a clear beat, or their speeds are too far apart.
+- The key at the top of the card makes it bigger, in the list between the two songs, or small again. **Listen** plays just this transition (and pauses the set).
+
+While the set plays:
+
 - **Mix now** goes into the next song at the next bar; the **Next** key goes at once.
 - **Low, Mid, High:** drag up or down (Shift: finer). All the way down takes that part of the sound away. **Filter:** down leaves only the low sounds, up only the high ones. Double-click: back to the middle.
 - Click the shape of the song to go to that place. The lighter part at its end is where the next song comes in.
@@ -78,7 +90,7 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 
 **More on this page:**
 
-- **Order:** slow to fast, energy that rises, or a peak near the end. The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
+- **Order:** nine ways. By speed (slow to fast, fast to slow), by how songs mix (smoothest mixes, step by step around the keys, never the same artist twice in a row), or by energy (rising, a peak near the end, waves, a strong start and finish). The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
 - **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
 - **Saved sets** opens one again. The set's name stands over the page; the arrow behind it has **Rename…** and the rest.
 - **New set** starts an empty one, **Clear list** takes every song out of this one. Undo brings back what was there.

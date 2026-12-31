@@ -9,15 +9,14 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
 from core import settings
 
 from . import memory, setlist
-from .live.knobs import KINDS
-from .logic import Result
+from .live.knobs import KINDS, LENGTHS
 
 FILE_NAME = 'dj-sets.json'
 VERSION = 1
@@ -38,14 +37,13 @@ def file_path() -> Path:
 
 
 def _record(song: setlist.SetSong, copy: Path | None = None) -> dict:
-    found = {name: value for name, default in memory._FIELDS.items() if (value := getattr(song.found, name)) != default}
-    record = {'path': str(song.path), 'found': found}
+    record = {'path': str(song.path), 'found': memory.to_stored(song.found)}
     record.update({name: value for name in _TEXTS + _CHOICES if (value := getattr(song, name))})
     if song.seconds:
         record['seconds'] = round(float(song.seconds), 1)
     if song.times != 1:
         record['times'] = song.times
-    if song.into[0]:
+    if song.into != setlist.NOT_CHOSEN:
         record['into'] = list(song.into)
     if copy is not None:
         record['copy'] = copy.name
@@ -55,9 +53,9 @@ def _record(song: setlist.SetSong, copy: Path | None = None) -> dict:
 def _song(record, folder: Path | None = None) -> setlist.SetSong | None:
     """The song of a record; None for one that makes no sense. ``folder``: where its copy is, for a song that is gone."""
     try:
-        path, found = Path(record['path']), record['found']
-        if not isinstance(record['path'], str) or not all(
-                name in memory._FIELDS and memory._fits(value, memory._FIELDS[name]) for name, value in found.items()):
+        path = Path(record['path'])
+        found = memory.from_stored(path, record['found'])       # (an energy from before v.9.0.0 is found again)
+        if not isinstance(record['path'], str) or found is None:
             return None
         copy = record.get('copy')
         if folder is not None and isinstance(copy, str) and Path(copy).name == copy and not path.is_file() and (folder / copy).is_file():
@@ -65,10 +63,12 @@ def _song(record, folder: Path | None = None) -> setlist.SetSong | None:
         texts = {name: value for name in _TEXTS if isinstance(value := record.get(name, ''), str)}
         times = record.get('times', 1)
         seconds, into = record.get('seconds'), record.get('into')
-        known = isinstance(into, list) and len(into) == 2 and into[0] in KINDS[1:] and isinstance(into[1], str)
-        return setlist.song(path, Result(path, **found), **texts, **{name: record.get(name) is True for name in _CHOICES},
+        if isinstance(into, list) and len(into) == 2:           # of v.8.44.0: without a length
+            into = [*into, 0]
+        known = isinstance(into, list) and len(into) == 3 and into[0] in KINDS and isinstance(into[1], str) and into[2] in (0, *LENGTHS)
+        return setlist.song(path, replace(found, path=path), **texts, **{name: record.get(name) is True for name in _CHOICES},
                             seconds=float(seconds) if isinstance(seconds, (int, float)) else None,
-                            times=times if times in (0.5, 1, 2) else 1, into=tuple(into) if known else ('', ''))
+                            times=times if times in (0.5, 1, 2) else 1, into=tuple(into) if known else setlist.NOT_CHOSEN)
     except (AttributeError, KeyError, TypeError, ValueError):
         return None
 

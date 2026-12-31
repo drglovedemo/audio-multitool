@@ -56,6 +56,11 @@ def tour(page) -> Tour:
         links = [table.link(number) for number in range(len(table.changes))]
         return in_chain(*(QRect(link.left(), link.top(), min(link.width(), LINKS), link.height()) for link in links))
 
+    def ways() -> list[Spot]:
+        table = example.view.table
+        places = [table.how_place(number) for number in range(len(table.changes))]
+        return in_chain(*places) if places and places[0].width() > 4 else changes()     # (a narrow list does not show them)
+
     def hint() -> list[Spot]:
         view = example.view
         speeds = [place for _bpm, place in view.table.choices(example.placed()[UNSURE])]
@@ -77,7 +82,7 @@ def tour(page) -> Tour:
         Step(texts.TOUR_MIX_TITLE, texts.TOUR_MIX_TEXT.format(mix=texts.MIX_MENU), lambda: spots(example.tab.mix_bar),
              lambda: example.songs(mix=True)),
         Step(texts.TOUR_MAKE_TITLE, texts.TOUR_MAKE_TEXT.format(sets=texts.SETS_TITLE), on_list('set_button'), example.songs),
-        Step(texts.TOUR_ORDER_TITLE, texts.TOUR_ORDER_TEXT.format(**texts.SHAPES), orders, example.set),
+        Step(texts.TOUR_ORDER_TITLE, texts.TOUR_ORDER_TEXT.format(peak=texts.SHAPES['peak']), orders, example.set),
         Step(texts.TOUR_CHANGES_TITLE, texts.TOUR_CHANGES_TEXT.format(**{key: change[key] for key in ('good', 'possible', 'hard')}),
              changes, example.set),
         Step(texts.TOUR_HINT_TITLE, texts.TOUR_HINT_TEXT.format(order=texts.SET_ORDER), hint, example.set),
@@ -90,6 +95,8 @@ def tour(page) -> Tour:
              lambda: example.set(decided=True)),
         Step(texts.TOUR_HEAR_TITLE, texts.TOUR_HEAR_TEXT.format(listen=texts.PANEL_LISTEN, play=texts.SET_PLAY),
              lambda: [*spots(example.view.listen_button), *on_set('play_button')()], lambda: example.set(select=0, decided=True)),
+        Step(texts.TOUR_WAY_TITLE, texts.TOUR_WAY_TEXT.format(auto=texts.MIX_KINDS[''], filter=texts.MIX_KINDS['filter'], echo=texts.MIX_KINDS['echo']),
+             ways, lambda: example.set(decided=True)),
         Step(texts.TOUR_SAVE_TITLE, texts.TOUR_SAVE_TEXT.format(save=texts.SAVE_SET, folder=safety.DJ_SETS, saved=texts.SAVED_SETS),
              on_set('save_button', 'saved_button'), lambda: example.set(decided=True)),
         Step(texts.TOUR_TAGS_TITLE, texts.TOUR_TAGS_TEXT, on_list('tags_button'), example.songs),
