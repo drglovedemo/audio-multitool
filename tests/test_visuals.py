@@ -28,7 +28,7 @@ def contrast(colour, ground):
 
 # ----- the choices -----
 def test_the_usual_look_is_that_of_before_and_damage_gives_it_too():
-    assert visuals.look_of({}) == visuals.Look('bars', 'skin', 'normal', 'normal', visuals.OWN_COLOURS)
+    assert visuals.look_of({}) == visuals.Look('bars', 'skin', 'normal', visuals.OWN_COLOURS)
     assert visuals.look_of({'visualizer_shape': 'cube', 'visualizer_colour': 7, 'visualizer_size': 'thin', 'visualizer_speed': [],
                             'visualizer_colours': ['red', 'nonsense']}) == visuals.Look()
     assert (visuals.Look().step, visuals.Look().wide) == (10, 4) and visuals.MOVES['normal'] == (0.65, 0.20, 0.10)

@@ -21,6 +21,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   made-up songs: what the codes mean, making a set, fixing it, listening to it and saving it. Your own songs and your set stay as they are,
   and it can run while songs are being analyzed.
 - **Next** (or Enter, or →) goes on, ← goes back, Esc closes. Afterwards everything is where you left it. A tour never starts by itself.
+- **Same height next to the cover** (Settings → Player) levels the bars beside the cover a little more: with a strong bass they still stood out.
 
 ## v.8.40.0 — 30 December 2026
 

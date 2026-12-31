@@ -25,8 +25,8 @@ MEASURES = {                                    # px from one to the next, and h
 MOVES = {CALM: (0.28, 0.08, 0.06), _USUAL: (0.65, 0.20, 0.10), LIVELY: (0.90, 0.40, 0.18)}   # share of the way: up, down, down when paused
 LINE = 2                        # px: the still line
 TALLEST, SHORTEST = 0.92, 0.12  # of the height: the first bar's most, the last one's
-EVEN, REST = (0.2, 0.32), 0.65  # as high beside the cover as further out: wholly up to the first place, not at all from the second; the rest ends here
-AROUND, KEPT = 3, 0.2           # bars to each side that make a slope; how much of what is higher stays, so the bass is still seen
+EVEN, REST = (0.25, 0.32), 0.65  # as high beside the cover as further out: wholly up to the first place, not at all from the second; the rest ends here
+AROUND, KEPT = 3, 0.1           # bars to each side that make a slope; how much of what is higher stays, so the bass is still seen
 LEAST_REST = 0.12               # of the height: the bars beside the cover may always be this high (only bass is playing)
 # how opaque the first is, how much of that goes until the last, how it goes, and what is always left
 QUIET, STRONG, GRADIENT = (0.55, 1.1, 0.05), (0.85, 0.8, 0.08), (0.50, 1.0, 0.45)
