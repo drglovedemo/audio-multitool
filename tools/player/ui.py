@@ -334,7 +334,7 @@ class PlayerTab(QWidget):
         self.row_drag = RowDrag(self)
         self.row_buttons = RowButtons(self)
         self.follower = Follower(self)
-        self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, what is next, how long it lasts
+        self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, how long it lasts
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.list_menu.show)
         info = add_shortcut(self, fileinfo.KEYS, self.list_menu.file_info, what=texts.INFO_TITLE)

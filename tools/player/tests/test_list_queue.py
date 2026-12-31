@@ -1,4 +1,4 @@
-"""Dragging songs in the Player's list, "Next: …", the time left, and the list following the playing song (v.8.20.0)."""
+"""Dragging songs in the Player's list, the time left, and the list following the playing song (v.8.20.0)."""
 from __future__ import annotations
 
 import random
@@ -188,7 +188,7 @@ def test_the_playing_song_goes_on_and_shuffle_is_told(tab):    # noqa: F811
     tab.play_track(item(tab, 'b').payload)
     playing = tab.queue.current
     drag(tab, item(tab, 'b'), item(tab, 'x'), True)
-    assert tab.queue.current is playing and tab.list_head.next_label.full_text() == texts.NEXT_NONE
+    assert tab.queue.current is playing and tab.queue.upcoming() is None
     tab.toggle_shuffle()
     then = tab.queue.upcoming()
     drag(tab, item(tab, 'a'), item(tab, 'x'), True)
@@ -230,39 +230,31 @@ def test_the_line_above_the_list(tab):    # noqa: F811
     for track in tab.queue.tracks:
         track.length = 120.0
     tab._refill()
-    assert tab.list_head.next_label.full_text() == '' and tab.list_head.times.text() == '6 songs · 12 min'
+    assert tab.list_head.times.text() == '6 songs · 12 min'
     assert tab.table.topLevelItem(0).text(ui.LENGTH) == '6:00'
     tab.play_track(item(tab, 'c').payload)
-    assert tab.list_head.next_label.full_text() == 'Next: d · A' and tab.list_head.times.text() == '6 songs · 12 min · 8 min left'
+    assert tab.list_head.times.text() == '6 songs · 12 min · 8 min left'
     tab._position_changed(61)
     assert tab.list_head.times.text().endswith('· 7 min left')
     tab.list_menu.select([item(tab, 'x').payload])
     tab.list_menu.play_next()
-    assert tab.list_head.next_label.full_text() == 'Next: x · A'
+    assert tab.queue.upcoming().title == 'x'
     tab.cycle_repeat()
     assert tab.list_head.times.text() == '6 songs · 12 min'
     tab.cycle_repeat()
-    assert tab.list_head.next_label.full_text() == texts.NEXT_AGAIN
     tab.cycle_repeat()
     tab.play_track(item(tab, 'e').payload)
-    assert tab.list_head.next_label.full_text() == texts.NEXT_NONE
     tab.clear_list()
-    assert tab.list_head.next_label.full_text() == '' and tab.list_head.times.text() == ''
-
-
-def test_next_is_right_with_shuffle(tab):    # noqa: F811
-    tab.play_track(item(tab, 'a').payload)
-    tab.toggle_shuffle()
-    assert tab.list_head.next_label.full_text() == f'Next: {tab.queue.upcoming().title} · A'
+    assert tab.list_head.times.text() == ''
 
 
 def test_the_times_give_way_in_a_narrow_window(tab, qtbot):    # noqa: F811
     tab.play_track(item(tab, 'a').payload)
     head = tab.list_head
-    for width in (1000, 700, 560, 420):
+    for width in (1000, 700, 560, 420, 300):
         head.setFixedWidth(width)
         qtbot.wait(5)
-        assert head.next_label.width() >= 100 and head.finder.width() >= 200
+        assert head.finder.width() >= 200
         assert not head.times.isVisible() or head.times.width() >= head.times.sizeHint().width()
     assert not head.times.isVisible()
 
@@ -273,10 +265,10 @@ def test_a_search_in_a_small_window_has_the_line_to_itself(tab, qtbot):    # noq
     head.setFixedWidth(600)
     tab.finder.box.setText('x')                 # (the playing song is not found: the button to it would come)
     qtbot.wait(20)
-    assert head.finder.width() == 600 and not any(w.isVisible() for w in (head.go_button, head.next_label, head.times))
+    assert head.finder.width() == 600 and not any(w.isVisible() for w in (head.go_button, head.times))
     tab.finder.clear()
     qtbot.wait(20)
-    assert head.finder.width() == 240 and head.next_label.isVisible()
+    assert head.finder.width() == 240 and head.times.isVisible()
 
 
 # --- following the playing song --------------------------------------------------------------------

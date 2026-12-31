@@ -38,7 +38,7 @@ def test_the_bar_is_there_above_the_list_and_gives_way_to_the_big_view(tab):    
     tab.resize(1000, 760)
     tab.show()
     tab.layout().activate()
-    head = tab.list_head                                        # v.8.20.0: it shares its line with "Next: …" and the times
+    head = tab.list_head                                        # v.8.20.0: it shares its line with the times
     assert tab.eq_panel.geometry().bottom() < head.y() and head.geometry().bottom() < tab.table.y()
     assert head.width() == tab.table.width() and 200 <= tab.finder.width() < head.width() / 2
     tab.set_big_view(True)

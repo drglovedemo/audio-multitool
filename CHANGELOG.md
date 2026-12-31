@@ -12,6 +12,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.38.1 — 30 December 2026
+
+- **The line above the Player's list no longer says which song is next:** the list shows it.
+
 ## v.8.38.0 — 30 December 2026
 
 - **Download in the format you want.** Songs: Automatic (as until now), MP3 (best, 320, 256, 192 or 128 kbps), M4A, WAV, FLAC, Opus, or the original as
