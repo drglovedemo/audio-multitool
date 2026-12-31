@@ -12,6 +12,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.42.0 — not released yet
+
+- **"Make a DJ set…" keeps its name** in every window width, as the messages call it. Play and Open folder give up their words first.
+- **Setup:** the line about yt-dlp is no longer cut off while it is being installed.
+- **In Spanish** a DJ set with one such change says "1 posible, 1 difícil".
+
 ## v.8.41.0 — 31 December 2026
 
 - **Show me around:** a guided tour of every tool, in nine short steps. The real buttons light up one after another, and a card says what

@@ -213,9 +213,8 @@ class AnalyzerTab(QWidget):
             results=[self.play_button, self.set_button, self.open_button, self.copy_button, self.save_button, self.playlist_button,
                      self.tags_button], plain=[self.play_button, self.open_button],
             short={self.copy_button: texts.COPY_SHORT, self.save_button: texts.SAVE_SHORT,
-                   self.playlist_button: texts.SAVE_PLAYLIST_SHORT, self.tags_button: texts.SAVE_TAGS_SHORT,
-                   self.set_button: texts.SET_SHORT},
-            narrow_foot=[[self.copy_button, self.save_button, self.playlist_button, self.tags_button], [self.set_button]],
+                   self.playlist_button: texts.SAVE_PLAYLIST_SHORT, self.tags_button: texts.SAVE_TAGS_SHORT},
+            narrow_foot=[[self.copy_button, self.save_button, self.playlist_button, self.tags_button], [self.play_button, self.open_button]],
             help=tour_buttons(ctx), own=[range_pair], choices={range_pair: self.range_box}, finish=[self.cancel_button, self.start_button],
             needed=[self.cancel_button], longest=texts.ANALYZE_SELECTED.format(count=999)),
             across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
@@ -259,8 +258,7 @@ class AnalyzerTab(QWidget):
         self.tags_button.setEnabled(bool(to_tag) and not self._busy)
         in_set = sum(entry.result is not None for entry in self._chosen_for_set()) if not self._has_set() else 0
         say(self.set_button, texts.OPEN_SET if self._has_set() else texts.MAKE_SET_COUNT.format(count=in_set) if in_set else texts.MAKE_SET,
-            texts.SET_SHORT + (texts.COUNT_SUFFIX.format(count=in_set) if in_set else ''),
-            texts.OPEN_SET_TIP if self._has_set() else texts.MAKE_SET_TIP if ready else texts.SET_NEEDS)
+            tip=texts.OPEN_SET_TIP if self._has_set() else texts.MAKE_SET_TIP if ready else texts.SET_NEEDS)
         self.set_button.setEnabled(not self._busy and bool(ready or self._has_set()))
         note = (texts.SCOPE_SHOWN.format(count=shown) if filtered else
                 logic.scope_note(ready, failed, unfinished) if ready else '')

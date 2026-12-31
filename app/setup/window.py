@@ -414,4 +414,7 @@ class SetupWindow(QDialog):
         for unit, row in self.rows.items():
             job = self.installs.job(unit)
             if job is not None and job.active:
+                began = row.bar.isHidden()              # the bar needs room of its own (v.8.42.0: the line above it was cut off)
                 row.show_job(job)
+                if began and self._sized and self.programs_step.isVisible():
+                    self.fit()

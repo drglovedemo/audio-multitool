@@ -101,10 +101,10 @@ def test_a_set_of_every_song_with_a_result(view, tab):
     assert tab.pages.currentWidget() is view and view.isVisible() and not tab.table.isVisible()
     assert shown(view) == 'a b c d e'
     assert view.status.text() == texts.SET_MADE.format(count=5)
-    assert texts.SET_COUNTS['good'].format(count=4) in view.summary.text() and view.hint.text() == texts.HINT_READY
+    assert texts.SET_GOOD.format(count=4) in view.summary.text() and view.hint.text() == texts.HINT_READY
     view.back_button.click()
     assert tab.pages.currentWidget() is tab.list_page and tab.table.isVisible()
-    assert tab.set_button.text() in (texts.OPEN_SET, texts.SET_SHORT)
+    assert tab.set_button.text() == texts.OPEN_SET
     tab.set_button.click()
     assert tab.pages.currentWidget() is view and names(view) == 'a b c d e'
 
@@ -131,7 +131,7 @@ def test_songs_that_cannot_be_placed_stay_in_sight_with_the_reason(qtbot, fill):
     assert view.status.text().endswith(texts.SET_MADE_ASIDE.format(count=3))
     pick(view, 'silent')
     QTest.keyClick(view.table, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)        # into the set, by keyboard
-    assert names(view) == 'a b silent' and texts.SET_COUNTS['unknown'].format(count=1) in view.summary.text()
+    assert names(view) == 'a b silent' and texts.SET_UNKNOWN.format(count=1) in view.summary.text()
 
 
 def test_the_first_set_is_offered_after_an_analysis_until_one_was_made(qtbot, fill):
@@ -453,7 +453,7 @@ def test_the_set_is_there_after_a_restart(qtbot, view, tab, isolated_settings):
     view._leave()
     again = ui.AnalyzerTab(tab.ctx)
     qtbot.addWidget(again)
-    assert names(again.set_view) == 'e a b c d' and again.set_button.text() in (texts.OPEN_SET, texts.SET_SHORT)
+    assert names(again.set_view) == 'e a b c d' and again.set_button.text() == texts.OPEN_SET
     again.set_view.set.songs[1].path.unlink()
     again.show()
     again.set_button.click()
@@ -531,3 +531,23 @@ def test_listening_to_one_change(qtbot, view, tab, heard):
     tab.open_set()
     pick(view, 'e')
     assert not view.listen_button.isEnabled()                                   # nothing comes after the last one
+
+
+def test_one_change_is_said_in_the_singular(fill, qtbot):
+    """v.8.42.0: "1 posibles, 1 difíciles"."""
+    tab = fill(a=(120, '1A'), b=(121, '3A'), c=(122, '9B'))
+    tab.set_button.click()
+    ready(qtbot, tab.set_view)
+    words = tab.set_view.summary.text()
+    assert texts.SET_POSSIBLE.format(count=1) in words and texts.SET_HARD.format(count=1) in words
+    if texts.SET_HARD.format(count=2) == '2 difíciles':
+        assert '1 posible,' in words and '1 difícil' in words and 'difíciles' not in words
+
+
+def test_the_button_for_a_set_has_one_name_in_every_width(fill, qtbot):
+    """v.8.42.0: "DJ set (9)" beside messages about "Make a DJ set…"."""
+    tab = fill(a=(120, '1A'), b=(121, '2A'))
+    for width in range(1700, 700, -50):
+        tab.resize(width, 700)
+        QApplication.processEvents()
+        assert tab.set_button.text() == texts.MAKE_SET_COUNT.format(count=2), width

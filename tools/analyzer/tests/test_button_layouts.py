@@ -206,7 +206,8 @@ def test_the_main_button_is_reckoned_to_the_pixel(mac_letters, tab):
 def test_a_narrow_top_bar_says_it_shorter_before_icons_stand_alone(tab):
     """Play and Open folder become icons first; the others, whose icons say less, get shorter words and only then none."""
     choose(tab, 'top')
-    short = [texts.SET_SHORT + ' (2)', texts.COPY_SHORT + ' (2)', texts.SAVE_SHORT + ' (2)', texts.SAVE_PLAYLIST_SHORT,
+    # ("Make a DJ set" is never called anything else, v.8.42.0: the messages name it so)
+    short = [texts.MAKE_SET_COUNT.format(count=2), texts.COPY_SHORT + ' (2)', texts.SAVE_SHORT + ' (2)', texts.SAVE_PLAYLIST_SHORT,
              texts.SAVE_TAGS_SHORT + ' (2)']
     full = [texts.MAKE_SET_COUNT.format(count=2), texts.COPY_COUNT.format(count=2), texts.SAVE_COUNT.format(count=2), texts.SAVE_PLAYLIST,
             texts.SAVE_TAGS_COUNT.format(count=2)]
@@ -220,7 +221,7 @@ def test_a_narrow_top_bar_says_it_shorter_before_icons_stand_alone(tab):
         assert words in (full, short, [''] * 5), width
         assert words == full or not any(b.text() for b in plain), width
         if words != full:
-            assert [b.toolTip().split('\n')[0] for b in others] == full        # the full words are never lost
+            assert all(word == whole or b.toolTip().split('\n')[0] == whole for b, word, whole in zip(others, words, full))   # never lost
         seen.append(words)
     assert full in seen and short in seen and [''] * 5 in seen
 

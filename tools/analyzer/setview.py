@@ -581,8 +581,10 @@ class SetView(QWidget):
         if self.set.seconds():
             parts.append(length_words(self.set.seconds()))
         if changes:
+            said = {setorder.GOOD: texts.SET_GOOD, setorder.POSSIBLE: texts.SET_POSSIBLE, setorder.HARD: texts.SET_HARD,
+                    setorder.UNKNOWN: texts.SET_UNKNOWN}
             parts.append(texts.SET_CHANGES.format(counts=', '.join(
-                texts.SET_COUNTS[fit].format(count=count) for fit, count in counts.items() if count or fit == setorder.GOOD)))
+                said[fit].format(count=count) for fit, count in counts.items() if count or fit == setorder.GOOD)))
         self.summary.setText('  ·  '.join(parts))
         self.summary.setVisible(bool(self.set.everything()))
         self._show_hint(counts, len(changes))
