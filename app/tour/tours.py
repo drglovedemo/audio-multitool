@@ -43,7 +43,7 @@ class Tours(QObject):
             return
         if language.current() != window.built_language:      # the window still speaks the old language: the tour's words would not match
             name = language.LANGUAGES[language.current()]
-            if restart or ask(window, app_texts.RESTART_TOUR_TITLE, app_texts.RESTART_TOUR.format(language=name), default_no=False):
+            if restart or ask(window, app_texts.RESTART_TOUR_TITLE, app_texts.RESTART_TOUR.format(language=name)):
                 window.restart_app(tour=key)
             return
         window.build_all()
