@@ -1,6 +1,7 @@
-"""The pictures of the app in README.md, all made again with one command (development tool, not part of the app).
+"""The pictures of the app in README.md and docs/skins.md, all made again with one command (development tool, not part of the app).
 
     python design/preview.py [--only player,library] [--music FOLDER] [--out docs/screenshots]
+    python design/preview.py --skins [--only player,settings]       (docs/skins: every page in every skin)
 
 Nothing opens on the screen and nothing is heard. The songs come from ``design/preview-music`` (git ignores it: never commit
 music), a folder per album with tagged songs that have a cover; copy a few there first. They are only read. A picture with a
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 FOLDER = ROOT / 'docs' / 'screenshots'
+SKINS = ROOT / 'docs' / 'skins'
 MUSIC = ROOT / 'design' / 'preview-music'
 KINDS = ('.mp3', '.m4a', '.flac', '.opus', '.ogg')
 
@@ -140,10 +142,26 @@ def convert(window, music, temp):
     tab._say(texts.CONVERTING_FILES.format(count=len(tab.items)))
 
 
-# file in docs/screenshots: scene, skin, light or dark
-PICTURES = {'player': (player, 'mono', 'dark'), 'library': (library, 'silver', 'light'), 'bpm-key': (bpm_key, 'silver', 'dark'),
-            'equalizer': (equalizer, 'pocket', 'light'), 'convert': (convert, 'jukebox', 'dark'),
-            'playlist-98': (skin, 'playlist', 'dark'), 'dj-set': (dj_set, 'silver', 'light')}
+def download(window, music, temp):
+    """Made-up links and songs, some done, one running."""
+    from design import scenes_lists as scenes
+    scenes.download_running(window, temp)
+
+
+def settings_page(window, music, temp):
+    from design import scenes_app as scenes
+    from datetime import date
+    scenes._settings(window, scenes.ALL_FOUND | {'yt-dlp': (True, f'{date.today():%Y.%m.%d}')})
+    window.settings_page.overview.refresh()
+
+
+# file in docs/screenshots: scene, skin, light or dark. The front page shows one skin only, the one a new copy begins with
+PICTURES = {'player': (player, 'mono', 'dark'), 'download': (download, 'mono', 'light'), 'library': (library, 'mono', 'light'),
+            'convert': (convert, 'mono', 'light'), 'bpm-key': (bpm_key, 'mono', 'light'), 'dj-set': (dj_set, 'mono', 'light'),
+            'equalizer': (equalizer, 'mono', 'dark')}
+# docs/skins: a page's scene, and each skin in the look that suits it
+PAGES = {'player': skin, 'download': download, 'library': library, 'convert': convert, 'bpm-key': bpm_key, 'dj-sets': dj_set, 'settings': settings_page}
+LOOKS = {'mono': 'light', 'silver': 'light', 'tagger': 'light', 'playlist': 'dark', 'jukebox': 'dark', 'pocket': 'light', 'twoink': 'light', 'tracker': 'dark'}
 
 
 # ----- nothing of this computer in a picture -----
@@ -174,10 +192,10 @@ def neutral(window, *folders: Path):
             raise SystemExit('A picture would show a name or folder of this computer. Nothing was saved.')
 
 
-def one(name: str, music: Path, out: Path) -> int:
-    """In a program of its own: one picture."""
+def one(name: str, music: Path, out: Path, skins: bool = False) -> int:
+    """In a program of its own: one picture, or (``skins``) one page in every skin."""
     from design import scenes, shots_qt
-    scene, look, mode = PICTURES[name]
+    scene, look, mode = (PAGES[name], 'mono', 'light') if skins else PICTURES[name]
 
     def shown(window, temp):
         from core import programs
@@ -189,40 +207,61 @@ def one(name: str, music: Path, out: Path) -> int:
         scene(window, music, temp)
         shots_qt.settle(shots_qt_app())
         neutral(window, temp, music)
+        if skins:
+            from PySide6.QtGui import QImage
+            from core import theme
+            for key, mode in LOOKS.items():
+                window.ctx.settings.set('skin', key)            # (Settings names it)
+                theme.apply(mode, skin=key)
+                window.settings_page.overview.refresh()
+                shots_qt.settle(shots_qt_app(), 900)
+                neutral(window, temp, music)
+                shots_qt.settle(shots_qt_app(), 200)            # (shorter words may need fewer lines)
+                picture = window.grab().toImage().convertToFormat(QImage.Format.Format_RGB888)
+                if not picture.save(str(out / f'{key}-{name}.webp'), 'WEBP', 88):
+                    raise SystemExit('Qt cannot write WebP pictures here.')
 
     def shots_qt_app():
         from PySide6.QtWidgets import QApplication
         return QApplication.instance()
     scenes.SCENES = {name: shown}
-    return shots_qt.main(['--out', str(out), '--size', '1280x800', '--skin', look, '--mode', mode, '--only', name])
+    return shots_qt.main(['--out', str(temporary(out) if skins else out), '--size', '1280x800', '--skin', look, '--mode', mode, '--only', name])
+
+
+def temporary(out: Path) -> Path:
+    """``shots_qt`` saves a picture of its own, which is not wanted then."""
+    return Path(tempfile.mkdtemp())
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--only', default='', help='comma-separated: ' + ', '.join(PICTURES))
     parser.add_argument('--music', default=str(MUSIC), help='a folder with tagged songs, one folder per album')
-    parser.add_argument('--out', default=str(FOLDER))
+    parser.add_argument('--skins', action='store_true', help='every page in every skin, for docs/skins.md')
+    parser.add_argument('--out')
     parser.add_argument('--one', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    music, out = Path(args.music), Path(args.out)
+    music, out, every = Path(args.music), Path(args.out or (SKINS if args.skins else FOLDER)), PAGES if args.skins else PICTURES
     if args.one:
-        return one(args.one, music, out)
-    names = [name for name in args.only.split(',') if name] or list(PICTURES)
-    if unknown := set(names) - set(PICTURES):
-        parser.error(f'no such picture: {", ".join(sorted(unknown))}; there are {", ".join(PICTURES)}')
+        return one(args.one, music, out, args.skins)
+    names = [name for name in args.only.split(',') if name] or list(every)
+    if unknown := set(names) - set(every):
+        parser.error(f'no such picture: {", ".join(sorted(unknown))}; there are {", ".join(every)}')
     if not songs(music):
         parser.error(f'no songs in {music}. Copy a few tagged songs with covers there first, a folder per album.')
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='audio-multitool-preview-', ignore_cleanup_errors=True) as base:
         for name in names:
-            done = subprocess.run([sys.executable, __file__, '--one', name, '--music', str(music), '--out', str(out)], cwd=ROOT,
+            done = subprocess.run([sys.executable, __file__, '--one', name, '--music', str(music), '--out', str(out), *(['--skins'] if args.skins else [])], cwd=ROOT,
                                   capture_output=True, encoding='utf-8', errors='replace',
                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-                                  env=os.environ | {'TEMP': base, 'TMP': base, 'TMPDIR': base, 'PYTHONUTF8': '1'})
+                                  env=os.environ | {'AUDIO_MULTITOOL_TRIAL': str(Path(base) / 'trial'),        # not how this computer is set up
+                                                    'TEMP': base, 'TMP': base, 'TMPDIR': base, 'PYTHONUTF8': '1'})
             if done.returncode:
                 print(f'{name} could not be made:\n{(done.stdout + done.stderr)[-3000:]}')
                 return 1
-            print(f'{name}.png', (out / f'{name}.png').stat().st_size // 1024, 'KB', flush=True)
+            made = sorted(out.glob(f'*-{name}.webp')) if args.skins else [out / f'{name}.png']
+            print(name, len(made), 'pictures,', sum(path.stat().st_size for path in made) // 1024, 'KB', flush=True)
     print('Now look at each picture, then commit them with the change.')
     return 0
 

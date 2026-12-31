@@ -18,20 +18,23 @@ play them with an equalizer.** One app instead of five, open source, without ads
 | **Download** | Music (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites, whole playlists too, with yt-dlp: as MP3, M4A, WAV, FLAC or Opus, videos up to 4K. A set or playlist can become one numbered and tagged album. |
 | **Library & Tags** | Edit title, artist, album, cover, genre, year, BPM and key of MP3, M4A, FLAC, Ogg, Opus, WAV, AIFF and WMA files, one song or hundreds at once. Ready-made exports for Apple Music and Spotify local files. |
 | **Convert** | MP3, AAC, ALAC, FLAC, Opus, WAV and more, with presets or your own settings. Tags and covers come along. |
-| **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well, puts them in a good order for a DJ set, saves the set as a folder for your DJ program, and the results into the tags. |
+| **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well and saves the results into the tags. |
+| **DJ sets** | Puts songs in a good order for mixing and shows how well each change fits. Move, pin and swap songs, listen to a change, then save the set as a folder for your DJ program. |
 | **Player** | Plays your files with a live equalizer (3 to 20 bands), big view, mini player, sleep timer and playlists. |
 
 - **Your original files stay as they are** unless you press one of the buttons that say otherwise. Those ask first and keep the old version.
 - **Offline:** apart from downloads and updates everything happens on your computer. Nothing about your music is sent anywhere.
-- **Your look:** eight skins, each light or dark. The app speaks English and Spanish (Mexico).
+- **Your look:** [eight skins](docs/skins.md), each light or dark. The app speaks English and Spanish (Mexico).
 
 ## What it looks like
 
+These pictures show the **Monochrome** skin, the one a new copy begins with. **[See all eight skins on every page](docs/skins.md)**
+
 | | |
 |---|---|
-| ![Library & Tags: a list of songs, and the title, artist, album and cover of the selected one](docs/screenshots/library.png) **Library & Tags** | ![BPM & Key: songs with their tempo, key and Camelot code](docs/screenshots/bpm-key.png) **BPM & Key** |
-| ![Convert: songs being converted to MP3, some done, two running](docs/screenshots/convert.png) **Convert** (Jukebox skin) | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** (Pocket synth skin) |
-| ![The Player in a skin like a music player from 1998](docs/screenshots/playlist-98.png) **Playlist 98 skin** | ![DJ set: songs in a good order for mixing, and between every two of them how well the change will work](docs/screenshots/dj-set.png) **DJ set** in BPM & Key |
+| ![Download: a playlist being downloaded, some songs done, one running](docs/screenshots/download.png) **Download** | ![Library & Tags: a list of songs, and the title, artist, album and cover of the selected one](docs/screenshots/library.png) **Library & Tags** |
+| ![Convert: songs being converted to MP3, some done, two running](docs/screenshots/convert.png) **Convert** | ![BPM & Key: songs with their tempo, key and Camelot code](docs/screenshots/bpm-key.png) **BPM & Key** |
+| ![DJ sets: a chain of songs in a good order for mixing, and between every two of them how well the change will work](docs/screenshots/dj-set.png) **DJ sets** | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** in the Player, dark |
 
 ## Install
 
@@ -40,8 +43,9 @@ Get the zip for your computer from the **[latest release](https://github.com/drg
 
 **Windows 10 or 11**
 1. Right-click the zip → **Properties** → tick **Unblock** → OK. (This stops the "Windows protected your PC" warning.)
-2. Right-click it → **Extract All…** → type `%LOCALAPPDATA%\Programs` as the folder → **Extract**.
-3. Double-click **Audio Multitool.exe** in the new `Audio Multitool` folder. If Windows still warns: **More info → Run anyway**.
+2. Right-click it → **Extract All…** → **Extract**.
+3. Double-click **Audio Multitool.exe** in the new `Audio Multitool` folder. If Windows still warns: **More info → Run anyway**. The app then offers to
+   move itself to your Programs folder.
 
 **Mac with Apple silicon (M1 or newer)**
 1. Double-click the zip and drag **Audio Multitool.app** to **Applications**.

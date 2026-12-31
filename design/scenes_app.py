@@ -7,6 +7,8 @@ releases, and never opens a modal dialog: windows of their own (setup, the resta
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt
 
 from core import __version__
@@ -402,6 +404,29 @@ def setup_options(window, temp):
     return setup
 
 
+def _loose(window):
+    """As if this were the packaged app, just unpacked in Downloads (nothing is moved here)."""
+    from app.moving import place
+    from app.update.where import NAME, Copy, program_in
+    mover, folder = window.settings_page.mover, Path('D:/Downloads') / NAME
+    mover.copy, mover.standing = Copy(folder, program_in(folder)), place.LOOSE
+    return mover
+
+
+def move_offer(window, temp):
+    """The line that offers to move the app to Programs."""
+    from app.moving import work
+    _reset(window)
+    window.show_tool('player')
+    _loose(window).tell.emit('offer', work.There(work.NOTHING))
+
+
+def setup_move(window, temp):
+    """Setup's options of a copy that was just unpacked: Move the app comes first."""
+    _loose(window)
+    return setup_options(window, temp)
+
+
 def open_audio(window, temp):
     """The small window beside Windows' own page, with a few types done (Windows is neither asked nor opened)."""
     from app.openwith import beside, standard
@@ -578,6 +603,8 @@ SCENES = {
     'app-setup-language': setup_language,
     'app-setup-options': setup_options,
     'app-open-audio': open_audio,
+    'app-move-offer': move_offer,
+    'app-setup-move': setup_move,
     'app-side-menu': side_menu,
     'app-setup-look': setup_look,
     'app-setup-layout': setup_layout,
