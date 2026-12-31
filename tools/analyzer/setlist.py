@@ -105,6 +105,9 @@ class SetList:
         """The song with this ``id``."""
         return next((one for one in self.everything() if one.id == number), None)
 
+    def find(self, path) -> SetSong | None:
+        return next((one for one in self.everything() if one.path == path), None)
+
     def place(self, number: int) -> int | None:
         return next((n for n, one in enumerate(self.songs) if one.id == number), None)
 

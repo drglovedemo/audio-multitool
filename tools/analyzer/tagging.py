@@ -24,10 +24,12 @@ KEY_STYLES = {NAME: 'Am', CAMELOT: '8A'}        # how a key is written: the save
 
 @dataclass(frozen=True)
 class InTags:
-    """The BPM and key a file's tags hold ('' = none), and the kind of tags (``core.tags.TagInfo.kind``)."""
+    """The BPM and key a file's tags hold ('' = none), and the kind of tags (``core.tags.TagInfo.kind``); its title and artist, for a DJ set."""
     bpm: str = ''
     key: str = ''
     kind: str = ''
+    title: str = ''
+    artist: str = ''
 
     def __bool__(self):
         return bool(self.bpm or self.key)
@@ -43,7 +45,7 @@ def read(path) -> InTags | None:
     if Path(path).suffix.lower() not in tags.SUPPORTED_EXTENSIONS:
         return None
     info = tags.read_tags(path)
-    return InTags(info.fields['bpm'], info.fields['key'], info.kind)
+    return InTags(info.fields['bpm'], info.fields['key'], info.kind, info.fields['title'], info.fields['artist'])
 
 
 _NOTE_KEY = re.compile(r'([A-Ga-g])\s*([#♯b♭]?)\s*(M|m|(?i:maj(?:or)?|min(?:or)?))?')

@@ -342,12 +342,13 @@ def analyze_samples(path: Path, samples, places: int = 0) -> Result:
         raise MediaError(texts.TOO_SHORT.format(seconds=MIN_SECONDS))
     if _loudness(samples) < SILENT_RMS:
         raise MediaError(texts.SILENT)
-    tempo = dsp.estimate_mix_tempo(samples, places) if places else dsp.estimate_tempo(samples)
+    heard = dsp.first_pass(samples)
+    tempo = dsp.estimate_mix_tempo(samples, places) if places else dsp.estimate_tempo(samples, heard)
     key = dsp.estimate_key(samples)
     result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
                     beat_steady=round(tempo.steady, 2), octave_sure=tempo.octave_sure, key_votes=round(key.votes, 2), key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
                     seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5, places=places,
-                    energy=dsp.estimate_energy(samples))
+                    energy=dsp.estimate_energy(samples, heard))
     if tempo.changes:
         result.bpm_slowest, result.bpm_fastest = tempo.changes
     if key.tonic is not None:
@@ -372,10 +373,11 @@ def analyze(path, *, cancel=None) -> Result:
 
 
 def analyze_many(paths: list[Path], *, cancel=None,
-                 on_result=lambda index, outcome: None, workers: int | None = None) -> list:
+                 on_result=lambda index, outcome: None, on_start=lambda index: None, workers: int | None = None) -> list:
     """Analyze several files at once. Returns one outcome per file, in order: a Result, or the
-    MultitoolError that file raised. ``on_result`` is called as each file finishes."""
+    MultitoolError that file raised. ``on_start`` is called as each file begins, ``on_result`` as it finishes."""
     def one(index, path):
+        on_start(index)
         try:
             result = analyze(path, cancel=cancel)
         except (MultitoolError, OSError) as error:

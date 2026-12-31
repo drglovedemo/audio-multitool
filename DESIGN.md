@@ -58,7 +58,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Lists:** a cell's words start and end 8 px inside their column, exactly under the header's; numbers line up on the
   right and so does their header. An icon in a button stands 6 px before its words.
 - **A DJ set is a chain** (v.8.42.0, the owner's choice "B"): a card per song, and between two cards the way from one into the other, on one upright line. Always
-  sign + word + reason (✓ Good, ≈ Possible, ⚠ Hard; Lucide icons). Hard = the line is broken, so it is seen without its colour. The chosen card is filled.
+  sign + word + reason (✓ Good, ≈ Possible, ⚠ Hard; Lucide icons). Hard = the line is broken, so it is seen without its colour. The card of the song that plays is filled, the clicked one has a 2 px outline (the owner's wish, v.9.0.1; both: the outline inside the fill).
 - **The set's player** (v.8.44.0, the owner's choice "A"): a panel in the right column, under the song's: cover and name, the song's shape with the mix to come tinted,
   the keys, four round knobs, the volume, what comes next and how. Knobs: a 270° ring, lit from its middle in the playing colour, name and value under it.
 - **The card for one transition** (v.9.0.0, the owner's choice: both sizes, a key on the card between them): a picture per preset, two bands of small squares, the song that goes (quiet)

@@ -38,6 +38,7 @@ flat it only applies the volume, and at full volume it hands the sound on bit fo
 from __future__ import annotations
 
 import queue
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -62,6 +63,7 @@ RECOVERED_AFTER = 2.0           # s of sound played after a reopening that count
 RATES = (48000, 44100)          # tried when an output refuses its own sample rate
 RUNNING_DRY = 0.012             # s of sound left: the last ms kept back by the limiter wait no longer for the next song
 LET_GO_AFTER = 1.0              # s: an output nothing plays on is closed after this (the next song usually starts sooner)
+SHORT_TURN, LONG_TURN = 0.0005, 0.005   # s: Python's turns while something plays, and its usual ones
 BUSY_RETRY = 60.0               # s: a chosen output that refused to open (another app holds it) is tried again after this
 FLAT = tuple(float(g) for g in PRESETS['Flat'])
 
@@ -971,6 +973,16 @@ class _SoundThreadWorker(QObject):
         self.feeder.backend = None
 
 
+_sounding: set[int] = set()                     # the outputs that play now
+
+
+def _let_sound_go_first(output, on: bool):
+    """While something plays, Python goes from one thread to the next ten times as often (v.9.0.1). The sound thread needs its turn many times for
+    every few ms of sound; beside long work of another thread (a DJ set being put in order) each turn could take 5 ms, and the output ran dry: a pop."""
+    (_sounding.add if on else _sounding.discard)(id(output))
+    sys.setswitchinterval(SHORT_TURN if _sounding else LONG_TURN)
+
+
 class AudioOutput(QObject):
     """Plays songs on a sound thread of its own. Commands return at once; what happens
     arrives as signals on the GUI thread. Call ``close()`` before the window goes away."""
@@ -1066,6 +1078,10 @@ class AudioOutput(QObject):
         self._feeder.post('stop')
 
     def close(self):
+        _let_sound_go_first(self, False)
+        self._close()
+
+    def _close(self):
         """Stop playing, kill ffmpeg, free the sound output and end the sound thread (waits)."""
         if self._thread.isRunning():
             self._shutdown.emit()
@@ -1073,6 +1089,8 @@ class AudioOutput(QObject):
             self._thread.wait(5000)
 
     def _dispatch(self, kind, value):
+        if kind == 'state':
+            _let_sound_go_first(self, value == PLAYING)
         if kind == 'note':
             self.note.emit(*value)
             return

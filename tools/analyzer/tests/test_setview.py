@@ -26,6 +26,9 @@ def found(path, bpm=120.0, code='8A', sure=True, key_sure=True):
                         key_votes=0.5, key_score=0.9, key_margin=0.9 if key_sure else 0.01, key_alternative='C major')
 
 
+ANALYZE = ui.AnalyzerTab.analyze
+
+
 @pytest.fixture
 def tab(in_language, qtbot, isolated_settings, monkeypatch):
     monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
@@ -166,6 +169,77 @@ def test_songs_straight_from_the_computer(qtbot, view, tab, tmp_path, monkeypatc
     view.files_wanted.emit(True)
     qtbot.waitUntil(lambda: view.status.text() == texts.SET_NOTHING_NEW, timeout=20000)
     assert len(view.set) == 6
+
+
+def test_songs_of_a_folder_show_up_while_they_are_listened_to(qtbot, tab, tmp_path, monkeypatch):
+    """v.9.0.1: the page is there at once; each song joins the list when its turn comes, and then they glide into order."""
+    import threading
+
+    from tools.analyzer import memory
+    folder, go = tmp_path / 'New', threading.Event()
+    folder.mkdir()
+    for name in 'abcd':
+        (folder / f'{name}.wav').write_bytes(b'RIFF')
+    speeds = {'a': (126, '3A'), 'b': (120, '8A'), 'c': (123, '2A'), 'd': (121, '1A')}
+
+    def analyze_many(paths, *, on_start, on_result, **_more):
+        for number, path in enumerate(paths[:3]):
+            on_start(number)
+        on_result(1, found(paths[1], *speeds[paths[1].stem]))
+        go.wait(10)
+        on_start(3)
+        for number in (0, 2, 3):
+            on_result(number, found(paths[number], *speeds[paths[number].stem]))
+        return len(paths), 0
+    monkeypatch.setattr(ui.AnalyzerTab, 'analyze', ANALYZE)                     # (the fixture took it away)
+    monkeypatch.setattr(memory, 'analyze_many', analyze_many)
+    monkeypatch.setattr(tab, '_choose_folder', lambda: [str(folder)])
+    tab.show_under(ui.SETS)
+    view = tab.set_view
+    view.files_wanted.emit(True)
+    assert view.front.currentWidget() is view.work and view.busy                # at once, still without a song
+    qtbot.waitUntil(lambda: [one.name for one in view.coming] == ['a', 'b', 'c'] and view.coming[1].found.bpm == 120, timeout=10000)
+    assert view.table.topLevelItemCount() == 3 and not view.set.everything() and view.table.isEnabled()
+    assert view.status.text() == texts.SET_LISTENING.format(done=1, total=3)
+    ids = {one.name: one.id for one in view.coming}
+    view.play()                                                                 # not yet
+    assert not view.player.active
+    go.set()
+    qtbot.waitUntil(lambda: len(view.set) == 4 and not view.busy, timeout=10000)
+    assert not view.coming and view.table.topLevelItemCount() == 4 and names(view) != 'a b c d'
+    assert all(view.set.get(ids[name]).name == name for name in 'abc')          # the same rows, so they glide
+    # and into a set that is there already
+    (folder / 'e.wav').write_bytes(b'RIFF')
+    monkeypatch.setattr(memory, 'analyze_many', lambda paths, *, on_start, on_result, **_m: (on_start(0), on_result(0, found(paths[0], 122, '2A')), (1, 0))[2])
+    view.files_wanted.emit(True)
+    qtbot.waitUntil(lambda: len(view.set) == 5 and not view.busy, timeout=10000)
+    assert not view.coming
+
+
+def test_a_folder_that_is_not_read_to_the_end(qtbot, tab, tmp_path, monkeypatch):
+    monkeypatch.setattr(tab, '_choose_folder', lambda: [str(tmp_path / 'nothing here')])
+    tab.show_under(ui.SETS)
+    view = tab.set_view
+    view.files_wanted.emit(True)
+    qtbot.waitUntil(lambda: not view.busy and view.front.currentWidget() is view.empty, timeout=10000)
+    assert not view.coming and view.new_button.isEnabled()
+
+
+def test_the_song_that_plays_is_filled_and_the_clicked_one_has_an_outline(qtbot, view, looks):
+    looks('mono')
+    table = view.table
+
+    def look(name):
+        QApplication.processEvents()
+        card = table.card(table.row_of(next(one.id for one in view.set.songs if one.name == name)))
+        image = table.viewport().grab().toImage()
+        return [image.pixelColor(x, y).name() for x, y in ((card.left() + 5, card.top() + 11), (card.center().x(), card.top() + 1))]
+    fill, plain = theme.PALETTE['primary'], theme.PALETTE['list_ground']
+    pick(view, 'b')
+    view._show_playing(str(view.set.songs[2].path))
+    assert look('b') == [plain, fill] and look('c') == [fill, fill] and look('d')[0] == plain and look('d')[1] != fill
+    pick(view, 'c')                                                             # both: the outline is seen inside
+    assert look('c')[0] == fill and look('b') == look('a')
 
 
 def test_only_the_selected_songs(qtbot, fill):

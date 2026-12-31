@@ -43,6 +43,7 @@ LINE_FROM = 560                 # px the page is high at least when the energy's
 PIN_KEYS, SWAP_KEYS, ORDER_KEYS = 'Ctrl+P', 'Ctrl+E', 'Ctrl+R'
 LISTEN_KEYS, SAVE_KEYS = 'Ctrl+T', 'Ctrl+S'
 TOUR_KEY = 'analyzer'           # the tour is asked for by the tool's id (tool.py, tour.py)
+ARRIVE_MS = 70                  # between two songs that join the list while their folder is read
 KEEP_MS = 700                   # a changed set is remembered this long after the last change
 UP_KEYS, DOWN_KEYS, UNDO_KEYS = 'Alt+Up', 'Alt+Down', 'Ctrl+Z'
 CLASH = 0.6                     # more hard changes than this share: the songs do not go together at all
@@ -75,6 +76,12 @@ class SetView(QWidget):
         self.ctx, self.others = ctx, others
         self.set = setlist.SetList()
         self.busy = False
+        self.coming: list[setlist.SetSong] = []         # songs from the computer that are being listened to, in that order: seen already, not in the set yet
+        self._expecting = False
+        self._arrive = QTimer(self)             # they join the list one after the other, not all at once
+        self._arrive.setInterval(ARRIVE_MS)
+        self._arrive.timeout.connect(self._next_arrives)
+        self._waiting: list[setlist.SetSong] = []
         self._speeds_changed = False            # … since the set was ordered last
         self.store = store or setstore.Store()
         self.set.songs, self.set.aside = self.store.current()       # as it was when the app closed
@@ -280,16 +287,94 @@ class SetView(QWidget):
 
         def done(found):
             self.player.stop()                  # it is another set
+            self.coming = []
             self.set.start(*found)
             words = texts.SET_MADE.format(count=len(self.set))
             if self.set.aside:
                 words += texts.SET_MADE_ASIDE.format(count=len(self.set.aside))
             self._speeds_changed = False
-            self.refresh(words)
-            self.table.scrollToTop()
+            with self.table.shifting():
+                self.refresh(words)
+                self.table.scrollToTop()
             self.table.setFocus()               # the arrow keys and Alt+arrow work at once
             self._find_energy()
         self._run(len(songs), work, done)
+
+    # ----- songs from the computer: seen while they are listened to -----
+    def expect(self):
+        """Files were chosen: from now on they show up here."""
+        self.close_swap()
+        self.transition.close()
+        self._expecting, self.coming, self._waiting = True, [], []
+        self._set_busy(True)
+        self.refresh(texts.SET_FROM_FILES)
+
+    def comes(self, songs):
+        """These songs are being listened to now, or were: then they have a result."""
+        if not self._expecting:
+            return
+        known = {one.path: number for number, one in enumerate(self.coming)}
+        found = False
+        for song in songs:
+            waits = next((n for n, one in enumerate(self._waiting) if one.path == song.path), None)
+            if song.path in known:
+                self.coming[known[song.path]] = replace(song, id=self.coming[known[song.path]].id)
+                found = True
+            elif waits is not None:
+                self._waiting[waits] = replace(song, id=self._waiting[waits].id)
+            elif self.set.find(song.path) is None:
+                self._waiting.append(song)
+        if found:
+            self._show_coming()
+        if self._waiting and not self._arrive.isActive():
+            self._next_arrives()
+            self._arrive.start()
+
+    def _next_arrives(self):
+        if not self._waiting:
+            self._arrive.stop()
+            return
+        many = max(1, len(self._waiting) // 12)     # (hundreds that are known already do not take a minute)
+        self.coming += self._waiting[:many]
+        del self._waiting[:many]
+        self._show_coming(joins=True)
+
+    def _show_coming(self, joins: bool = False):
+        bar = self.table.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum() - 2
+        if joins:
+            with self.table.shifting():
+                self._show_songs()
+        else:
+            self._show_songs()
+        if joins and at_end and bar.maximum() > bar.value():        # who looks at the end goes along
+            motion.tween(self.table, 'follow', bar.value(), bar.maximum(), lambda value: bar.setValue(round(value)), duration=motion.QUICK)
+        done = sum(one.why != 'not_done' for one in self.coming)
+        self._say(texts.SET_LISTENING.format(done=done, total=len(self.coming) + len(self._waiting)) if self.coming else texts.SET_FROM_FILES)
+
+    def as_seen(self, song: setlist.SetSong) -> setlist.SetSong:
+        """The same song as the one that is seen already: it glides to its place."""
+        seen = next((one for one in (*self.coming, *self._waiting) if one.path == song.path), None)
+        return replace(song, id=seen.id) if seen is not None else song
+
+    def arrived(self, more: bool):
+        """All were listened to. ``more``: they are put in order next, and stay in sight until then."""
+        if not self._expecting:
+            return
+        self._arrive.stop()
+        self.coming += self._waiting
+        self._expecting, self._waiting = False, []
+        self._set_busy(False)
+        if more:
+            self._show_songs()
+        else:
+            self._coming_over()
+
+    def _coming_over(self):
+        """They are in the set now, or will never be."""
+        if self.coming or not self.set.everything():
+            self.coming = []
+            self.refresh()
 
     def order_again(self):
         if self.busy or len(self.set) < 2:
@@ -305,7 +390,8 @@ class SetView(QWidget):
             self.set.know({one.id: {'found': one.found} for one in known if one.found.energy is not None})
             better = self.set.order(order)
             self._speeds_changed = False
-            self.refresh(texts.SET_ORDERED if better else texts.SET_ORDERED_SAME)
+            with self.table.shifting():
+                self.refresh(texts.SET_ORDERED if better else texts.SET_ORDERED_SAME)
             self.table.setFocus()
         self._run(len(songs), work, done)
 
@@ -360,9 +446,11 @@ class SetView(QWidget):
     def add(self, songs: list[setlist.SetSong]):
         """More songs from the page, each where it fits best."""
         def done(looked):
+            self.coming = []
             self.set.add(looked)
             self._find_energy()
-            self.refresh(texts.SET_ADDED.format(count=len(looked)))
+            with self.table.shifting():
+                self.refresh(texts.SET_ADDED.format(count=len(looked)))
             self.table.go_to([one.id for one in looked])
         self._run(len(songs), lambda job: _look(songs, job.token), done)
 
@@ -377,6 +465,7 @@ class SetView(QWidget):
             if result is not None:
                 done(result)
             else:
+                self._coming_over()
                 self._say(failed[0] if failed else '', error=bool(failed))
         self.ctx.jobs.submit(texts.JOB_SET.format(count=count), 'BPM & Key', work, on_done=finished,
                              on_failed=lambda message: failed.append(str(message)), ask_before_close=False)
@@ -724,10 +813,15 @@ class SetView(QWidget):
         self.line.setVisible(self.line.known() and self.height() >= LINE_FROM)
 
     # ----- showing it -----
+    def _show_songs(self) -> list:
+        """The list as it is now, with the songs that are only on their way; returns the changes."""
+        changes = self.set.changes()
+        self.table.show_set((*self.set.songs, *self.coming), self.set.aside, changes, [self.set.how(*pair) for pair in zip(self.set.songs, self.set.songs[1:])])
+        return changes
+
     def refresh(self, words: str | None = None):
         """Show the set as it is now; ``words``: what just happened, for the line at the bottom (None: leave it)."""
-        changes = self.set.changes()
-        self.table.show_set(self.set.songs, self.set.aside, changes, [self.set.how(*pair) for pair in zip(self.set.songs, self.set.songs[1:])])
+        changes = self._show_songs()
         self.player.show_set(self.set.songs)
         self.transition.refresh()
         if not len(self.set) and self.player.active:        # its page would be out of sight
@@ -753,7 +847,7 @@ class SetView(QWidget):
             words_aside = texts.ASIDE_TITLE.format(count=len(aside)) + ': ' + ', '.join(one.name for one in aside)
             self.aside.ensurePolished()
             set_words(self.aside, self.aside.fontMetrics().elidedText(words_aside, Qt.TextElideMode.ElideRight, swappanel.WIDTH - 96).replace('&', '&&'))
-        self.front.setCurrentWidget(self.work if self.set.everything() else self.empty)
+        self.front.setCurrentWidget(self.work if self.set.everything() or self.coming or self._expecting else self.empty)
         self.empty.show_again(logic.options()['set_made'] or bool(self.store.saved()))
         self.folder_button.setVisible(self.last_saved is not None and self.last_saved in {folder for name, _when, folder, _count in self.store.saved()
                                                                                         if name == self.set.name})
@@ -829,7 +923,7 @@ class SetView(QWidget):
 
     def _show_song(self):
         """The panel for what is selected."""
-        ids, changes = self.table.selected_ids(), self.set.changes()
+        ids, changes = [number for number in self.table.selected_ids() if self.set.get(number)], self.set.changes()
         one = self.set.get(ids[0]) if ids else None
         place = self.set.place(one.id) if one is not None else None
         self.song.show_for(place, one, changes[place - 1] if place else None, changes[place] if place is not None and place < len(changes) else None,
@@ -850,7 +944,7 @@ class SetView(QWidget):
     def _set_enabled(self):
         free, ids = not self.busy, self.table.selected_ids()
         placed = [self.set.get(number) for number in ids if self.set.place(number) is not None]
-        self.table.setEnabled(free)
+        self.table.setEnabled(free or self._expecting)      # (it can be scrolled while songs come)
         self.undo_button.setEnabled(free and bool(self.set.last_change))
         self.order_button.setEnabled(free and len(self.set) > 1)
         self.new_button.setEnabled(free)

@@ -516,6 +516,7 @@ def _set(change=None, layout: str = 'classic', rows=None, after=None):
         songs = [_set_song(temp, *row) for row in (SET_ROWS if rows is None else rows)]
         view.transition.close()
         view.player._stopped()
+        view.coming = []
         view.set.__init__()
         view._speeds_changed = False
         view.set.start(change(songs, temp) if change else songs)
@@ -632,6 +633,18 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
             wait(lambda: {str(song.path), str(following.path)} <= set(view.deck._covers), 20)
         view.table.go_to([view.set.songs[number + 1].id])
     return shown
+
+
+def _arriving(view):
+    """A folder is being read: some songs are known, the last ones are being listened to."""
+    from dataclasses import replace
+    from tools.analyzer import logic, texts
+    songs = list(view.set.songs)
+    view.set.__init__()
+    view._expecting, view.coming = True, [one if n < 5 else replace(one, found=logic.Result(one.path), why='not_done') for n, one in enumerate(songs[:9])]
+    view._set_busy(True)
+    view.refresh(texts.SET_LISTENING.format(done=5, total=9))
+    view._expecting, view.busy = False, False
 
 
 def _cleared(view):
@@ -865,6 +878,7 @@ SCENES = {
     'mix-auto': _set(after=_transition(True, ('', 0), 181.0, mixing=True)),
     'mix-no-beat': _set(after=_transition(False, ('fade', 0), clear=False)),
     'set-orders': _set(after=lambda view: view.shape_box.showPopup()),
+    'set-arriving': _set(after=_arriving),
     'set-swap': _set(after=_swap_open),
     'set-names': _set(_long_names),
     'set-missing': _set(after=_missing),

@@ -243,9 +243,9 @@ def fill_energy(paths: list[Path], *, cancel=None, on_song=lambda done: None) ->
 
 
 def analyze_many(paths: list[Path], *, again: bool = False, cancel=None, on_known=lambda results: None,
-                 on_result=lambda index, outcome: None, on_problem=lambda error: None) -> tuple[int, int]:
+                 on_start=lambda index: None, on_result=lambda index, outcome: None, on_problem=lambda error: None) -> tuple[int, int]:
     """Analyze the songs that are not known yet (``again``: all of them) and remember their results, also when it is
-    cancelled half-way. ``on_known({index: Result})`` comes first, then ``on_result`` as each other song finishes;
+    cancelled half-way. ``on_known({index: Result})`` comes first, then ``on_start`` and ``on_result`` as each other song begins and finishes;
     ``on_problem`` when the results could not be remembered. Returns (how many were analyzed, how many known)."""
     store = Remembered()
     known = {} if again else {index: result for index, path in enumerate(paths) if (result := store.find(path))}
@@ -264,7 +264,7 @@ def analyze_many(paths: list[Path], *, again: bool = False, cancel=None, on_know
         on_result(rest[number], outcome)
 
     try:
-        outcomes = logic.analyze_many([paths[index] for index in rest], cancel=cancel, on_result=finished)
+        outcomes = logic.analyze_many([paths[index] for index in rest], cancel=cancel, on_result=finished, on_start=lambda number: on_start(rest[number]))
     finally:
         try:
             store.save()
