@@ -20,7 +20,7 @@ from scipy import fft
 
 WINDOW = 4096 / 48000               # s: the piece of sound that is looked at …
 OVER = 4                            # … and so many of them lie over each other at any moment
-LOOSE = 0.005                       # s: the sound may be this far from its place
+LOOSE = 0.0044                      # s: the sound may be this far from its place
 EARLY, FITS = 0.5, 0.85             # from this share of it on it may jump, if the other place sounds so much the same (0..1)
 FAR = 0.2                           # so much better a near place must sound to be taken instead of one that keeps the next jump far off
 VOICE = 150, 300, 4000, 6000        # Hz: what the search listens to (rising between the first two, falling between the last two)
