@@ -67,7 +67,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Its size grip** (v.8.33.0): in the header before "Title", 24 px, the two corner lines of the page cover's grip in the header's own colour
   (`Skin.header_ink`); under the mouse a panel with a line round it. Covers 20-96 px, corners never rounder than 10 px, letters as much bigger as the row from
   46 px on (v.8.39.0; pixel letters in whole steps), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
-- **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 4 px wide with round ends, one every 10 px, 18 px from the cover or the song's name; the first up to 92 % of the
+- **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 9 px wide with round ends, one every 16 px (the only size since v.8.40.0), 18 px from the cover or the song's name; the first up to 92 % of the
   cover's height and 55 % opaque in the colour for what plays, the last 12 % and 5 %. Both sides alike. Still: a 2 px line. Never behind words or
   buttons, and quieter than the title and the Play key. Other looks by choice (v.8.37.0, `core/visuals.py`): wave or dots, thin or thick; with the person's
   or the cover's colours it is stronger (85-95 %), and a gradient keeps 45 % at the end, so its last colour is seen.
