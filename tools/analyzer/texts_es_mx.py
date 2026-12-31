@@ -472,8 +472,8 @@ TOUR_ASIDE_TEXT = 'No se encontró el BPM de esta, así que espera al final. Arr
 TOUR_LATER_TITLE = 'Agrega canciones después'
 TOUR_LATER_TEXT = 'Presiona esto y elige dónde están las canciones. Cada una va a donde queda mejor.'
 TOUR_HEAR_TITLE = 'Escúchalo'
-TOUR_HEAR_TEXT = ('“{listen}” reproduce solo el cambio después de la canción en la que hiciste clic. “{play}” lo reproduce todo en '
-                  'el Reproductor, en este orden.')
+TOUR_HEAR_TEXT = ('“{listen}” reproduce solo el cambio después de la canción en la que hiciste clic. “{play}” lo reproduce todo '
+                  'como una sola mezcla, con un ecualizador a la mano.')
 TOUR_SAVE_TITLE = 'Guarda el set'
 TOUR_SAVE_TEXT = ('“{save}” hace una carpeta en “{folder}” con copias numeradas, una lista de reproducción y otra para '
                   'imprimir, para llevarla en una memoria USB. “{saved}” lo abre otra vez.')

@@ -560,7 +560,7 @@ class SetView(QWidget):
         self.clip.stop()
         one, other = self.set.songs[number], self.set.songs[number + 1]
         self._listening += 1
-        asked, failed = self._listening, []
+        asked, failed, how = self._listening, [], self.set.how(one, other)
 
         def done(clip):
             if asked != self._listening or not self.isVisible():
@@ -578,7 +578,7 @@ class SetView(QWidget):
             self._say(texts.LISTEN_PLAYING.format(one=one.name, other=other.name) + ('' if clip.matched else texts.LISTEN_LOOSE))
             self._show_listening()
         self._say(texts.LISTEN_PREPARING)
-        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, rate=good_rate(), cancel=job.token),
+        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, how, rate=good_rate(), cancel=job.token),
                              on_done=done, on_failed=lambda message: failed.append(str(message)), ask_before_close=False)
 
     def _clip_ended(self):

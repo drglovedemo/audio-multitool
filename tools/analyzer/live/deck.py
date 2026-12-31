@@ -450,7 +450,7 @@ class SetPlayer(QObject):
 
     def _stopped(self):
         self._timer.stop()
-        self.current = self.mix = self._mix_for = self.stream = self._cue = self._planned = None
+        self.current = self.mix = self._mix_for = self.stream = self._planned = None        # (the cue stays: the sound thread may ask for it still)
         self._set_state(STOPPED)
 
     def _set_state(self, state: str):

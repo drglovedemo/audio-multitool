@@ -59,6 +59,8 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   right and so does their header. An icon in a button stands 6 px before its words.
 - **A DJ set is a chain** (v.8.42.0, the owner's choice "B"): a card per song, and between two cards the way from one into the other, on one upright line. Always
   sign + word + reason (✓ Good, ≈ Possible, ⚠ Hard; Lucide icons). Hard = the line is broken, so it is seen without its colour. The chosen card is filled.
+- **The set's player** (v.8.44.0, the owner's choice "A"): a panel in the right column, under the song's: cover and name, the song's shape with the mix to come tinted,
+  the keys, four round knobs, the volume, what comes next and how. Knobs: a 270° ring, lit from its middle in the playing colour, name and value under it.
 - **A smaller page in the sidebar** (v.8.42.0): 26 px further in, 9 pt, under the page it belongs to; the page's arrow unfolds it.
 - **Moving rows by hand** (v.8.20.0): a 2 px teal line where they will go, starting at that folder's indent, and a small tag (panel,
   1 px border) beside the mouse with the song's name or "3 songs". The rows themselves stay put until let go.
@@ -105,7 +107,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 | Download | links in, files out | empty, links pasted, downloading, failed row, done |
 | Library & Tags | edit tags and covers | empty, rows, selection (1 / several), unsaved, saved, failed, long file name |
 | Convert / BPM & Key | batch work on files | empty, queued, running %, done, failed, missing ffmpeg |
-| DJ sets (under BPM & Key) | order songs for mixing | empty, one song, all fine, unsure, not placed, clash, 200+, long names, file gone, Swap open |
+| DJ sets (under BPM & Key) | order songs for mixing | empty, one song, all fine, unsure, not placed, clash, 200+, long names, file gone, Swap open; its player: playing, mixing, paused, last song, low window |
 | Settings | change something, find it fast | overview, each section, search with hits, nothing found, a program missing, small window, Spanish |
 | Player | listen | nothing playing, playing, paused, big view, mini player, EQ folded/unfolded |
 | Settings, setup, dialogs | set up once | groups, fold-outs, program missing, error text |

@@ -325,7 +325,7 @@ def test_real_files_from_beginning_to_end(tmp_path):
     while not stream.finished:
         data = stream.read(2048 * FRAME_BYTES)
         made += len(data) // FRAME_BYTES
-        if not data or stream._coming is not None and not stream._coming.ready():       # (here it runs far faster than it is heard)
+        while not stream.fed():                                                 # (here it runs far faster than it is heard)
             time.sleep(0.01)
         assert time.monotonic() - began < 30 and not stream.failed
     stream.stop()

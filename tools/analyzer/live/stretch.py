@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import numpy as np
 
-LOOSE = 0.0125                      # s: the sound may be this far from its place (more than SEARCH, or it would jump on and on)
-SEARCH = 0.012                      # s: a like-sounding place is looked for this far around the right one (a bass wave of 42 Hz fits in)
+LOOSE = 0.011                       # s: the sound may drift this far from its place
+SEARCH, BACK = 0.013, 0.4           # s: a like-sounding place is looked for so far ahead of the drift, and this share of it behind
 BLEND = 0.012                       # s: how long a jump takes, and how often the place is looked at
 NEAR = 0.15                         # so much better the farthest place must sound to be taken instead of the exact one
 COARSE = 4                          # the search looks at every fourth sample first
@@ -84,8 +84,9 @@ class Stretcher:
         full = len(self._sound) >= max(here, there + self._search) + 2 * self._step
         if not full and not self.ended:
             return self._sound[:0]
-        if full and abs(off) > LOOSE * self.rate:
-            jump = self._alike(here, there)
+        ahead = 1 if tempo > 1 else -1
+        if full and (off * ahead > LOOSE * self.rate or abs(off) > self._search + self._step // 4):
+            jump = self._alike(here, there, ahead)
             piece = self._sound[jump:jump + self._step] * self._in + self._sound[here:here + self._step] * (1 - self._in)
             self._here += jump - here
             self.jumps += 1
@@ -95,11 +96,12 @@ class Stretcher:
         self._place += len(piece) * tempo
         return piece
 
-    def _alike(self, here: int, there: int) -> int:
-        """The place around ``there`` that goes on most like the sound at ``here``."""
+    def _alike(self, here: int, there: int, ahead: int) -> int:
+        """The place around ``there`` that goes on most like the sound at ``here``; rather ``ahead`` of it, so the next jump is far off."""
+        behind = int(self._search * BACK)
         pattern = self._sound[here:here + self._step].sum(axis=1)
-        low = max(0, there - self._search)
-        room = self._sound[low:there + self._search + self._step].sum(axis=1)
+        low = max(0, there - (behind if ahead > 0 else self._search))
+        room = self._sound[low:there + (self._search if ahead > 0 else behind) + self._step].sum(axis=1)
         first = max(0, (_best(pattern[::COARSE], room[::COARSE], (there - low) / COARSE) - 1) * COARSE)
         return low + first + _best(pattern, room[first:first + 2 * COARSE + self._step])
 

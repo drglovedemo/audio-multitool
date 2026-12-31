@@ -471,8 +471,8 @@ TOUR_ASIDE_TEXT = 'No BPM was found for this one, so it waits at the end. Drag i
 TOUR_LATER_TITLE = 'Add songs later'
 TOUR_LATER_TEXT = 'Press this and choose where the songs are. Each one goes where it fits best.'
 TOUR_HEAR_TITLE = 'Hear it'
-TOUR_HEAR_TEXT = ('“{listen}” plays only the change after the song you clicked. “{play}” plays all of it in the Player, in this '
-                  'order.')
+TOUR_HEAR_TEXT = ('“{listen}” plays only the change after the song you clicked. “{play}” plays all of it as one '
+                  'mix, with an EQ at hand.')
 TOUR_SAVE_TITLE = 'Save the set'
 TOUR_SAVE_TEXT = ('“{save}” makes a folder in “{folder}” with numbered copies, a playlist and a track list, ready for a USB stick. '
                   '“{saved}” opens it again.')

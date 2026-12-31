@@ -206,6 +206,11 @@ class MixStream:
         later = max(0.0, min(0.5, (frame - made) / self.rate))
         return Place(place.key, place.at + later * place.speed, place.speed, place.other, place.other_at + later * place.speed if place.other else 0.0, place.share)
 
+    def fed(self) -> bool:
+        """Every song that is needed now has sound ready: for whoever reads faster than it is heard."""
+        with self._lock:
+            return all(deck is None or deck.ready() for deck in (self._deck, self._coming))
+
     # ----- what the Feeder asks a decoder -----
     @property
     def decoded(self) -> bool:

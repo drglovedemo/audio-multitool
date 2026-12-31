@@ -51,6 +51,9 @@
   connecting, Next pressed twice, stale end/error events, a three-hour mix's length, the engine's notes reaching the app's
   log. The memory, stall, held-output, mono/rate, empty-song and slow-decoder tests were each checked by breaking `output.py`
   on purpose: a test failed every time.
+- **The DJ sets' player** (v.8.44.0): `tools/analyzer/tests/test_live.py` (songs with known beats: found where they are, laid bar on bar in the finished stream, stretching
+  within 16 ms, the EQ in dB, no clicks) and `test_live_deck.py` (the player with a pretend sound card, `live_sounds.py`: 80 random key presses, a set that changes while it
+  plays, broken songs, the panel). No test of the tool can reach the speakers (`no_real_sound`). What it sounds like only ears can say.
 - **The guided tours** (v.8.41.0): `tests/test_tour.py` goes through every step in all button layouts, both languages, the usual and the smallest
   window: something is lit, the card covers none of it, no words are cut off; also keys, clicks, endings, the restart in a new language and the app without
   `app/tour`. `tools/analyzer/tests/test_tour.py` compares the person's page and every saved file before and after the tour of DJ sets.

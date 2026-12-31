@@ -113,6 +113,8 @@ audio-multitool/
 │   ├── tidynames.py         Rules for cleaning names from the internet (Download and Library)
 │   ├── playlist.py          Reading and saving .m3u8 / .m3u playlist files
 │   ├── net.py               Opening web addresses: IPv6 and IPv4 race, Cancel works while connecting (setup, updates, covers)
+│   ├── sound/               The sound engine: stream.py (ffmpeg decoder thread), output.py (sound thread, QAudioSink), eq.py (filters, volume), limiter.py, bands.py, texts
+│   ├── coverart.py, volumeslider.py  Covers as pictures; the volume line that can be clicked anywhere
 │   ├── clip.py              Plays a short decoded piece of sound beside the Player (one change of a DJ set)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
@@ -154,11 +156,10 @@ audio-multitool/
 │   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + energyline.py + songpanel.py + swappanel.py + emptyset.py + savewindow.py (the DJ sets page: chain of songs, energy, panel for a song, songs that fit better, the page without a set, Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
-│   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
-│                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
+│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + energyline.py + songpanel.py + swappanel.py + emptyset.py + savewindow.py (the DJ sets page: chain of songs, energy, panel for a song, songs that fit better, the page without a set, Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), live/ (the set's own player: heard.py what a song is like, plan.py how one goes into the next, stretch.py speed without pitch, tone.py + knobs.py EQ and filter, mixer.py one stream of it all, deck.py plays it, panel.py + knob.py + wave.py + column.py what is seen), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
+│   └── player/              ui.py, logic.py (queue), eq_presets.py (the equalizer's names and own presets; no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
-│                            covers.py (decoding covers, the list's small ones), coversize.py (the page's cover: its place and size),
+│                            covers.py (the list's small covers), coversize.py (the page's cover: its place and size),
 │                            layouts.py (the page's button layouts), nowplaying.py (big view), coverflight.py (the cover's way into it and back), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the

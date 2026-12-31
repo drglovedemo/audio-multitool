@@ -141,6 +141,22 @@ def test_a_song_that_cannot_be_played_is_left_out(qtbot, player, songs):
     until(qtbot, lambda: not player.active)
 
 
+def test_any_keys_in_any_order(qtbot, player, songs, capsys):
+    import random
+    dice = random.Random(5)
+    does = (player.next, player.previous, player.toggle, player.mix_now, player.stop, player.plan_again, lambda: player.seek(dice.uniform(0, 22)),
+            lambda: player.play(songs, dice.randrange(4)), lambda: player.show_set(dice.sample(songs, 3)),
+            lambda: setattr(player, 'knobs', Knobs(*(dice.uniform(-1, 1) for _ in range(4)))))
+    player.play(songs)
+    for _ in range(80):
+        dice.choice(does)()
+        qtbot.wait(dice.choice((0, 0, 5, 40, 120)))
+    player.play(songs, 1)
+    until(qtbot, lambda: player.state == deck.PLAYING and player.current == songs[1].id and player.at() > 1)
+    until(qtbot, lambda: player.mix is not None)
+    assert 'Traceback' not in capsys.readouterr().err
+
+
 def test_only_one_thing_makes_sound(qtbot, player, songs):
     hushed = []
     player.ctx.bus.hush.connect(lambda: hushed.append(1))
@@ -285,6 +301,7 @@ def test_who_has_room_in_the_column(qtbot, shown):
     beside.better.setVisible(False)
     beside.open(False)
     assert beside.upper.isVisibleTo(beside) and not shown.isVisibleTo(beside)
+    shown.setParent(None)                                                       # (each is closed by itself)
 
 
 def test_the_set_can_still_go_to_the_player(view, tab):                         # noqa: F811

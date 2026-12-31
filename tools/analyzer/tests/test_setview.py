@@ -689,7 +689,7 @@ def heard(view, monkeypatch):
     from tools.analyzer import setview, transition
     played = []
     monkeypatch.setattr(setview, 'good_rate', lambda: 44100)
-    monkeypatch.setattr(transition, 'make', lambda one, other, **_k: transition.Clip(f'{one.name}>{other.name}'.encode(), 44100, 60, True))
+    monkeypatch.setattr(transition, 'make', lambda one, other, how='', **_k: transition.Clip(f'{one.name}>{other.name}'.encode(), 44100, 60, True))
     monkeypatch.setattr(view.clip, '_open', lambda samples, rate: played.append(samples.decode()) or (Silent(), Silent()))
     return played
 
