@@ -59,6 +59,7 @@ SETS_TITLE = 'Sets de DJ'
 SETS_TIP = 'Canciones en un buen orden para mezclar.'
 SET_NEW = 'Set nuevo'
 SET_NEW_TIP = 'Empieza uno vacío. Deshacer recupera este.'
+SET_PLAYING = 'Se está reproduciendo'
 SET_CLEAR, SET_CLEAR_TIP = 'Vaciar lista', 'Quita todas las canciones. Deshacer las recupera; no se borra ningún archivo.'
 SET_RENAME, SET_RENAME_TITLE, SET_RENAME_LABEL, SET_RENAME_DO = 'Cambiar nombre…', 'Nombre del set', 'Nombre:', 'Aceptar'
 JOB_AGAIN = Plural('Volver a escuchar {count} canción del set de DJ', 'Volver a escuchar {count} canciones del set de DJ')

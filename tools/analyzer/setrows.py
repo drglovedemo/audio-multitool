@@ -3,6 +3,8 @@ the second. Songs that could not be placed stand at the end, after a line that s
 ``setlist.SetList`` and says what the person does (signals)."""
 from __future__ import annotations
 
+import os
+
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QAbstractItemView, QToolTip, QTreeWidget, QTreeWidgetItem
@@ -120,6 +122,7 @@ class SetRows(QTreeWidget):
         self.pointed: tuple[int, int] | None = None     # (song id, 0 or 1): the speed under the mouse
         self.heard: int | None = None           # the change that is played now …
         self.near: int | None = None            # … and the one under the mouse: a click on its key plays it
+        self.playing = ''                       # the path of the song in the Player
         self.drag = _Drag(self)
 
     # ----- filling it -----
@@ -134,13 +137,13 @@ class SetRows(QTreeWidget):
         rows = []
         for number, song in enumerate(songs):
             change = self.changes[number] if number < len(self.changes) else None
-            rows.append(self._row(song, number + 1, change))
+            rows.append(self._row(song, number + 1, change, self.is_playing(song)))
         if aside:
             head = QTreeWidgetItem([texts.ASIDE_ROW])
             head.setFlags(Qt.ItemFlag.ItemIsEnabled)
             head.setSizeHint(0, QSize(0, HEADING))
             rows.append(head)
-            rows += [self._row(song, 0, None) for song in aside]
+            rows += [self._row(song, 0, None, self.is_playing(song)) for song in aside]
         self.addTopLevelItems(rows)
         for row in rows:
             song = row.data(0, SONG_ROLE)
@@ -156,15 +159,22 @@ class SetRows(QTreeWidget):
         self.viewport().update()
 
     @staticmethod
-    def _row(song, number: int, change) -> QTreeWidgetItem:
-        """``number``: its place in the set, 0 for one that is not placed. The row's text is what a screen reader says."""
+    def _row(song, number: int, change, playing: bool = False) -> QTreeWidgetItem:
+        """``number``: its place in the set, 0 for one that is not placed."""
+        row = QTreeWidgetItem()
+        SetRows._describe(row, song, number, change, playing)
+        return row
+
+    @staticmethod
+    def _describe(row: QTreeWidgetItem, song, number: int, change, playing: bool):
+        """The row's text is what a screen reader says."""
         result = song.result
         name = f'{song.name} – {song.artist}' if song.artist else song.name
         energy = texts.ENERGY_NONE if song.energy is None else texts.ENERGY_TIP.format(energy=f'{song.energy:.0f}')
         facts = ', '.join(filter(None, (f'{result.bpm_text()} BPM' if result.bpm_text() else '', result.camelot, logic.short_key(result.key))))
-        words = [f'{number}. {name}' if number else name, facts or '—', *([texts.SET_PINNED_TIP] if song.pinned else []),
+        words = [*([texts.SET_PLAYING] if playing else []), f'{number}. {name}' if number else name, facts or '—', *([texts.SET_PINNED_TIP] if song.pinned else []),
                  *([texts.ROW_INTO.format(change=change_words(change))] if change else [] if number else [why_aside(song)])]
-        row = QTreeWidgetItem(['. '.join(words)])
+        row.setText(0, '. '.join(words))
         row.setData(0, SONG_ROLE, song)
         row.setSizeHint(0, QSize(0, CARD + (LINK if change else GAP)))
         tip = [texts.SET_GONE_TIP.format(path=song.path) if song.missing else f'{name}\n{song.path}', energy]
@@ -176,7 +186,30 @@ class SetRows(QTreeWidget):
             other = logic.shown_key(song.found.key_alternative)
             tip.append(texts.SET_KEY_TIP.format(key=other) if other else texts.SET_KEY_TIP_PLAIN)
         row.setToolTip(0, '\n'.join(tip))
-        return row
+
+    # ----- the song in the Player -----
+    def is_playing(self, song) -> bool:
+        return bool(self.playing) and os.path.normcase(str(song.path)) == self.playing
+
+    def set_playing(self, path: str):
+        """Mark it. Who was looking at the song before goes along to this one; who looks at another place stays there."""
+        before, self.playing = self.playing, os.path.normcase(path)
+        if before == self.playing:
+            return
+        follows, now = not before, None
+        for number in range(self.topLevelItemCount()):
+            item = self.topLevelItem(number)
+            song = item.data(0, SONG_ROLE)
+            if song is None:
+                continue
+            was, is_now = bool(before) and os.path.normcase(str(song.path)) == before, self.is_playing(song)
+            if was or is_now:
+                self._describe(item, song, number + 1 if number < self.placed else 0, self.changes[number] if number < len(self.changes) else None, is_now)
+            follows = follows or was and self.viewport().rect().intersects(self.card(item))
+            now = item if is_now else now
+        if now is not None and follows and not self.drag.dragging:
+            self.scrollToItem(now, QAbstractItemView.ScrollHint.PositionAtCenter)
+        self.viewport().update()
 
     # ----- reading -----
     def selected_ids(self) -> list[int]:
@@ -345,18 +378,24 @@ class SetRows(QTreeWidget):
     def _draw_card(self, painter, item, number: int, song):
         palette, card = theme.PALETTE, self.card(item)
         chosen, placed = item.isSelected(), number < self.placed
-        painter.setPen(QPen(QColor(palette['primary' if chosen else 'border']), 1, Qt.PenStyle.SolidLine if placed or chosen else Qt.PenStyle.DashLine))
+        playing = self.is_playing(song)
+        painter.setPen(QPen(QColor(palette['playing' if playing else 'primary' if chosen else 'border']), 2 if playing else 1,
+                            Qt.PenStyle.SolidLine if placed or chosen or playing else Qt.PenStyle.DashLine))
         painter.setBrush(QColor(palette['primary' if chosen else 'list_ground']))
-        painter.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS_PANEL, theme.RADIUS_PANEL)
+        edge = 1 if playing else 0.5
+        painter.drawRoundedRect(QRectF(card).adjusted(edge, edge, -edge, -edge), theme.RADIUS_PANEL, theme.RADIUS_PANEL)
         plain, quiet = ('on_primary', 'on_primary') if chosen else ('list_text', 'list_dim')
+        name = plain if chosen or not playing else 'playing'
         middle = card.center().y() + 0.5
         if song.pinned:
             painter.drawPixmap(QPointF(card.left() + 5, round(middle - 6)), icons.line_icon('pin', palette[plain], 12))
-        if placed:
+        if playing:                                 # a sign in the number's place: also without its colour
+            painter.drawPixmap(QPointF(LINE_AT - 8, round(middle - 8)), icons.line_icon('play', palette[name], 16))
+        elif placed:
             self._words(painter, QRectF(card.left(), card.top(), WORDS_AT - 11, CARD), str(number + 1), quiet, right=True)
         bpm = self.bpm_place(item)
         room = QRectF(WORDS_AT, card.top(), bpm.left() + self._bpm_free(item, song, bpm) - 10 - WORDS_AT, CARD)
-        used = self._words(painter, room, song.name, quiet if song.missing else plain, heavy(self.font(), QFont.Weight.DemiBold))
+        used = self._words(painter, room, song.name, quiet if song.missing else name, heavy(self.font(), QFont.Weight.DemiBold))
         room.setLeft(room.left() + used + 9)
         if room.width() > 40:
             more = texts.SET_GONE if song.missing else song.artist if placed else why_aside(song)
@@ -367,10 +406,10 @@ class SetRows(QTreeWidget):
             self._words(painter, QRectF(left, card.top(), 40, CARD), '—', quiet)
             return
         wide = draw_chip(painter, left, middle, found.camelot, self.font())
-        name = logic.short_key(found.key) + (' ?' if song.unsure_key else '')
+        key = logic.short_key(found.key) + (' ?' if song.unsure_key else '')
         if self._narrow():
-            name = '?' if song.unsure_key else ''
-        self._words(painter, QRectF(left + wide + 6, card.top(), card.right() - left - wide - 6, CARD), name,
+            key = '?' if song.unsure_key else ''
+        self._words(painter, QRectF(left + wide + 6, card.top(), card.right() - left - wide - 6, CARD), key,
                     'warning' if song.unsure_key and not chosen else quiet)
 
     def _bpm_free(self, _item, song, place: QRect) -> int:

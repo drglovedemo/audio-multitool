@@ -66,6 +66,7 @@ SETS_TITLE = 'DJ sets'
 SETS_TIP = 'Songs in a good order for mixing.'
 SET_NEW = 'New set'
 SET_NEW_TIP = 'Start an empty one. Undo brings this one back.'
+SET_PLAYING = 'Playing now'
 SET_CLEAR, SET_CLEAR_TIP = 'Clear list', 'Take every song out. Undo brings them back; no file is deleted.'
 SET_RENAME, SET_RENAME_TITLE, SET_RENAME_LABEL, SET_RENAME_DO = 'Rename…', 'Name the set', 'Name:', 'OK'
 JOB_AGAIN = Plural('Hear {count} song of the DJ set again', 'Hear {count} songs of the DJ set again')

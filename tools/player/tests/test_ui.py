@@ -1049,3 +1049,22 @@ def test_a_dj_set_plays_in_order_and_takes_the_place_of_the_one_before(qtbot, ma
     qtbot.waitUntil(lambda: playing_title(tab) == 'd', timeout=20000)
     assert titles(tab) == ['old', 'd', 'b', 'c']
     assert [track.title for track in tab.queue.play_order()] == ['d', 'b', 'c', 'old'] and tab.queue.shuffle
+
+
+def test_other_pages_hear_which_song_plays(qtbot, make_tab):
+    """The DJ set marks it (v.8.44.0)."""
+    tab = make_tab()
+    said = []
+    tab.ctx.bus.playing.connect(lambda path, running: said.append((path and Path(path).name, running)))
+    fill(tab, 'A', 'B')
+    tab.play_button.click()
+    wait_state(qtbot, tab, 'playing')
+    first = tab.queue.current
+    assert said[-1] == (Path(first.path).name, True) and tab.ctx.bus.playing_now == (str(first.path), True)
+    tab.play_button.click()
+    wait_state(qtbot, tab, 'paused')
+    assert said[-1] == (Path(first.path).name, False)
+    tab.next_button.click()
+    qtbot.waitUntil(lambda: said[-1][0] == Path(tab.queue.current.path).name and tab.queue.current is not first, timeout=5000)
+    tab.clear_list()
+    qtbot.waitUntil(lambda: said[-1] == ('', False), timeout=5000)

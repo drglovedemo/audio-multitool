@@ -199,7 +199,9 @@ class SetView(QWidget):
                                            (DOWN_KEYS, lambda: self.step(1), None, texts.SET_DOWN)):
             add_shortcut(self.table, keys, slot, shown_on=shown_on, what=what).setContext(Qt.ShortcutContext.WidgetShortcut)
         theme.bind(self, self._draw_hint_sign)
+        ctx.bus.playing.connect(self._show_playing)
         self.refresh()
+        self._show_playing(*ctx.bus.playing_now)
         QApplication.instance().aboutToQuit.connect(self._leave)
 
     # ----- which set it is -----
@@ -594,6 +596,11 @@ class SetView(QWidget):
             words += texts.SET_LEFT_OUT.format(count=len(self.set.aside))
         self.refresh(words)
 
+    def _show_playing(self, path: str, _running: bool = True):
+        """The song in the Player is marked in the set, whoever started it."""
+        self.table.set_playing(path)
+        self.line.set_playing(next((one.id for one in self.set.songs if self.table.is_playing(one)), None))
+
     def play_here(self):
         place = self.set.place(self.table.current_id() or 0)
         if place is not None:
@@ -681,6 +688,7 @@ class SetView(QWidget):
         self.summary.setVisible(bool(self.set.everything()))
         self._show_hint(counts, len(changes))
         self.line.show_set(self.set.songs)
+        self.line.set_playing(next((one.id for one in self.set.songs if self.table.is_playing(one)), None))
         self._show_line()
         aside = self.set.aside
         self.song.show_aside(bool(aside))

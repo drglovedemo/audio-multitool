@@ -1,6 +1,7 @@
 """DJ sets, the smaller page under BPM & Key (setview.py): made from the page's songs, changed by mouse and keyboard, played."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -735,6 +736,44 @@ def test_what_is_put_right_in_the_list_counts_in_the_set(view, tab):
     other.result = found(other.path, 122.1, '3A')                               # … stays when the song is analyzed again
     tab._tell_set([other.id])
     assert view.set.songs[2].result.bpm == pytest.approx(244.2)
+
+
+def test_the_song_in_the_player_is_marked(view, tab):
+    playing = tab.ctx.bus.say_playing
+    rows = [view.table.topLevelItem(n) for n in range(5)]
+
+    def marked():
+        return [n for n, row in enumerate(rows) if row.text(0).startswith(texts.SET_PLAYING)]
+    assert marked() == [] and view.line.playing is None
+    playing(str(view.set.songs[1].path), True)
+    assert marked() == [1] and view.line.playing == view.set.songs[1].id
+    playing(str(view.set.songs[1].path), False)                                 # paused: it is still the one
+    playing(str(view.set.songs[2].path).upper() if os.name == 'nt' else str(view.set.songs[2].path), True)
+    assert marked() == [2]
+    playing(str(view.set.songs[2].path), True)
+    view.move([view.set.songs[2].id], 0)                                        # the mark goes with the song
+    rows = [view.table.topLevelItem(n) for n in range(5)]
+    assert marked() == [0]
+    playing('C:/other/song.mp3', True)
+    assert marked() == [] and view.line.playing is None
+    playing('', False)
+
+
+def test_the_list_goes_along_with_the_music_but_not_away_from_somebody(view, tab):
+    songs = [setlist.song(f's{n}', found(f's{n}', 120, '8A'), title=f'Song {n}') for n in range(60)]
+    view.set.start(songs, list(range(60)))
+    view.refresh()
+    table = view.table
+
+    def seen(number):
+        return table.viewport().rect().contains(table.card(table.topLevelItem(number)).center())
+    table.set_playing('s20')
+    assert seen(20)
+    table.set_playing('s40')
+    assert seen(40)
+    table.verticalScrollBar().setValue(0)                                       # somebody looks at the beginning
+    table.set_playing('s41')
+    assert seen(0) and not seen(41)
 
 
 def test_one_change_is_said_in_the_singular(fill, qtbot):

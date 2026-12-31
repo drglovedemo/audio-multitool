@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.44.0 — not released yet
+
+- **The song that plays is marked in the DJ set,** and on the line of the energy. The list goes along with it, unless you are looking somewhere else.
+- **No more 220 BPM:** such a song is counted at 110. It is analyzed again once.
+
 ## v.8.43.0 — 31 December 2026
 
 - **New set starts an empty set right on the DJ sets page.** It used to jump to BPM & Key without saying why. Undo brings the old one back.

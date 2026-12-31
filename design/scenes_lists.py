@@ -547,6 +547,12 @@ def _named(view):
     view.rename('Friday night')
 
 
+def _playing(view):
+    """Song 5 is in the Player, song 2 is chosen."""
+    view.table.go_to([view.set.songs[1].id])
+    view._show_playing(str(view.set.songs[4].path))
+
+
 def _cleared(view):
     """New set pressed: how to begin, and Undo."""
     view.new_set()
@@ -768,6 +774,7 @@ SCENES = {
     'set-aside': _set(_unsure, after=_end),
     'set-named': _set(_unsure, after=_named),
     'set-cleared': _set(after=_cleared),
+    'set-playing': _set(_unsure, after=_playing),
     'set-swap': _set(after=_swap_open),
     'set-names': _set(_long_names),
     'set-missing': _set(after=_missing),

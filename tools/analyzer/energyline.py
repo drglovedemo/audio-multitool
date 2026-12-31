@@ -26,6 +26,7 @@ class EnergyLine(QWidget):
         self.setMouseTracking(True)
         self.setAccessibleName(texts.ENERGY_LINE)
         self.songs, self.ids = (), set()
+        self.playing: int | None = None         # the id of the song in the Player
 
     def sizeHint(self) -> QSize:            # noqa: N802 (Qt's name)
         return QSize(300, HEIGHT)
@@ -43,6 +44,11 @@ class EnergyLine(QWidget):
     def mark(self, ids):
         self.ids = set(ids)
         self.update()
+
+    def set_playing(self, song_id: int | None):
+        if song_id != self.playing:
+            self.playing = song_id
+            self.update()
 
     def points(self) -> list[tuple[int, QPointF]]:
         """(place in the set, where) of every song whose energy is known."""
@@ -68,6 +74,9 @@ class EnergyLine(QWidget):
         every = next(n for n in (1, 2, 5, 10, 20, 50, 100, 1000) if n * step >= 26)     # so the numbers never touch
         for number, point in points:
             on = self.songs[number].id in self.ids
+            if self.songs[number].id == self.playing:       # where the evening is now
+                painter.setPen(QPen(QColor(palette['playing']), 2))
+                painter.drawLine(QPointF(point.x(), 6), QPointF(point.x(), self.height() - BOTTOM + 2))
             if on or step >= CLOSE:
                 painter.setBrush(QColor(palette['list_ground' if on else 'list_text']))
                 painter.setPen(QPen(QColor(palette['list_text']), 2))
