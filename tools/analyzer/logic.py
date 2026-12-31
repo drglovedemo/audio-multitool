@@ -37,9 +37,11 @@ MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 MINOR_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
 
 # Below these the result is shown as unsure.
-SURE_BEAT = 0.25         # how clearly the beat repeats (0..1)
+SURE_BEAT = 0.25         # how clearly the beat repeats (0..1), or …
+SURE_STEADY = 0.6        # … so many parts of the song have exactly this tempo
 SURE_KEY_SCORE = 0.5     # match with the best key profile (correlation)
-SURE_KEY_MARGIN = 0.03   # lead over the second-best key
+SURE_KEY_MARGIN = 0.03   # lead over the second-best key; or …
+SURE_KEY_VOTES, VOTES_SCORE = 0.8, 0.4   # … so many parts of the song agree, with at least this match
 
 MIX_WITHIN = 0.06        # two songs mix when their speeds are at most this far apart (also at half or double speed)
 
@@ -75,6 +77,40 @@ def camelot(tonic: int, minor: bool) -> str:
     """Camelot code: C major = 8B, A minor = 8A; neighbours on the wheel mix well."""
     number = (7 * tonic + (5 if minor else 8)) % 12 or 12
     return f'{number}{"A" if minor else "B"}'
+
+
+def camelot_of(key: str) -> str:
+    """The code of a key by its name ("A minor"); '' for no key."""
+    for minor, names in ((False, MAJOR_NAMES), (True, MINOR_NAMES)):
+        for tonic in range(12):
+            if key_name(tonic, minor) == key:
+                return camelot(tonic, minor)
+    return ''
+
+
+def relative_key(key: str) -> str:
+    """A minor for C major and the other way round: the same notes, and the pair that is most often mixed up."""
+    code = camelot_of(key)
+    other = code[:-1] + ('B' if code.endswith('A') else 'A')
+    return next((name for minor in (False, True) for tonic in range(12) if camelot_of(name := key_name(tonic, minor)) == other), '')
+
+
+def with_choice(result: Result, bpm: float | None = None, key: str = '') -> Result:
+    """The result as the person says it is. What was found stays as the other possibility."""
+    if bpm and result.bpm:
+        times = bpm / result.bpm
+        result = replace(result, bpm=bpm, bpm_alternative=result.bpm if abs(times - 1) > 0.01 else result.bpm_alternative, bpm_chosen=True,
+                         bpm_slowest=result.bpm_slowest and round(result.bpm_slowest * times, 1),
+                         bpm_fastest=result.bpm_fastest and round(result.bpm_fastest * times, 1))
+    if key:
+        result = replace(result, key=key, camelot=camelot_of(key), key_alternative=result.key if key != result.key else result.key_alternative,
+                         key_chosen=True)
+    return result
+
+
+def speeds(bpm: float) -> list[float]:
+    """The speeds a song can be counted at: half, as it is, double, as far as songs go."""
+    return [round(bpm * times, 2) for times in (0.5, 1, 2) if times == 1 or 40 <= bpm * times <= 240]
 
 
 def camelot_order(code: str) -> tuple[int, str]:
@@ -123,12 +159,24 @@ class Result:
     seconds: float = 0.0
     partial: bool = False           # only a part was analyzed: the first MAX_SECONDS, or …
     places: int = 0                 # … PLACE_SECONDS at each of this many places
+    beat_steady: float = 0.0        # how many parts of the song have exactly this tempo (0..1)
+    octave_sure: bool = False       # it is clear that it is not ``bpm_alternative``
+    key_votes: float = 0.0          # how many parts of the song have this key by themselves (0..1)
+    bpm_chosen: bool = False        # the person said so (memory.choose)
+    key_chosen: bool = False
     energy: float | None = None     # 1-10 (dsp.estimate_energy); None: remembered from before v.8.27.0
 
     @property
     def bpm_sure(self) -> bool:
-        return (self.bpm is not None and self.beat_strength >= SURE_BEAT and self.bpm_alternative is None
-                and not self.bpm_changes)
+        return self.bpm is not None and (self.bpm_chosen or self.beat_clear and self.octave_clear and not self.bpm_changes)
+
+    @property
+    def beat_clear(self) -> bool:
+        return self.beat_strength >= SURE_BEAT or self.beat_steady >= SURE_STEADY
+
+    @property
+    def octave_clear(self) -> bool:
+        return self.bpm_chosen or self.bpm_alternative is None or self.octave_sure
 
     @property
     def bpm_changes(self) -> bool:
@@ -136,7 +184,8 @@ class Result:
 
     @property
     def key_sure(self) -> bool:
-        return bool(self.key) and self.key_score >= SURE_KEY_SCORE and self.key_margin >= SURE_KEY_MARGIN
+        return bool(self.key) and (self.key_chosen or self.key_score >= SURE_KEY_SCORE and self.key_margin >= SURE_KEY_MARGIN
+                                   or self.key_votes >= SURE_KEY_VOTES and self.key_score >= VOTES_SCORE)
 
     def bpm_text(self) -> str:
         return '' if self.bpm is None else bpm_text(self.bpm)
@@ -146,10 +195,12 @@ class Result:
         notes = []
         if self.bpm is None:
             notes.append(texts.NOTE_NO_BEAT)
-        elif self.bpm_alternative is not None:
+        elif not self.octave_clear:
             notes.append(texts.NOTE_ALSO_BPM.format(bpm=bpm_text(self.bpm_alternative)))
-        elif self.beat_strength < SURE_BEAT:
+        elif not self.beat_clear and not self.bpm_chosen:
             notes.append(texts.NOTE_WEAK_BEAT)
+        if self.bpm_chosen or self.key_chosen:
+            notes.append(texts.NOTE_CHOSEN)
         if self.bpm is not None and self.bpm_changes:
             notes.append(texts.NOTE_BPM_CHANGES.format(low=bpm_text(self.bpm_slowest), high=bpm_text(self.bpm_fastest)))
         if not self.key:
@@ -267,7 +318,7 @@ def in_range(result: Result, bpm_range: str) -> Result:
     """The result as shown for a BPM range: BPM halved/doubled into it (the song's own
     analysis is kept, so changing the range needs no new analysis)."""
     span = RANGES.get(bpm_range)
-    if not span or result.bpm is None:
+    if not span or result.bpm is None or result.bpm_chosen:         # (what somebody chose for a song counts more)
         return result
     bpm = round(fold(result.bpm, *span), 2)
     alternative = result.bpm_alternative
@@ -293,7 +344,7 @@ def analyze_samples(path: Path, samples, places: int = 0) -> Result:
     tempo = dsp.estimate_mix_tempo(samples, places) if places else dsp.estimate_tempo(samples)
     key = dsp.estimate_key(samples)
     result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
-                    key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
+                    beat_steady=round(tempo.steady, 2), octave_sure=tempo.octave_sure, key_votes=round(key.votes, 2), key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
                     seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5, places=places,
                     energy=dsp.estimate_energy(samples))
     if tempo.changes:

@@ -618,11 +618,52 @@ class AnalyzerTab(QWidget):
         if hit is not None and not isinstance(hit, GroupItem):
             menu.addSeparator()
             menu.addAction(self._mix_action(hit.payload, menu))
+            if hit.payload.result is not None and not self._busy:
+                self._add_corrections(menu, hit.payload)
             menu.addSeparator()
             add_details_action(menu, lambda: self.show_row_details(hit))
         self.buttons.add_lines(menu, without=(self.play_button,) if hit is not None else ())      # "Minimal"
         if not menu.isEmpty():
             menu.exec(self.table.viewport().mapToGlobal(point))
+
+    # ----- putting a result right (v.8.42.0); it is remembered (memory.py) -----
+    def _add_corrections(self, menu: QMenu, entry):
+        result = self.shown_result(entry)
+        if result.bpm:
+            speeds = menu.addMenu(texts.RIGHT_BPM)
+            for bpm in logic.speeds(result.bpm):
+                self._choice(speeds, f'{logic.bpm_text(bpm)} BPM', bpm == result.bpm, lambda _=False, bpm=bpm: self.put_right(entry, bpm=bpm))
+        if result.key:
+            keys = menu.addMenu(texts.RIGHT_KEY)
+            for key in dict.fromkeys(filter(None, (result.key, result.key_alternative, logic.relative_key(result.key)))):
+                self._choice(keys, f'{logic.camelot_of(key)}  {logic.shown_key(key)}', key == result.key, lambda _=False, key=key: self.put_right(entry, key=key))
+        if result.bpm_chosen or result.key_chosen:
+            menu.addAction(texts.LET_APP_DECIDE, lambda: self.let_app_decide(entry))
+
+    @staticmethod
+    def _choice(menu: QMenu, words: str, on: bool, do):
+        action = menu.addAction(words.replace('&', '&&'), do)
+        action.setCheckable(True)
+        action.setChecked(on)
+
+    def put_right(self, entry, *, bpm: float | None = None, key: str = ''):
+        """The person says how it is: shown, used and saved like that from now on."""
+        try:
+            memory.choose(entry.path, bpm=bpm, key=key)
+        except OSError as error:
+            self.status.setText(texts.NOT_REMEMBERED.format(reason=error))
+        entry.result = logic.with_choice(entry.result, bpm, key)
+        self._refresh_rows([entry.id])
+        self.mix_bar.refresh()
+        self._set_enabled()
+
+    def let_app_decide(self, entry):
+        try:
+            memory.forget_choice(entry.path)
+        except OSError as error:
+            self.status.setText(texts.NOT_REMEMBERED.format(reason=error))
+            return
+        self.analyze([entry.id], again=True)
 
     def _mix_action(self, entry, menu) -> QAction:
         action = QAction(texts.MIX_MENU, menu)

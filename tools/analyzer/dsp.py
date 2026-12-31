@@ -8,7 +8,8 @@ Tempo
     2. Its autocorrelation shows how often the pattern repeats. Every tempo from 50 to 220 BPM
        is scored by the autocorrelation at its beat length, weighted towards ~120 BPM (so a
        128 BPM song isn't called 64 or 256).
-    3. The winner is refined to 0.01 BPM by measuring how strongly the whole song pulses at
+    3. Half or double? The drums decide (``_drums``), then where songs usually are (``_octave``).
+    4. The winner is refined to 0.01 BPM by measuring how strongly the whole song pulses at
        that exact speed (a Fourier sum over the full onset curve, plus its 2nd–4th multiples).
 
 Key
@@ -37,8 +38,14 @@ PRIOR_CENTER, PRIOR_OCTAVES = 120.0, 1.0   # preference for tempos near 120 BPM 
 NO_BEAT = 0.1                              # beat repeats less clearly than this: no BPM
 ALSO_RATIO = 0.4                           # half/double tempo scoring this share of the winner → "could also be"
 ALSO_LOW, ALSO_HIGH = 70.0, 185.0          # … if it is a usual song tempo
-HALF_LOW = 74.0                            # a song with a half-speed beat is shown at half speed down to this BPM
-SNARE_FLOOR, SNARE_LATER, KICK_STEADY = 0.35, 2.0, 0.5         # see _half_speed
+HALF_LOW = 80.0                            # a song with a half-speed beat is shown at half speed down to this BPM: 75 counts as 150 (trap)
+USUAL_FROM, USUAL_TO = 130.0, 160.0        # where such a song belongs without another sign
+FAST_TO = 181.0                            # no song is put faster than this for its drums
+SNARE_FLOOR, SNARE_LATER, KICK_STEADY = 0.35, 2.0, 0.5         # see _drums; the rest measured on tests/patterns.py (docs/tools.md)
+SNARE_CLEAR, SNARE_NEVER = 0.45, 0.15
+SNARE_REAL, KICK_REAL, KICK_EVEN = 0.42, 0.64, 0.9
+DEMBOW_FROM, DEMBOW_KICK = 0.2, 0.45
+STEADY_PARTS, STEADY_WITHIN = 15.0, 0.004  # seconds a part has at least, and how close its tempo is to the song's
 PART_SECONDS, MOST_PARTS = 20.0, 8         # a song is heard in 3 to 8 parts to see if its tempo changes …
 CHANGE_WITHIN = 0.10                       # … by up to this share
 CHANGE_SHOWN = 0.025                       # fastest part this much faster than the slowest: the tempo changes
@@ -48,6 +55,7 @@ MIN_FLUX = 0.2                             # average onset strength below this: 
 # --- key settings ---
 KEY_SIZE, KEY_HOP = 16384, 4096            # 0.74 s frames: 1.35 Hz per bin
 KEY_LOW_HZ, KEY_HIGH_HZ = 52.0, 2000.0
+KEY_PARTS = 6                              # so many parts of a song say which key they are in
 
 # Sha'ath profiles, index 0 = the key's tonic (C for C major / C minor).
 MAJOR_PROFILE = np.array([6.6, 2.0, 3.5, 2.3, 4.6, 4.0, 2.5, 5.2, 2.4, 3.7, 2.3, 3.4])
@@ -60,6 +68,8 @@ class Tempo:
     strength: float            # 0..1, how clearly the beat repeats
     alternative: float | None  # half or double tempo that scored almost as well
     changes: tuple[float, float] | None = None     # slowest and fastest part, when the tempo is not steady
+    octave_sure: bool = False  # the drums, or where such songs usually are, say that it is not the alternative
+    steady: float = 0.0        # 0..1, how many parts of the song have exactly this tempo
 
 
 @dataclass
@@ -70,6 +80,7 @@ class Key:
     margin: float              # best minus runner-up
     runner_up: tuple[int, bool] | None
     tuning_cents: float        # how far the recording is from A = 440 Hz
+    votes: float = 0.0         # 0..1, how many parts of the song have this key by themselves
 
 
 # ---------------------------------------------------------------- helpers
@@ -165,13 +176,13 @@ def _fourier_tempogram(curve: np.ndarray, bpms: np.ndarray) -> np.ndarray:
     return _interp(magnitude, bins)
 
 
-def _half_speed(curves: np.ndarray, bpm: float) -> bool:
-    """Is ``bpm`` really twice the beat, as hip-hop and reggaeton often look?
+def _drums(curves: np.ndarray, bpm: float) -> str:
+    """What the drums say about ``bpm``: 'slow' (it is really twice the beat, as hip-hop and reggaeton often look), 'fast' (these are real beats) or ''.
 
-    The snare tells: it plays on every second beat, so at the right speed its pattern repeats after two beats. If it
-    repeats after four and hardly after two, these are half beats. The snare is what is heard in the middle and the high
-    sounds at once and not in the low ones (hi-hats are only high; the kick is low). A kick on every one of these beats
-    (house, techno) says they are real beats. Tuned and checked on tools/analyzer/tests/patterns.py."""
+    The snare tells: it plays on every second beat, so at the right speed its pattern repeats after two beats. If it repeats after four and hardly
+    after two, these are half beats. The snare is what is heard in the middle and the high sounds at once and not in the low ones (hi-hats are only
+    high; the kick is low). A kick on every one of these beats (house, techno) says they are real beats; so does a snare that repeats well after two.
+    A steady kick that repeats better after two, with a snare that repeats a little after both, is a dembow at twice its speed."""
     low, middle, high = np.maximum(curves, 0.0)
     snare = np.maximum(np.sqrt(middle * high) - low, 0.0)
     beat = 60.0 * FPS / bpm
@@ -181,11 +192,45 @@ def _half_speed(curves: np.ndarray, bpm: float) -> bool:
 
     acf = _autocorrelation(np.convolve(snare - snare.mean(), [0.25, 0.5, 0.25], mode='same'))
     two, four = again(acf, 2), again(acf, 4)
-    if four < SNARE_FLOOR or four < SNARE_LATER * two:
-        return False
     acf = _autocorrelation(np.convolve(curves[0] + curves[1], [0.25, 0.5, 0.25], mode='same'))
-    one, two = again(acf, 1), again(acf, 2)
-    return not (one >= KICK_STEADY and one >= 0.9 * two)
+    kick, kick_two = again(acf, 1), again(acf, 2)
+    if four >= SNARE_CLEAR and two < SNARE_NEVER:
+        return 'slow'
+    if four >= SNARE_FLOOR and four >= SNARE_LATER * two and not (kick >= KICK_STEADY and kick >= KICK_EVEN * kick_two):
+        return 'slow'
+    if DEMBOW_FROM <= two < SNARE_REAL and kick >= DEMBOW_KICK and kick < KICK_EVEN * kick_two:
+        return 'slow'
+    if two >= SNARE_REAL or (kick >= KICK_REAL and kick >= KICK_EVEN * kick_two):
+        return 'fast'
+    return ''
+
+
+def _octave(curves: np.ndarray, bpm: float, other: float | None) -> tuple[float, float | None, bool]:
+    """(the tempo, its half or double if that is worth a word, whether it is clear which of the two it is). ``other``: the one that scored nearly as well.
+    First the drums decide, then where songs usually are: 75 counts as 150, as DJ programs have it, and never the other way round."""
+    upper = max(bpm, other or 0.0)
+    lower = upper / 2
+    if other is None and bpm < 100.0:
+        return bpm, None, True                          # nothing else is likely
+    drums = _drums(curves, upper)
+    if drums == 'slow' and lower >= BPM_LOW:
+        return (lower, upper, True) if lower >= HALF_LOW else (upper, lower, upper >= USUAL_FROM)
+    if drums == 'fast':
+        if upper > FAST_TO:
+            return bpm, other, True
+        return upper, other and lower, True
+    if upper <= USUAL_TO:
+        if other is not None and lower < HALF_LOW:
+            return upper, lower, True
+        return bpm, other, other is None or (bpm == upper and lower < 85.0)
+    return bpm, other or lower, False                   # 175 or 87, and nothing to tell: said so
+
+
+def _steady(curve: np.ndarray, bpm: float) -> float:
+    """How many parts of the song have exactly this tempo by themselves. Made music keeps it, whatever else is unclear about the beat."""
+    near = np.arange(bpm * 0.9, bpm * 1.1, 0.02)
+    parts = np.array_split(curve, max(3, min(MOST_PARTS, int(len(curve) / FPS // STEADY_PARTS))))
+    return float(sum(abs(near[int(np.argmax(_pulse(part, near, size=1 << 17)))] / bpm - 1) < STEADY_WITHIN for part in parts) / len(parts))
 
 
 def _changes(curve: np.ndarray, bpm: float) -> tuple[float, float, float] | None:
@@ -247,19 +292,16 @@ def estimate_tempo(signal: np.ndarray) -> Tempo:
             rival = float(_interp(score, np.array([(other - BPM_LOW) / 0.25]))[0])
             if rival >= ALSO_RATIO * score[best]:
                 alternative = other
-    # Slow songs often score best at double speed. Below HALF_LOW only the note says so: 140 with a half-speed beat is
-    # as often called 140 (trap) as 70.
-    if bpm / 2 >= BPM_LOW and _half_speed(curves, bpm):
-        alternative = bpm / 2
-        if alternative >= HALF_LOW:
-            bpm, alternative = alternative, bpm
-            strength = float(_interp(repeat, np.array([(bpm - BPM_LOW) / 0.25]))[0])
+    steady, scored = _steady(curve, bpm), bpm
+    bpm, alternative, octave_sure = _octave(curves, bpm, alternative)
+    if bpm != scored:
+        strength = float(_interp(repeat, np.array([(bpm - BPM_LOW) / 0.25]))[0])
     changes = _changes(curve, bpm)
     if changes:             # the whole song's best fit may be a tempo that is played nowhere: show the middle part's
         slowest, middle, fastest = changes
         alternative = alternative and _snapped(middle) * alternative / bpm
         bpm, changes = _snapped(middle), (round(slowest, 1), round(fastest, 1))
-    return Tempo(round(bpm, 2), strength, round(alternative, 2) if alternative else None, changes)
+    return Tempo(round(float(bpm), 2), strength, round(float(alternative), 2) if alternative else None, changes, bool(octave_sure), steady)
 
 
 def _octaves_apart(bpm: float, other: float) -> int:
@@ -286,7 +328,7 @@ def estimate_mix_tempo(signal: np.ndarray, places: int) -> Tempo:
     ratios = [ratio for ratio in ratios if min(abs(ratio / odd - 1) for odd in (3 / 4, 4 / 3)) > 0.02]
     slowest, fastest = min(ratios) * chosen.bpm, max(ratios) * chosen.bpm
     changes = (round(slowest, 1), round(fastest, 1)) if fastest / slowest - 1 >= CHANGE_SHOWN else None
-    return Tempo(chosen.bpm, chosen.strength, chosen.alternative, changes)
+    return Tempo(chosen.bpm, chosen.strength, chosen.alternative, changes, chosen.octave_sure, chosen.steady)
 
 
 # ---------------------------------------------------------------- key
@@ -309,8 +351,8 @@ def estimate_tuning(spectrum: np.ndarray, freqs: np.ndarray) -> float:
     return float(mean / (2 * np.pi))
 
 
-def chroma(signal: np.ndarray) -> tuple[np.ndarray, float]:
-    """12 pitch-class energies (C … B) for the whole signal, and the tuning offset in semitones."""
+def chroma(signal: np.ndarray, parts: int = 1) -> tuple[np.ndarray, float, np.ndarray]:
+    """12 pitch-class energies (C … B) for the whole signal, the tuning offset in semitones, and the same energies for each of ``parts`` equal parts."""
     freqs = np.fft.rfftfreq(KEY_SIZE, 1 / RATE)
     inside = np.nonzero((freqs >= KEY_LOW_HZ) & (freqs <= KEY_HIGH_HZ))[0]
     total = np.zeros(len(freqs))
@@ -324,11 +366,9 @@ def chroma(signal: np.ndarray) -> tuple[np.ndarray, float]:
     weight = np.maximum(0.0, 1.0 - 2.0 * np.abs(pitch - nearest))   # 1 at the note, 0 a quarter-tone away
     fold_matrix = np.zeros((len(inside), 12))
     fold_matrix[np.arange(len(inside)), nearest.astype(int) % 12] = weight
-    values = np.zeros(12)
-    for block in blocks:
-        # Square root evens out loud bass against quieter upper notes.
-        values += (np.sqrt(block) @ fold_matrix).sum(axis=0)
-    return values, tuning
+    # Square root evens out loud bass against quieter upper notes.
+    frames = np.concatenate([np.sqrt(block) @ fold_matrix for block in blocks])
+    return frames.sum(axis=0), tuning, np.array([part.sum(axis=0) for part in np.array_split(frames, parts)])
 
 
 def key_scores(values: np.ndarray) -> np.ndarray:
@@ -341,14 +381,16 @@ def key_scores(values: np.ndarray) -> np.ndarray:
 
 
 def estimate_key(signal: np.ndarray) -> Key:
-    values, tuning = chroma(signal)
+    values, tuning, parts = chroma(signal, KEY_PARTS)
     if values.sum() <= 1e-6 or np.allclose(values, values.mean()):
         return Key(None, False, 0.0, 0.0, None, round(tuning * 100, 1))
     scores = key_scores(values)
     order = np.argsort(scores, axis=None)[::-1]
     best, second = (divmod(int(i), 12) for i in order[:2])
+    heard = [int(np.argmax(key_scores(part))) for part in parts if part.sum() > 1e-6 and not np.allclose(part, part.mean())]
+    votes = heard.count(int(order[0])) / len(heard) if heard else 0.0
     return Key(best[1], bool(best[0]), float(scores[best]), float(scores[best] - scores[second]),
-               (second[1], bool(second[0])), round(tuning * 100, 1))
+               (second[1], bool(second[0])), round(tuning * 100, 1), votes)
 
 
 # ---------------------------------------------------------------- energy

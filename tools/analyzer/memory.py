@@ -3,6 +3,8 @@
 ``bpm-key-results.json`` next to settings.json holds, per song (its full path), the file's size and change time and
 the result. A song counts as known only while both are the same and the analysis is the same version. The file can be
 deleted at any time: the songs are then analyzed again.
+
+What somebody put right (v.8.42.0) is kept beside it in a file of its own, by the song's path, and counts more than any analysis.
 """
 from __future__ import annotations
 
@@ -17,9 +19,10 @@ from core import parallel, settings
 from . import logic
 from .logic import Result
 
-ANALYSIS_VERSION = 1        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
+ANALYSIS_VERSION = 2        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
 MAX_SONGS = 20_000          # the songs remembered longest ago go first
 FILE_NAME = 'bpm-key-results.json'
+CHOSEN_FILE = 'bpm-key-chosen.json'         # {song's path: {'bpm': 144.0, 'key': 'A minor'}}: what the person put right; no analysis changes it
 
 _FIELDS = {field.name: field.default for field in fields(Result) if field.name != 'path'}
 
@@ -52,6 +55,47 @@ def _fits(value, default) -> bool:
     return isinstance(value, (int, float)) or (value is None and default is None)
 
 
+# ----- what the person put right -----
+
+def _chosen_path() -> Path:
+    return settings.config_path().parent / CHOSEN_FILE
+
+
+def chosen() -> dict[str, dict]:
+    try:
+        stored = json.loads(_chosen_path().read_bytes())
+    except (OSError, ValueError):
+        return {}
+    return {key: value for key, value in stored.items() if isinstance(value, dict)} if isinstance(stored, dict) else {}
+
+
+def _write_chosen(songs: dict):
+    path = _chosen_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
+    temp.write_bytes(json.dumps(songs, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogatepass'))
+    os.replace(temp, path)
+
+
+def choose(path, *, bpm: float | None = None, key: str = ''):
+    """Remember it for this song. Raises OSError when it cannot be written."""
+    songs = chosen()
+    songs.setdefault(_key(path), {}).update({**({'bpm': bpm} if bpm else {}), **({'key': key} if key else {})})
+    _write_chosen(songs)
+
+
+def forget_choice(path):
+    songs = chosen()
+    if songs.pop(_key(path), None) is not None:
+        _write_chosen(songs)
+
+
+def _put_right(result: Result, songs: dict) -> Result:
+    choice = songs.get(_key(result.path)) or {}
+    bpm, key = choice.get('bpm'), choice.get('key')
+    return logic.with_choice(result, bpm if isinstance(bpm, (int, float)) and bpm > 0 else None, key if isinstance(key, str) and logic.camelot_of(key) else '')
+
+
 class Remembered:
     """The remembered results. Read it on a background thread (a full one takes a moment); any thread may use it."""
 
@@ -60,6 +104,7 @@ class Remembered:
         self._lock = threading.Lock()
         self._songs: dict[str, list] = {}       # key: [size, change time, {field: value}], oldest first
         self._changed = False
+        self._chosen = chosen()
         try:
             stored = json.loads(self.path.read_bytes())
             if stored['version'] == ANALYSIS_VERSION and isinstance(stored['songs'], dict):
@@ -81,7 +126,11 @@ class Remembered:
         if not isinstance(values, dict) or not all(name in _FIELDS and _fits(value, _FIELDS[name])
                                                    for name, value in values.items()):
             return None
-        return Result(Path(path), **values)
+        return self.put_right(Result(Path(path), **values))
+
+    def put_right(self, result: Result) -> Result:
+        """With what the person chose for this song."""
+        return _put_right(result, self._chosen)
 
     def add(self, result: Result, seen: Stamp | None):
         """Remember a result. ``seen``: the file's stamp from before it was read, so a file that changed meanwhile is
@@ -160,6 +209,7 @@ def analyze_many(paths: list[Path], *, again: bool = False, cancel=None, on_know
     def finished(number, outcome):
         if isinstance(outcome, Result):
             store.add(outcome, seen[number])
+            outcome = store.put_right(outcome)
         on_result(rest[number], outcome)
 
     try:

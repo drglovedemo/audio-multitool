@@ -523,14 +523,13 @@ goes over the network. Analyzing only reads; written are an optional CSV and, wh
      number → snapped (most produced music is at whole BPMs).
   4. `alternative`: half or double tempo whose score is ≥ `ALSO_RATIO` (0.4) of the winner's
      and inside 70–185 → shown as "Could also be …".
-  5. `_half_speed` (v.8.10.0): slow songs score best at double speed. The snare (heard in the middle and high sounds
-     at once, not in the low ones) plays every second beat; if its pattern repeats after four of the found beats and
-     hardly after two, and there is no kick on every beat, the found beat is half a beat: the half is shown (down to
-     `HALF_LOW`, 74 BPM) and the double goes into the note. Below 74 only the note says so (140 with a half-speed
-     snare is as often called 140 as 70). `tools/analyzer/tests/patterns.py` makes hundreds of songs of known tempo and
-     prints how often the right speed is shown; on 250 songs with random patterns, not used for tuning, slow songs
-     went from 31 to 68 of 100 right, and none of the 150 house, techno, rock and drum & bass songs changed.
-     Made-up songs only: not yet compared with real ones.
+  5. **Half or double?** (`_octave`, v.8.42.0; before: `_half_speed`) First the drums (`_drums`): the snare (heard in the middle and high sounds at once, not
+     in the low ones) plays on every second beat, so at the right speed its pattern repeats after two beats. After four and hardly after two = these are half
+     beats; well after two, or a steady kick on every one = real beats; a dembow has a sign of its own. Then where songs usually are: a half-speed beat
+     is shown at half speed down to `HALF_LOW` (80), below that at double (75 counts as 150: trap), and without any sign up to 160 the upper one of a pair
+     whose lower one is under 85. 165-180 without a sign stays unsure. `Tempo.octave_sure` says that it is clear; the other one is kept in `alternative`.
+     **Measured** with dice-rolled drum songs (`patterns.random_style`; the limits were found on 550, then checked on 400 others): shown right 385 of 400,
+     sure about 386, 377 of those right. Before: sure about a quarter, as reliable. The owner's 17 test songs: BPM sure 14 (was 5), key sure 12 (was 11).
   6. `_changes` (v.8.10.0): a song of a minute or more is heard in 3–8 parts of at least 20 s; each finds its own
      tempo within 10 % of the song's (parts without a clear beat, and one that agrees with no neighbour, have no say).
      Fastest 2.5 % above the slowest → `Tempo.changes`, the note "Tempo changes (118–130 BPM)", an unsure BPM, and the
@@ -552,12 +551,18 @@ most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its len
 10 minutes as before. `song_length` reads the length with mutagen (1 ms), else ffprobe),
 `analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
 `analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
-found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
+found; `bpm_sure`, `key_sure` from `SURE_*` thresholds: a clear beat, or 60 % of the song's parts have exactly this tempo (`beat_steady`: a weak beat of a made song
+keeps it all the same), and no doubt between half and double; a clear key, or five of six parts that have it by themselves (`key_votes`); `notes()` / `status()` in plain
 language), `fold` / **`in_range`** (applies the BPM range at display time, so changing the
 range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), `camelot`
 (C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `shown_key` / `short_key` (A minor / Am; in Spanish La menor / Lam), `camelot_order`, `bpm_text`
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**Putting a result right (v.8.42.0):** right-click a song → **Right BPM** (half, as it is, double) or **Right key** (found, runner-up, relative). It is
+remembered in `bpm-key-chosen.json` by the song's path (`memory.choose`), counts more than a BPM range and any later analysis (`logic.with_choice`), and
+**Let the app decide** takes it back. **Checking by ear:** `tests/earcheck.py FOLDER` makes an offline page with a piece of each song, clicks at every speed
+it could have and chords of the keys it could be in; `--judge` compares the copied answers with the app.
 
 **`memory.py` (v.8.10.0, no Qt):** results are remembered in `bpm-key-results.json` next to settings.json, per full path
 with the file's size and change time, so a known song shows its result at once ("Analyzed 4 songs. 96 were known from
