@@ -67,7 +67,7 @@ class MixPlace(QObject):
             if not was_open:
                 motion.fade_in(self.card)
         self.card.raise_()
-        self.card.tiles.setFocus()
+        self.card.setFocus()                        # (its presets take it as soon as they can be used)
 
     def close(self):
         if self.pair is None:
@@ -92,7 +92,7 @@ class MixPlace(QObject):
             if done:
                 done()
             return
-        song, high = self.view.set.songs[number].id, self._high()
+        song, high = self.view.set.songs[number].id if self.pair else self.table.gap_song, self._high()
         begin = self.table.verticalScrollBar().value()
 
         def step(share: float):

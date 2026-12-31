@@ -685,7 +685,7 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
   sound stayed closer to the original than `atempo`'s and `rubberband`'s in 11 of 12 tries.
 - **`mixer.py` (`MixStream`)** looks like a `Decoder` to the sound engine, so `core/sound/output.py` plays a set like one endless song. In it: two songs at most, the
   curves of the preset (a `_Voice` per song: three bands that meet at 180 and 2500 Hz, a filter, the loudness), a trim per song (`plan.trim_db`), then `Tone` and the limiter. A next song that is not there in time comes a bar later;
-  one that cannot be played is left out. `where(seconds)` says what is heard. It costs a quarter of the time there is on average during a mix, 60 % at most.
+  one that cannot be played is left out. `where(seconds)` says what is heard. During a mix it costs about a tenth of the time there is, up to a half while the computer is busy.
 - **`tone.py`**: three bands (Linkwitz-Riley at 200 and 2500 Hz: together they are the song again) and the filter. All knobs in the middle: the sound passes untouched.
 - **`deck.py` (`SetPlayer`, Qt)** keeps one song ahead (listened to and planned on a thread), follows what is heard ten times a second, and goes on when the set changes
   under it. A new place or song is a new `MixStream` from `_cue`, started by the engine's `seek`, which merges many in a row.

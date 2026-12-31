@@ -1,9 +1,9 @@
 """How long a transition is (v.8.45.0): five lengths on a line. The handle stands where the app chose until somebody moves it; a double click gives it back."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
 
 from core import theme
 
@@ -27,7 +27,10 @@ class MixLength(QWidget):
         self.setAccessibleName(texts.MIX_LENGTH)
         self.setToolTip(texts.MIX_LENGTH_TIP)
         self.beats, self.auto, self.most, self.beat_s = 32, True, LENGTHS[-1], 0.5
-        self._drag = self._moved = False
+        self._drag = self._moved = self._dragged = False
+        self._soon = QTimer(self)               # a click counts once it cannot become a double click any more: that is one step of Undo, not two
+        self._soon.setSingleShot(True)
+        self._soon.timeout.connect(self._let_go)
 
     def sizeHint(self) -> QSize:            # noqa: N802 (Qt's name)
         return QSize(220, HEIGHT)
@@ -68,17 +71,24 @@ class MixLength(QWidget):
 
     def mousePressEvent(self, event):       # noqa: N802 (Qt's name)
         if event.button() == Qt.MouseButton.LeftButton:
-            self._drag = True
+            self._soon.stop()
+            self._drag, self._dragged = True, False
             self._take(self._at(event.position().x()))
 
     def mouseMoveEvent(self, event):        # noqa: N802 (Qt's name)
         if self._drag and self._at(event.position().x()) != self.beats:
+            self._dragged = True
             self._take(self._at(event.position().x()))
 
     def mouseReleaseEvent(self, _event):    # noqa: N802 (Qt's name)
-        self._let_go()
+        self._drag = False
+        if self._dragged:
+            self._let_go()
+        elif self._moved:
+            self._soon.start(QApplication.doubleClickInterval())
 
     def mouseDoubleClickEvent(self, _event):        # noqa: N802 (Qt's name)
+        self._soon.stop()
         self._drag = self._moved = False
         self.chosen.emit(0)
 

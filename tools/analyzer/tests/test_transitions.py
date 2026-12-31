@@ -117,6 +117,59 @@ def test_the_echo_repeats_the_last_beat_fainter_and_fainter():
     assert all(later < 0.8 * sooner for sooner, later in zip(loud, loud[1:])) and loud[0] > 0.02 and loud[7] < 0.1 * loud[0]
 
 
+def steady(name: str, hz: float, seconds: float = 40.0):
+    """A song that is one tone: a click cannot hide in it."""
+    wave = np.sin(2 * np.pi * hz * np.arange(int(seconds * dsp.RATE)) / dsp.RATE) * 0.4
+    sounds.SONGS[name] = np.stack([wave, wave], axis=1).astype('<f4')
+    return sounds.Path(name)
+
+
+@pytest.mark.parametrize('kind', knobs.KINDS[1:-1])
+def test_no_click_in_a_steady_tone_nor_with_next_in_the_middle(kind):
+    mix = plan.Mix(kind, 10.013, 0.0, 8.0, on_beat=True, beats=16)
+    for skip in (None, 1.3, 5.1):
+        stream = mixer.MixStream(mixer.Song(1, steady('one', 220)), 9.0, dsp.RATE, decoder=sounds.Ready).start()
+        stream.set_next(mixer.Song(2, steady('other', 330)), mix)
+        made = [drain(stream, 1.0 + (skip or 0))]
+        if skip:
+            stream.skip()
+        made.append(drain(stream, 12))
+        step = np.abs(np.diff(np.concatenate(made)[:, 0]))
+        assert step.max() < 0.09, (kind, skip, step.argmax() / dsp.RATE)       # (each tone's own steps: 0.025 and 0.038)
+        assert stream.now[0] == 2
+        if skip:                                                                # and the next song is there at once
+            after = np.concatenate(made)[int((1.0 + skip + mixer.SKIP_S + 0.05) * dsp.RATE):][:dsp.RATE]
+            assert np.abs(after).max() > 0.37
+
+
+@pytest.mark.parametrize('early', (0.0, 0.25, 0.5, 0.75))
+def test_the_drop_falls_on_a_beat_also_after_a_pickup(early):
+    """A song with a word before its first beat."""
+    one = sounds.hear(sounds.song('one', 120, bars=32, lead=0.3))
+    path = sounds.song('other', 124, bars=32, lead=0.6 + early * 60 / 124, seed=2)
+    start = int(0.6 * dsp.RATE)
+    if early:
+        sounds.SONGS['other'][start:start + int(0.05 * dsp.RATE)] = 0.2 * np.sin(np.arange(int(0.05 * dsp.RATE)) / 5)[:, None]
+    mix = plan.make(one, sounds.hear(path), result(120), result(124), knobs.DROP)
+    end = mix.in_at + mix.seconds * mix.tempo
+    beats = (end - 0.6 - early * 60 / 124) / (60 / 124)
+    assert abs(beats - round(beats)) < 0.08 and mix.on_beat
+
+
+def test_mix_now_while_a_song_still_glides_to_its_own_speed():
+    a, b = pair(120.0, 126.0)
+    mix = plan.make(a, b, result(120), result(126), knobs.BLEND, 16, now=20.0, speed=1.08)
+    stream = mixer.MixStream(mixer.Song(1, a.path), 19.0, dsp.RATE, decoder=sounds.Ready).start()
+    stream._deck.stretch.tempo = lambda at: 1.02                                # by then it is slower than it was when the key was pressed
+    stream.set_next(mixer.Song(2, b.path), mix)
+    drain(stream, 12, until=lambda: stream.mixing)
+    begin = stream._deck.at, stream._coming.at
+    drain(stream, 6)
+    assert stream.mixing
+    beats = (stream._deck.at - begin[0]) * 2, (stream._coming.at - begin[1]) * 126 / 60
+    assert beats[0] == pytest.approx(beats[1], abs=0.03)
+
+
 # ----- its length -----
 
 def test_the_app_chooses_the_length_and_a_person_can():
@@ -201,10 +254,14 @@ def test_the_card_opens_from_the_list_and_choices_are_kept(qtbot, page):
     assert card.how.kind == knobs.LAYERS
     length = card.length
     click(length, QPoint(round(length._x(8)), 25))
+    qtbot.waitUntil(lambda: card.how.beats == 8, timeout=5000)
     assert page.set.how(*page.set.songs[1:3]) == How(knobs.LAYERS, 8) and length.words() == texts.MIX_BEATS.format(beats=8, time='0:04')
     click(length, QPoint(round(length._x(64)), 25))                             # there is no room for so much
-    assert card.how.beats == 32
-    QTest.mouseDClick(length, Qt.MouseButton.LeftButton, pos=QPoint(round(length._x(32)), 25))
+    qtbot.waitUntil(lambda: card.how.beats == 32, timeout=5000)
+    steps = len(page.set._undos)
+    for press in (QTest.mouseClick, QTest.mouseDClick):                         # as a mouse does it
+        press(length, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(round(length._x(16)), 25))
+    assert len(page.set._undos) == steps + 1
     assert card.how == How(knobs.LAYERS, 0)
     card.auto_key.click()
     assert card.how == How() and not card.auto_key.isEnabled()
@@ -306,3 +363,71 @@ def test_a_big_set_makes_room_quickly(qtbot, page):
     for height in range(0, 300, 20):
         page.table.set_gap(page.set.songs[150].id, height)
     assert (time.process_time() - began) / 15 < 0.03                            # one picture of the animation
+
+
+def test_undo_with_a_song_that_was_not_placed(qtbot, page, monkeypatch):
+    from tools.analyzer import setlist
+    page.set.know({page.set.songs[4].id: {}})
+    lone = setlist.song('lone', logic.Result(sounds.Path('lone')), title='lone')
+    page.set._become('add', page.set.songs, [lone])
+    page.refresh()
+    page.move([lone.id], 1)
+    page.transition.wide = True
+    page.transition.show(1)
+    page.undo()
+    qtbot.waitUntil(lambda: not page.transition.open and page.transition.card.isHidden(), timeout=5000)
+    assert not page.table.gap_height
+
+
+def test_the_keyboard_reaches_the_card_once_it_knows_the_songs(qtbot, page):
+    place, waiting = page.transition, []
+    study = page.player.study
+    page.player.study = lambda *a: waiting.append(a)
+    page.window().activateWindow()
+    place.show(1)
+    assert not place.card.tiles.isEnabled() and place.card.hasFocus()
+    study(*waiting[0])
+    assert place.card.tiles.hasFocus()
+
+
+def test_only_a_few_big_pictures_are_kept(page):
+    from PySide6.QtCore import QSize
+    from tools.analyzer.live import mixpicture
+    for width in range(400, 420):
+        mixpicture.picture('blend', 32, 16.0, QSize(width, 60), 40, 3, '#888888', '#ffffff', 1.0)
+    assert len(mixpicture._big) == mixpicture.KEPT_BIG and len(mixpicture._kept) <= mixpicture.KEPT
+
+
+def test_anything_with_the_card_in_any_order(qtbot, page, tab, monkeypatch, capsys):    # noqa: F811
+    """Also in the middle of its movements."""
+    import random
+    from tools.analyzer import ui
+    monkeypatch.setenv(motion.ENV, 'on')
+    dice, place, card, window = random.Random(11), page.transition, page.transition.card, page.window()
+
+    def leave_and_return():
+        tab.show_under('')
+        qtbot.wait(5)
+        tab.show_under(ui.SETS)
+    def undo():
+        if len(page.set._undos) > 1:                                            # (the first step is the set itself)
+            page.undo()
+    does = (lambda: place.show(dice.randrange(5)), lambda: place.show(dice.randrange(5)), lambda: card.size_key.click(), lambda: card.size_key.click(), place.close,
+            lambda: window.resize(dice.randrange(900, 1700), dice.randrange(560, 1000)), undo, lambda: page.move([dice.choice(page.set.songs).id], dice.randrange(5)),
+            lambda: page.table.verticalScrollBar().setValue(dice.randrange(400)), leave_and_return, page.order_again,
+            lambda: card.how_chosen.emit(dice.choice(page.set.songs).id, How(dice.choice(knobs.KINDS), dice.choice((0, *knobs.LENGTHS)))),
+            lambda: (page.table.go_to([dice.choice(page.set.songs).id]), page.take_out()) if len(page.set) > 3 else undo())
+    for _ in range(160):
+        dice.choice(does)()
+        qtbot.wait(dice.choice((0, 0, 0, 10, 60, 200)))
+    qtbot.waitUntil(lambda: not page.busy and not motion.running(place, 'gap') and not motion.running(place, 'morph'), timeout=10000)
+    qtbot.wait(20)
+    said = capsys.readouterr().err
+    assert 'Traceback' not in said, said[-3000:]
+    assert place.open == card.isVisibleTo(page)
+    if place.open and place.wide:
+        assert page.table.gap_height and card.pos() == page.table.viewport().mapTo(page, page.table.gap_rect().topLeft())
+    else:
+        assert not page.table.gap_height
+    place.close()
+    qtbot.waitUntil(lambda: card.isHidden() and not page.table.gap_height, timeout=5000)

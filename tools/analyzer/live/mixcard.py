@@ -74,6 +74,8 @@ class MixCard(QFrame):
         """``look``: ``plan.Look`` (None: a song cannot be read); ``usual``: the ``plan.Mix`` the app would make; ``mix``: the one that will be made."""
         self.look, self.usual, self.mix, self.unread = look, usual, mix, look is None
         self._show()
+        if self.hasFocus() and look is not None:
+            self.tiles.setFocus()
 
     def _show(self):
         look, how, mix = self.look, self.how, self.mix

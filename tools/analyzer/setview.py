@@ -644,12 +644,13 @@ class SetView(QWidget):
             with motion.blend(self):
                 self.beside.open(self.player.active)
             self._set_enabled()
+        elif self.player.active:
+            self.beside.fit()                       # (the last song has no key for a transition)
 
     def set_how(self, number: int, how: How):
         """How this song goes into the next one."""
         if not self.busy and self.set.set_how(number, how):
-            self.refresh('')
-            self.player.plan_again()
+            self.refresh('')                    # (the player hears of it there, as after Undo)
 
     def play_here(self):
         place = self.set.place(self.table.current_id() or 0)

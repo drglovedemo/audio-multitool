@@ -34,7 +34,7 @@ These pictures show the **Monochrome** skin, the one a new copy begins with. **[
 |---|---|
 | ![Download: a playlist being downloaded, some songs done, one running](docs/screenshots/download.png) **Download** | ![Library & Tags: a list of songs, and the title, artist, album and cover of the selected one](docs/screenshots/library.png) **Library & Tags** |
 | ![Convert: songs being converted to MP3, some done, two running](docs/screenshots/convert.png) **Convert** | ![BPM & Key: songs with their tempo, key and Camelot code](docs/screenshots/bpm-key.png) **BPM & Key** |
-| ![DJ sets: a chain of songs in a good order for mixing, and between every two of them how well the change will work](docs/screenshots/dj-set.png) **DJ sets** | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** in the Player, dark |
+| ![DJ sets: the transition between two songs as a picture, with presets, a length and the set's player beside it](docs/screenshots/dj-set.png) **DJ sets** | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** in the Player, dark |
 
 ## Install
 

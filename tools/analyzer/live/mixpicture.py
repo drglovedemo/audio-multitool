@@ -17,16 +17,18 @@ FAINT = 0.10                    # what is not heard is still seen a little
 CELL, LINE = 6.0, 1.0           # px: a square of the big picture, with the line beside it
 RULER = 17                      # px: the beats under it
 NAMES = 74                      # px: the songs' names beside it
-KEPT = 80                       # small pictures
+KEPT, KEPT_BIG, BIG = 80, 4, 200        # small pictures and big ones that stay in memory; px from which one is big
 _kept: OrderedDict = OrderedDict()
+_big: OrderedDict = OrderedDict()
 
 
 def picture(kind: str, beats: int, seconds: float, size: QSize, columns: int, rows: int, goes: str, comes: str, ratio: float, gap: float = 3.0) -> QPixmap:
     """The two bands in ``size`` px, ``columns`` times twice ``rows`` squares; kept, so it is made once."""
     key = kind, beats, round(seconds, 1), size.width(), size.height(), columns, rows, goes, comes, ratio
-    if key in _kept:
-        _kept.move_to_end(key)
-        return _kept[key]
+    kept, most = (_big, KEPT_BIG) if size.width() > BIG else (_kept, KEPT)
+    if key in kept:
+        kept.move_to_end(key)
+        return kept[key]
     pixmap = QPixmap(size * ratio)
     pixmap.setDevicePixelRatio(ratio)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -41,9 +43,9 @@ def picture(kind: str, beats: int, seconds: float, size: QSize, columns: int, ro
                 ink.setAlphaF(FAINT + (1 - FAINT) * min(1.0, loud))
                 painter.fillRect(QRectF(column * wide, song * (band + gap) + row * high, wide - LINE, high - LINE), ink)
     painter.end()
-    _kept[key] = pixmap
-    while len(_kept) > KEPT:
-        _kept.popitem(last=False)
+    kept[key] = pixmap
+    while len(kept) > most:
+        kept.popitem(last=False)
     return pixmap
 
 

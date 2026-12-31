@@ -22,6 +22,7 @@ LOOSE_FADE_S, CUT_S = 4.0, 0.06     # a fade without a beat; how long a cut take
 GLIDE_BEATS = 32                    # the next song is back at its own speed after so many beats
 OWN_S = 12.0                        # a song is heard alone for this long at least before the next one comes in
 SHARE_OF_NEXT = 0.4                 # a mix takes this much of the next song at most
+NEARLY = 0.2                        # beats: a song that begins this little after a beat begins on it
 SOME_BPM = 120.0                    # what a beat lasts where nobody knows
 TARGET_DB, MOST_UP, MOST_DOWN = -9.0, 5.0, 6.0      # every song is brought to this loudness, within these
 ON_BEAT = (BLEND, FILTER, OPEN, LAYERS, DROP)       # both songs are heard for long: only beat on beat
@@ -42,6 +43,7 @@ class Mix:
     on_beat: bool = False
     beats: int = 0
     bar: float = 0.0                # s of the song that plays: a change that cannot begin in time waits this long
+    pace: float = 0.0               # how fast the song that plays was thought to be then, where the next one goes along with it (0: it does not)
 
     def speed(self, at: float) -> float:
         """The next song's speed at a place in it."""
@@ -123,14 +125,15 @@ def make(one: Heard, other: Heard, a, b, kind: str = AUTO, beats: int = 0, *, no
         out_at = max(one.begins, (one.full_to if beats or kind == CUT else one.ends) - seconds)
     else:
         out_at = now
-    in_at = other.begins
+    in_at = _first_beat(second, other.begins) if matched and kind in ON_BEAT else other.begins
     if clear and (matched or kind in (CUT, ECHO)):
         in_at, out_at = _on_the_bar(first, second, shift_between(first, second)[0], in_at, out_at, backward=now is None)
     seconds = min(seconds, max(CUT_S, one.seconds - out_at))
     # ``seconds`` is counted in the song that plays; it may be running faster or slower itself
     glide = other.begins if not matched else in_at + seconds * tempo
     return Mix(kind, out_at, in_at, seconds / speed, tempo * speed if matched else 1.0, glide,
-               glide + GLIDE_BEATS * second.period if matched else glide, matched or (clear and kind in (CUT, ECHO)), beats, BAR * first.period if clear else 0.0)
+               glide + GLIDE_BEATS * second.period if matched else glide, matched or (clear and kind in (CUT, ECHO)), beats, BAR * first.period if clear else 0.0,
+               speed if matched else 0.0)
 
 
 def _usual(two: _Two, kind: str, asked: str) -> int:
@@ -143,6 +146,12 @@ def _usual(two: _Two, kind: str, asked: str) -> int:
     while beats > BAR and beats * two.beat_s > max(SHORTEST_S, two.room):
         beats //= 2
     return beats
+
+
+def _first_beat(beat, begins: float) -> float:
+    """The next song's first beat: what stands before it (half a beat of a word) would put every step of the mix off the beat."""
+    place = beat.at + beat.first * BAR * beat.period
+    return place + math.ceil((begins - place) / beat.period - NEARLY) * beat.period
 
 
 def _on_the_bar(first, second, share: float, in_at: float, out_at: float, backward: bool) -> tuple[float, float]:

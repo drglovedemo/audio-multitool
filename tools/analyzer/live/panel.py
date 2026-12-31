@@ -196,6 +196,7 @@ class SetPlayerPanel(QFrame):
         """How high it is with everything, or without what comes next."""
         if all_of_it != self.coming.isVisibleTo(self):
             self.coming.setVisible(all_of_it)
+        self.layout().invalidate()                  # (or it remembers how high it was before)
         return self.sizeHint().height()
 
     def refresh(self):

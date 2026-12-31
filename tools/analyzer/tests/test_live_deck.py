@@ -137,6 +137,46 @@ def test_how_a_change_is_made_can_be_chosen(qtbot, player, songs):
     until(qtbot, lambda: player.mix is not None and player.mix.kind == plan.CUT)
 
 
+def test_undo_of_a_choice_reaches_the_player(qtbot, player, songs):
+    player.how = lambda one, other: How(*one.into[::2]) if one.into[1] == str(other.path) else How()
+    going(qtbot, player, songs)
+    chosen = [setlist.replace(songs[0], into=(plan.CUT, str(songs[1].path), 0)), *songs[1:]]
+    for now, kind in ((chosen, plan.CUT), (songs, plan.BLEND), (chosen, plan.CUT)):
+        player.show_set(now)
+        until(qtbot, lambda: player.mix is not None and player.mix.kind == kind)
+        until(qtbot, lambda: player.stream._next[1] is player.mix)
+
+
+def test_another_sound_output_goes_on_at_the_same_place(qtbot, player, songs):
+    going(qtbot, player, songs)
+    player.seek(14)
+    until(qtbot, lambda: player.current == songs[1].id and player.at() > 3 and player.mix is not None)
+    before, stream = player.at(), player.stream
+    player.audio._feeder.post('seek', 0.0)                                      # as the engine does it by itself for another output
+    until(qtbot, lambda: player.stream is not stream and player.at() > before)
+    assert player.current == songs[1].id and player.at() < before + 6
+    until(qtbot, lambda: player.stream._next is not None and player.stream._next[1] is player.mix)
+    until(qtbot, lambda: player.current == songs[2].id)
+
+
+def test_the_song_that_comes_in_is_taken_out(qtbot, player, songs):
+    going(qtbot, player, songs)
+    player.seek(player.mix.out_at + 0.2 - 0.5)
+    until(qtbot, lambda: player.stream is not None and player.stream.mixing)
+    player.show_set([songs[0], *songs[2:]])
+    until(qtbot, lambda: player.current == songs[1].id)
+    assert player.song.id == songs[1].id and player.following.id == songs[2].id
+
+
+def test_many_seeks_in_a_row_keep_what_follows(qtbot, player, songs):
+    going(qtbot, player, songs)
+    for burst in range(12):
+        for step in range(3):
+            player.seek(3 + burst % 4 + step)
+            qtbot.wait((0, 30, 90)[step])
+        until(qtbot, lambda: player.stream is not None and player.stream._next is not None and player.stream._next[1] is not None)
+
+
 def test_a_song_that_cannot_be_played_is_left_out(qtbot, player, songs):
     bad = setlist.song('gone', logic.Result(sounds.Path('gone'), bpm=120.0, key='A minor', camelot='8A'))
     player.play([songs[0], bad, songs[2]])
@@ -257,6 +297,9 @@ def test_the_player_opens_on_the_page_with_the_set(qtbot, view, monkeypatch):   
     until(qtbot, lambda: view.player.state == deck.PLAYING)
     assert view.deck.isVisibleTo(view) and not view.play_button.isEnabled()
     assert view.table.is_playing(view.set.songs[0]) and view.line.playing == view.set.songs[0].id
+    whole, short, room = view.deck.tall(True), view.deck.tall(False), view.beside.height() - column.GAP - column.SONG_LEAST
+    view.beside.fit()
+    assert short < whole and view.beside.upper.isVisibleTo(view) == (short <= room)
     view.player.next()
     until(qtbot, lambda: view.line.playing == view.set.songs[1].id)
     assert view.table.is_playing(view.set.songs[1])
