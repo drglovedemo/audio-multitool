@@ -993,8 +993,7 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   folder. `ListMenu.move_to(parent, at)` does the move: a song in the middle of another folder gets `folder = None`, which splits
   that folder's row in two (the one way left to do that); back in its own folder (`belongs`) it joins it again. Undo step: `Moved` (the order and the
   songs' folders). Off while finding. A drop in 5,000 songs: ~80 ms. The shuffled order never changes by it (the message says so).
-- **The line above the list (v.8.20.0; `listhead.py`, `ListHead`):** the search bar, "Next: …" (`Queue.upcoming()`, what the engine is
-  told), the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).
+- **The line above the list (v.8.20.0; `listhead.py`, `ListHead`):** the search bar, the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).
   `refresh()` runs in `_look_ahead` and `_update_buttons` (~0.1 ms at 5,000 songs); the position only changes the time left. In a
   narrow window the times give way first, and a search takes the whole line. Folder rows show their length (`_folder_lengths`).
 - **How the rows look (v.8.21.0; `rowlook.py`, `QueueTree`, `SongDelegate`):** the playing row's tint is decided while drawing, so a song

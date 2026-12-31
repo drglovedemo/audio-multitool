@@ -159,11 +159,10 @@ def test_the_page_shows_one_folder_and_goes_on_after_the_song(make_tab):        
     tab._loaded(([che], []), play_now=True, opened='first')
     assert [g.song_count for g in tab.table.groups()] == [5] and tab.table.topLevelItemCount() == 2
     assert tab.table.payloads() == list(tab.queue.tracks) and tab.queue.current is che
-    assert tab.queue.upcoming().title == 'c4' and 'c4' in tab.list_head.next_label.full_text()
+    assert tab.queue.upcoming().title == 'c4'
     tab.queue.next()
     tab._loaded(([loose('che')], []), play_now=True, opened='first')        # opened again later: the one in the list plays
     assert len(tab.queue) == 6 and tab.queue.current is che and tab.queue.upcoming().title == 'c5'
-    assert 'c5' in tab.list_head.next_label.full_text()
 
 
 def test_play_next_of_a_song_from_a_subfolder_does_not_split_the_folder(make_tab):     # noqa: F811
