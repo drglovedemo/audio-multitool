@@ -10,7 +10,7 @@ import pytest
 from conftest import make_tone
 from core import proc
 from core.errors import MediaError, ToolMissing
-from tools.player import stream
+from core.sound import stream
 
 
 class RecordingToken(proc.CancelToken):

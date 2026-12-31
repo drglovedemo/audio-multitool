@@ -1,4 +1,4 @@
-"""The Player's equalizer maths (tools/player/eq.py): exact band gains, no clicks, no clipping, chunk size
+"""The Player's equalizer maths (core/sound/eq.py): exact band gains, no clicks, no clipping, chunk size
 never changes the sound, any sample rate, mono and stereo, fast enough to run live."""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from scipy.signal import butter, sosfiltfilt
 
-from tools.player import eq, limiter
+from core.sound import eq, limiter
 
 RATES = (44100, 48000)
 
@@ -617,7 +617,7 @@ def test_a_flat_equalizer_does_not_load_scipy():
     """Importing scipy.signal takes 1.0-1.4 s on Windows; a flat EQ (the limiter only) needs numpy alone."""
     import subprocess
     import sys
-    code = ('import sys, numpy as np\nfrom tools.player import eq\n'
+    code = ('import sys, numpy as np\nfrom core.sound import eq\n'
             'e = eq.Equalizer(48000, 2)\ne.process(np.full((4800, 2), 1.2))\n'
             'assert "scipy.signal" not in sys.modules and not eq.filters_ready()\n'
             'e.set_gain(4, 6.0)\ne.process(np.zeros((4800, 2)))\n'

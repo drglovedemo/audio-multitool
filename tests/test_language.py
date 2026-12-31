@@ -51,7 +51,7 @@ SAME_IN_SPANISH = {
     'core.texts.COVER_CROPPED_END',         # only the full stop
     'tools.converter.texts.STREAM_CHANNELS[1]',     # mono
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets
-    'tools.player.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
+    'core.sound.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
     'tools.player.texts.GAIN_ZERO',         # "0 dB" is the same
     'app.texts.JOB_TOOLTIP',                # only the names, joined
     'app.texts.JOB_STATUS',

@@ -9,7 +9,8 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from core import fonts, settings, theme
 from core.style import AppStyle
-from tools.player import eq, ui, eq_presets, eq_ui, logic, texts
+from core.sound import eq
+from tools.player import ui, eq_presets, eq_ui, logic, texts
 
 from .test_ui import fill, make_tab, tab, wait_state    # noqa: F401  (make_tab and tab are fixtures)
 

@@ -16,7 +16,8 @@ from core.errors import MediaError
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.player import logic, output, texts, ui
+from core.sound import output, texts as sound_texts
+from tools.player import logic, texts, ui
 from tools.player.eq_ui import BandSlider
 
 pytestmark = pytest.mark.gui
@@ -325,8 +326,8 @@ def test_no_sound_output_is_a_plain_message_and_does_not_skip_songs(qtbot, make_
     fill(tab, 'a.mp3', 'b.mp3')
     tab.play_row(0)
     wait_state(qtbot, tab, 'playing')
-    tab._error(texts.NO_OUTPUT)
-    assert tab.status.text() == texts.NO_OUTPUT
+    tab._error(sound_texts.NO_OUTPUT)
+    assert tab.status.text() == sound_texts.NO_OUTPUT
     assert playing_title(tab) == 'a' and not failed(tab)
 
 
@@ -474,7 +475,7 @@ def test_the_page_costs_nothing_at_startup():
             'from app.window import MainWindow\n'
             'w = MainWindow()\n'
             'assert "player" in w.tool_widgets\n'
-            'bad = [m for m in ("PySide6.QtMultimedia", "scipy", "tools.player.output", "tools.player.mini") if m in sys.modules]\n'
+            'bad = [m for m in ("PySide6.QtMultimedia", "scipy", "core.sound.output", "tools.player.mini") if m in sys.modules]\n'
             'print("LOADED", bad)\n')
     done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -989,7 +990,7 @@ def test_a_chosen_output_that_is_missing_stays_in_the_menu_and_the_page_says_so(
     wait_state(qtbot, tab, 'playing')
     assert tab.backends[0].opened[-1][0] is fakes.SPEAKERS
     qtbot.waitUntil(lambda: 'Old interface' in tab.status.text(), timeout=3000)
-    assert tab.status.text() == texts.CHOSEN_MISSING.format(name='Old interface', using='Speakers')
+    assert tab.status.text() == sound_texts.CHOSEN_MISSING.format(name='Old interface', using='Speakers')
     tab.output_button.click()
     qtbot.waitUntil(lambda: tab._outputs is not None, timeout=3000)
     tab._fill_outputs_menu()

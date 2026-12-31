@@ -9,7 +9,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QRect
 
 from core import motion
 from tools.player import logic
-from tools.player.eq import Equalizer
+from core.sound.eq import Equalizer
 from tools.player.eq_presets import PRESETS
 from tools.player.soundtap import SoundTap, Spectrum
 from tools.player.visualizer import GAP, _beside

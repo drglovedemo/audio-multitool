@@ -1,7 +1,8 @@
 """The equalizer's bands and presets: plain data and small helpers, no numpy and no scipy.
 
 The Player page reads these when the window opens, so they must stay free of heavy imports
-(start-up rule, ARCHITECTURE.md section 4). The maths that uses them is in ``eq.py``.
+(start-up rule, ARCHITECTURE.md section 4). The bands and the ready-made gains are
+``core/sound/bands.py``, the maths that uses them ``core/sound/eq.py``.
 
 Since V5.0 the owner can have 3 to 20 bands at frequencies they type. ``BANDS`` stays the standard ten; the presets are
 written for them and are followed at other frequencies by ``preset_gains`` (a straight line between the standard bands on a
@@ -15,23 +16,12 @@ from __future__ import annotations
 import math
 import re
 
+from core.sound.bands import BANDS, MAX_BAND_SHARE, MAX_GAIN, PRESETS  # noqa: F401  (also read from here)
+
 from . import texts
 
-BANDS = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)   # Hz: the standard ten
-MAX_GAIN = 12.0                 # dB, up and down
 MIN_BANDS, MAX_BANDS = 3, 20
 MIN_FREQ, MAX_FREQ = 20, 20000  # Hz, what can be typed
-MAX_BAND_SHARE = 0.9            # bands above this share of half the sample rate are switched off (see eq.py)
-
-# Gains per band, in BANDS order. Checked by ear on both computers in phase 5 and fixed.
-PRESETS = {
-    'Flat':         (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'Bass boost':   (6, 5, 4, 2, 0, 0, 0, 0, 0, 0),
-    'Bass cut':     (-6, -5, -4, -2, 0, 0, 0, 0, 0, 0),
-    'Vocal':        (-2, -2, -1, 0, 2, 3, 3, 2, 0, -1),
-    'Treble boost': (0, 0, 0, 0, 0, 0, 1, 3, 5, 6),
-    'Loudness':     (5, 4, 2, 0, -1, 0, 0, 1, 3, 4),
-}
 CUSTOM = 'Custom'               # what the preset menu says when the sliders match no preset
 MAX_NAME = 40                   # characters in the name of one of the owner's presets
 MAX_OWN = 50                    # how many presets of their own the owner can keep

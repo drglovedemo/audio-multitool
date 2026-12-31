@@ -64,7 +64,7 @@ def test_the_build_includes_every_part_of_the_app_but_no_tests():
     modules = recipe.app_modules()
     for tool in ('analyzer', 'converter', 'downloader', 'library', 'player'):
         assert {f'tools.{tool}', f'tools.{tool}.tool', f'tools.{tool}.ui', f'tools.{tool}.logic'} <= set(modules)
-    assert {'tools.analyzer.dsp', 'tools.player.eq', 'app.launch', 'app.startcheck', 'core.safety'} <= set(modules)
+    assert {'tools.analyzer.dsp', 'core.sound.eq', 'app.launch', 'app.startcheck', 'core.safety'} <= set(modules)
     assert not [m for m in modules if '.tests' in m or m.endswith('__main__')]
 
 

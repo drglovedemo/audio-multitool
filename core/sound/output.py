@@ -49,7 +49,7 @@ from core import startlog
 from core.errors import MultitoolError
 
 from . import stream, texts
-from .eq_presets import BANDS, PRESETS
+from .bands import BANDS, PRESETS
 
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
 TICK_MS = 5                     # how often the sound thread tops the sink up (only while there is something to do)

@@ -143,7 +143,7 @@ def test_with_shuffle_on_the_song_is_the_first_of_a_new_order(qtbot, make_tab): 
 
 
 def test_a_song_whose_drive_is_gone_stays_and_says_so_when_played(qtbot, make_tab, tmp_path):    # noqa: F811
-    from tools.player import stream
+    from core.sound import stream
     gone = logic.PlayerTrack(tmp_path / 'gone' / 'a.mp3', 'a', length=30.0)
     remember.write(remember.SavedList([gone], 0, 5.0))
     tab = start(qtbot, make_tab(decoder=stream.Decoder))

@@ -1032,7 +1032,7 @@ class PlayerTab(QWidget):
         return self.audio
 
     def _create_output(self):
-        from .output import AudioOutput
+        from core.sound.output import AudioOutput
         return AudioOutput(self, log=self._engine_log, preload_eq=False)    # the page decides when (see warm_up)
 
     def _engine_log(self, text: str):

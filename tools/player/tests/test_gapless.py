@@ -10,9 +10,10 @@ import pytest
 from conftest import make_tone
 from core import proc
 from core.errors import MediaError
-from tools.player import logic, output, stream
-from tools.player.eq import Equalizer
-from tools.player.output import Feeder
+from core.sound import output, stream
+from tools.player import logic
+from core.sound.eq import Equalizer
+from core.sound.output import Feeder
 
 from .test_output import kinds, make, played_floats, run
 from .test_ui import failed, fill, make_tab, playing_title, wait_state    # noqa: F401  (make_tab is a fixture)
