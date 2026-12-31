@@ -12,8 +12,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.38.1 — 30 December 2026
+## v.8.39.0 — 30 December 2026
 
+- **Setup asks about the visualizer too:** a switch among the options, on unless you turned it off. Its shape and colors stay in
+  Settings → Player. The small **i** beside it says where it shows.
 - **The line above the Player's list no longer says which song is next:** the list shows it.
 
 ## v.8.38.0 — 30 December 2026

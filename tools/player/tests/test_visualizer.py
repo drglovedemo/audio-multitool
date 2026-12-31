@@ -136,6 +136,18 @@ def test_in_every_layout_the_bars_cover_nothing(qtbot, tab, layout, place):
 
 
 @pytest.mark.gui
+@pytest.mark.parametrize('layout', ['classic', 'top', 'bottom', 'side', 'minimal'])
+@pytest.mark.parametrize('size', [(750, 540), (1100, 700), (1700, 1000)])
+def test_the_big_view_shows_them_in_every_layout(qtbot, tab, layout, size):
+    """The setup says so (``VISUALIZER_WHERE``); the first size is about the page in the smallest window."""
+    tab.ctx.settings.update_section('button_layout', player=layout)
+    tab.resize(*size)
+    tab.set_big_view(True)
+    qtbot.waitUntil(lambda: any(shown(tab)), timeout=3000)
+    assert clear_of_everything(tab)
+
+
+@pytest.mark.gui
 def test_a_narrow_window_has_no_bars(qtbot, tab):
     tab.resize(420, 900)
     qtbot.wait(60)

@@ -210,6 +210,10 @@ class VisualizerSettings:
     def on(self) -> bool:
         return self.settings.section('player').get('visualizer') is not False
 
+    def set_on(self, on: bool):
+        """The setup's switch: the shape chosen before stays."""
+        self._save(visualizer=on)
+
     def look(self) -> visuals.Look:
         return visuals.look_of(self.settings.section('player'))
 

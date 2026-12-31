@@ -24,6 +24,7 @@ OPTIONS_INTRO = 'Puedes cambiarlas después en Configuración.'
 START_MENU_NOTE = 'Si quieres guardar la carpeta de la app en otro lugar, muévela primero.'
 TRAY_NOTE = 'Para salir, usa el menú del ícono de la bandeja.'
 RIGHT_CLICK_NOTE = 'En el Explorador, en Mostrar más opciones.'
+VISUALIZER_WHERE = 'Algunas distribuciones de botones, como {layout}, no tienen espacio para él. La vista grande siempre lo muestra.'
 SAVE_ORIGINALS_NOTE = 'Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: se guardan copias.'
 OPEN_WITH_NOTE = 'La agrega a "Abrir con". Luego la eliges tú.'
 
