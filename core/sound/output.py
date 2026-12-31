@@ -986,9 +986,9 @@ class AudioOutput(QObject):
     note = Signal(str, bool)             # a note for the owner that stops nothing, and whether it warns (chosen output)
     _shutdown = Signal()
 
-    def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True):
+    def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True, buffer_ms: int = BUFFER_MS):
         super().__init__(parent)
-        self._feeder = Feeder(None, decoder=decoder, log=log)
+        self._feeder = Feeder(None, decoder=decoder, log=log, buffer_ms=buffer_ms)
         self._eq_thread = None
         self._feeder.filters_loading = lambda: self._eq_thread is not None and self._eq_thread.is_alive()
         if preload_eq:

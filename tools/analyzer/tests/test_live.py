@@ -253,11 +253,25 @@ def test_the_basses_change_over_in_the_middle():
     assert high_out[0] > 0.9 and high_out[1] > 0.7 and high_out[3] < 0.3 and high_in[0] < 0.2 and high_in[1] > 0.6 and high_in[3] > 0.9
 
 
+def test_a_hiccup_of_the_drive_does_not_pull_the_beats_apart():
+    a, b = pair(120.0, 126.0)
+    mix = plan.make(a, b, result(120), result(126))
+    stream = mixer.MixStream(mixer.Song(1, a.path), mix.out_at - 0.5, dsp.RATE, decoder=sounds.Ready).start()
+    stream.set_next(mixer.Song(2, b.path), mix)
+    drain(stream, 2)
+    assert stream.mixing
+    before = stream._deck.at - stream._coming.at / mix.tempo
+    stream._coming.decoder.waits = 5                                            # nothing comes for a while
+    assert [stream.read(4096) for _ in range(3)] == [b''] * 3
+    drain(stream, 1)
+    assert stream._deck.at - stream._coming.at / mix.tempo == pytest.approx(before, abs=0.002)
+
+
 def test_a_next_song_that_comes_late_starts_a_bar_later(monkeypatch):
     a, b = pair(120.0, 126.0)
     mix = plan.make(a, b, result(120), result(126))
     stream = mixer.MixStream(mixer.Song(1, a.path), mix.out_at - 0.5, dsp.RATE, decoder=sounds.Ready).start()
-    monkeypatch.setattr(sounds.Ready, 'late', 1)
+    monkeypatch.setattr(sounds.Ready, 'late', 2)
     stream.set_next(mixer.Song(2, b.path), mix)
     drain(stream, 9, until=lambda: stream.mixing)
     assert stream.mixing and stream._mix.out_at == pytest.approx(mix.out_at + mix.bar)

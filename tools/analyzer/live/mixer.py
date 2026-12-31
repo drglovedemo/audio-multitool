@@ -69,9 +69,10 @@ class _Deck:
     def speed(self) -> float:
         return self.stretch.tempo(self.at)
 
-    def ready(self) -> bool:
-        """It has sound, or never will have any more."""
-        return self.decoder.available() > 0 or self.decoder.finished
+    def ready(self, frames: int = 1) -> bool:
+        """It has sound for so many frames, or never will have any more."""
+        decoder = self.decoder
+        return decoder.available() >= max(1, self.stretch.wants(frames)) * FRAME_BYTES or decoder.decoded or decoder.finished
 
     def take(self, frames: int) -> tuple[np.ndarray, bool]:
         """(up to ``frames`` samples, the song is over)"""
@@ -209,7 +210,7 @@ class MixStream:
     def fed(self) -> bool:
         """Every song that is needed now has sound ready: for whoever reads faster than it is heard."""
         with self._lock:
-            return all(deck is None or deck.ready() for deck in (self._deck, self._coming))
+            return all(deck is None or deck.ready(2 * BLOCK) for deck in (self._deck, self._coming))
 
     # ----- what the Feeder asks a decoder -----
     @property
@@ -281,7 +282,7 @@ class MixStream:
                 self._next = song, replace(mix, out_at=mix.out_at + (mix.bar or LATE_S))    # its decoder is not there yet: at the next bar
             else:
                 frames = min(frames, max(1, int(left * self.rate)))
-        elif song is not None and getattr(deck.decoder, 'decoded', False):
+        elif song is not None and deck.decoder.decoded:
             self._get_ready(song, None)             # it follows at the very end: without a gap
         self._note(Place(deck.song.key, deck.at, deck.speed))
         sound, over = deck.take(frames)
@@ -306,13 +307,12 @@ class MixStream:
         mix, one, other = self._mix, self._deck, self._coming
         total = max(1, round(mix.seconds * self.rate))
         frames = min(frames, max(1, total - self._mixed))
-        if not other.ready():
+        if not (one.ready(frames) and other.ready(frames)):         # a slow drive: both wait, or their beats would come apart
             return np.zeros((0, 2), np.float32)
         share = self._mixed / total
         heard, second = (one, other) if share < 0.5 else (other, one)
         self._note(Place(heard.song.key, heard.at, heard.speed, second.song.key, second.at, share))
-        incoming, _over = other.take(frames)
-        outgoing, _over = one.take(len(incoming)) if len(incoming) else one.take(frames)
+        (incoming, _over), (outgoing, _over) = other.take(frames), one.take(frames)
         size = max(len(incoming), len(outgoing))
         incoming, outgoing = _filled(other.level(incoming), size), _filled(one.level(outgoing), size)
         places = (self._mixed + np.arange(size)) / total
@@ -320,8 +320,7 @@ class MixStream:
         self._made += size
         sound = self._lay_over(places, outgoing, incoming)
         if self._mixed >= total or not size:
-            if one.song.key != other.song.key or one is not other:
-                self._let_go(one)
+            self._let_go(one)
             self._deck, self._coming, self._mix, self._next, self._bass = other, None, None, None, None
         return sound
 

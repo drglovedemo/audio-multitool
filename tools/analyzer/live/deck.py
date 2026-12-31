@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 STOPPED, GETTING, PLAYING, PAUSED = 'stopped', 'getting', 'playing', 'paused'
 FOLLOW_MS = 100                     # how often it is looked which song is heard
+BUFFER_MS = 90                      # of sound ready in the output: a mix costs more than a song, and a knob may answer a moment later
 LEAD_S = 1.2                        # "Mix now": the next song needs this long to be there
 AGAIN_S = 4.0                       # "Previous" later than this in a song: the same one again
 LAST_S = 3.0                        # with less of a song left than this no mix is planned any more
@@ -340,7 +341,7 @@ class SetPlayer(QObject):
 
     def _ensure_audio(self):
         if self.audio is None:
-            self.audio = (self._output or _output())(self, decoder=self._make_stream, log=lambda text: self.ctx.log(f'DJ set: {text}'))
+            self.audio = (self._output or _output())(self, decoder=self._make_stream, buffer_ms=BUFFER_MS, log=lambda text: self.ctx.log(f'DJ set: {text}'))
             self.audio.state_changed.connect(self._engine_state)
             self.audio.ended.connect(lambda _path: self._stopped())
             self.audio.error.connect(self._engine_error)

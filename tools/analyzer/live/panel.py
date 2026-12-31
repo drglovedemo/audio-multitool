@@ -213,7 +213,7 @@ class SetPlayerPanel(QFrame):
             return
         self.name.say(song.name)
         result = song.result
-        self.facts.setText('  ·  '.join(filter(None, (f'{result.bpm_text()} BPM' if result.bpm_text() else '', result.camelot))))
+        self.facts.setText(' · '.join(filter(None, (f'{result.bpm_text()} BPM' if result.bpm_text() else '', result.camelot))))
         number = player.number
         self.count.setText(f'{(number if number is not None else player._last_number) + 1} / {len(player.songs)}')
         heard = player.shape(song)

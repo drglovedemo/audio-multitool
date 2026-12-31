@@ -230,6 +230,7 @@ class SetView(QWidget):
         if self.busy:
             return
         self.clip.stop()
+        self.player.stop()
         self.close_swap()
         change()
         self._speeds_changed = self._restored = False
@@ -275,6 +276,7 @@ class SetView(QWidget):
             return looked, setlist.propose([one for one in looked if one.can_be_placed], shape)
 
         def done(found):
+            self.player.stop()                  # it is another set
             self.set.start(*found)
             words = texts.SET_MADE.format(count=len(self.set))
             if self.set.aside:
@@ -533,6 +535,7 @@ class SetView(QWidget):
             if not songs or all(one.missing for one in songs):
                 self._say(texts.SAVED_GONE.format(name=name), error=True)
                 return
+            self.player.stop()
             self.set.put(songs, name=name)
             self.last_saved, self._speeds_changed = folder, False
             self.refresh(texts.SAVED_OPENED.format(name=name))
@@ -737,6 +740,8 @@ class SetView(QWidget):
         changes = self.set.changes()
         self.table.show_set(self.set.songs, self.set.aside, changes, [self.set.how(*pair) for pair in zip(self.set.songs, self.set.songs[1:])])
         self.player.show_set(self.set.songs)
+        if not len(self.set) and self.player.active:        # its page would be out of sight
+            self.player.stop()
         counts = {fit: sum(change.fit == fit for change in changes) for fit in (setorder.GOOD, setorder.POSSIBLE, setorder.HARD, setorder.UNKNOWN)}
         parts = [texts.SET_SONGS.format(count=len(self.set))]
         if self.set.seconds():

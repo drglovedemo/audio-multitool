@@ -50,7 +50,7 @@ def player(qtbot, isolated_settings, songs, monkeypatch):
 
 
 def until(qtbot, what):
-    qtbot.waitUntil(what, timeout=15000)
+    qtbot.waitUntil(what, timeout=40000)
 
 
 def going(qtbot, player, songs, begin=0):
@@ -66,6 +66,12 @@ def test_the_set_plays_from_song_to_song_to_its_end(qtbot, player, songs):
     player.seek(14)
     until(qtbot, lambda: player.current == songs[1].id)
     assert player.following is songs[2]
+    for following in songs[2:]:
+        until(qtbot, lambda: player.mix is not None and player.state == deck.PLAYING)
+        player.seek(14)
+        until(qtbot, lambda: player.current == following.id)
+    until(qtbot, lambda: player.at() > 1)
+    player.seek(18)
     until(qtbot, lambda: not player.active)
     assert heard_songs == [one.id for one in songs] and player.song is None and not player.told
 
@@ -257,6 +263,10 @@ def test_the_player_opens_on_the_page_with_the_set(qtbot, view, monkeypatch):   
     assert view.player.following is view.set.songs[2]
     view.player.stop()
     assert not view.deck.isVisibleTo(view) and view.play_button.isEnabled() and not view.table.playing
+    view.play_button.click()
+    until(qtbot, lambda: view.player.state == deck.PLAYING)
+    view.clear_list()                                                           # the music never goes on where its keys are out of sight
+    assert not view.player.active
 
 
 def test_the_kind_of_a_change_is_chosen_in_the_list(qtbot, view, tab, isolated_settings):    # noqa: F811

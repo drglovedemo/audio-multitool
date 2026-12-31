@@ -70,7 +70,8 @@ class Ready:
 
     @property
     def decoded(self):
-        return self.finished
+        """All of it is here, but for a hiccup."""
+        return self.error is None and not self.waits
 
     @property
     def finished(self):
