@@ -5,7 +5,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton, QSizePolicy
 
-from core import icons, theme
+from core import icons, motion, theme
 
 from .. import texts
 from ..setrows import heavy, small
@@ -24,6 +24,7 @@ class MixKey(QAbstractButton):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setToolTip(texts.MIX_NAME)
         self.how, self.mix = How(), None
+        self._hover = 0.0                   # 0: at rest, 1: under the mouse; between while it fades
 
     def sizeHint(self) -> QSize:            # noqa: N802 (Qt's name)
         return QSize(200, HEIGHT)
@@ -44,10 +45,10 @@ class MixKey(QAbstractButton):
         return kind, '—' if mix.kind == CUT else texts.MIX_BEATS.format(beats=mix.beats, time=time) if mix.beats else time
 
     def paintEvent(self, _event):           # noqa: N802 (Qt's name)
-        painter, palette, under = QPainter(self), theme.PALETTE, self.underMouse()
+        painter, palette = QPainter(self), theme.PALETTE
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(palette['line_strong' if under else 'control_border']), 1))
-        painter.setBrush(QColor(palette['panel_hover' if under else 'field']))
+        painter.setPen(QPen(QColor(theme.mix(palette['control_border'], palette['text'], self._hover)), 1))
+        painter.setBrush(QColor(palette['pressed'] if self.isDown() else theme.mix(palette['field'], palette['panel_hover'], self._hover)))
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS_PANEL, theme.RADIUS_PANEL)
         mix = self.mix
         kind, beats, seconds = (mix.kind, mix.beats or 4, mix.seconds) if mix is not None else ('fade', 4, 4.0)
@@ -59,10 +60,17 @@ class MixKey(QAbstractButton):
             painter.drawText(QRectF(left, 4 + row * 16, room, 17), Qt.AlignmentFlag.AlignVCenter, QFontMetrics(font).elidedText(words, Qt.TextElideMode.ElideRight, room))
         painter.drawPixmap(QPointF(self.width() - 23, HEIGHT / 2 - 7), icons.line_icon('chevron_right', palette['text'], 14))
 
+    # ----- hover (100 ms, like every button's) -----
     def enterEvent(self, event):            # noqa: N802 (Qt's name)
         super().enterEvent(event)
-        self.update()
+        self._fade_hover(1.0)
 
     def leaveEvent(self, event):            # noqa: N802 (Qt's name)
         super().leaveEvent(event)
-        self.update()
+        self._fade_hover(0.0)
+
+    def _fade_hover(self, target: float):
+        def step(value: float):
+            self._hover = value
+            self.update()
+        motion.tween(self, 'hover', self._hover, target, step, duration=motion.HOVER)

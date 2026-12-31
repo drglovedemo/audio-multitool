@@ -431,3 +431,21 @@ def test_anything_with_the_card_in_any_order(qtbot, page, tab, monkeypatch, caps
         assert not page.table.gap_height
     place.close()
     qtbot.waitUntil(lambda: card.isHidden() and not page.table.gap_height, timeout=5000)
+
+
+def test_the_key_in_the_player_fades_under_the_mouse(qtbot, monkeypatch):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QEnterEvent
+    from tools.analyzer.live.mixkey import MixKey
+    monkeypatch.setenv(motion.ENV, 'on')
+    key = MixKey()
+    qtbot.addWidget(key)
+    key.resize(260, 40)
+    key.show_mix(How(knobs.FILTER, 32), plan.Mix(knobs.FILTER, 1.0, 0.0, 16.0, on_beat=True, beats=32))
+    key.show()
+    assert texts.MIX_KINDS['filter'] in key.accessibleName()
+    seen, real = [], motion.tween
+    monkeypatch.setattr(motion, 'tween', lambda owner, name, start, end, step, **more: real(owner, name, start, end, lambda value: (seen.append(value), step(value)), **more))
+    key.enterEvent(QEnterEvent(*[QPointF(5, 5)] * 3))
+    qtbot.waitUntil(lambda: key._hover == 1.0, timeout=3000)
+    assert seen == sorted(seen) and any(0 < value < 1 for value in seen)
