@@ -136,11 +136,12 @@ def test_an_emptied_list_goes_over_as_a_whole(tab):
 
 def test_the_scroll_bar_may_come_and_go(tab):
     """v.8.28.0, before its release: with a scroll bar that went, the list changed at once."""
+    bar = tab.table.verticalScrollBar()
+    wide = tab.table.viewport().width()         # (before: the bar may be there at once, then this was measured too late, on the Mac v.8.42.0 to v.9.0.0)
+    assert not bar.isVisible()
     tab._loaded((loose(*(f'more {n}.mp3' for n in range(60))), []))
     hold(tab)
-    bar = tab.table.verticalScrollBar()
-    wide = tab.table.viewport().width()
-    QApplication.processEvents()                # (the bar comes a moment later)
+    QApplication.processEvents()                # (or it comes a moment later)
     assert bar.isVisible() and tab.table.viewport().width() < wide and tab.table._shift.come
     assert tab.table._shift.size() == tab.table.viewport().size()
     at(tab, 1)
