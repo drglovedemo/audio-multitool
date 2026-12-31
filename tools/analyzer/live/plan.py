@@ -1,10 +1,8 @@
 """How one song goes into the next: which preset, when, for how long and at what speed. Only decided here; ``mixer`` does it, and what a preset
 does to the sound is in ``recipes``. No Qt.
 
-"Auto" takes a bass swap for a good change (a shorter one for a possible change), a short fade where the keys clash but the beats fit, and a cut where the
-speeds are too far apart. Without a clear beat in both songs nothing is laid over each other for long: a fade.
-
-``look`` says what a person can choose for two songs: which presets work, how long a mix can be, and which preset is suggested and why.
+``look`` says what a person can choose for two songs: which presets work, how long a mix can be, and which preset is suggested and why. "Auto" takes the suggested
+one (v.9.0.1: until then it only went by speeds and keys, and the owner found the suggestions better by ear).
 """
 from __future__ import annotations
 
@@ -16,7 +14,7 @@ from .heard import BAR, Heard, shift_between
 from .knobs import AUTO, BLEND, CUT, DROP, ECHO, FADE, FILTER, LAYERS, LENGTHS, OPEN
 
 MATCH_WITHIN = 0.12                 # speeds further apart than this are not matched
-LONG, SHORT, QUICK, TAIL = 32, 16, 8, 4      # beats: a bass swap and most presets, a shorter one, a fade, an echo
+LONG, SHORT, QUICK, TAIL = 32, 16, 8, 4      # beats: most presets, a drop, a fade, an echo
 LONGEST_S, SHORTEST_S = 24.0, 3.0   # what the app chooses is halved while it is longer, and no song is mixed for less
 LOOSE_FADE_S, CUT_S = 4.0, 0.06     # a fade without a beat; how long a cut takes
 GLIDE_BEATS = 32                    # the next song is back at its own speed after so many beats
@@ -69,15 +67,6 @@ def trim_db(heard: Heard) -> float:
     return max(-MOST_DOWN, min(MOST_UP, TARGET_DB - heard.loud))
 
 
-def auto(change: setorder.Change | None, clear: bool, near: bool) -> str:
-    """``clear``: both songs have a beat to go by; ``near``: their speeds can be matched."""
-    if not clear:
-        return FADE
-    if not near:
-        return CUT
-    return BLEND if change is not None and change.fit in (setorder.GOOD, setorder.POSSIBLE) else FADE
-
-
 class _Two:
     """Two songs beside each other."""
 
@@ -107,14 +96,14 @@ def make(one: Heard, other: Heard, a, b, kind: str = AUTO, beats: int = 0, *, no
     song's end but as soon as this place in it is reached, at the next bar; ``speed``: how fast ``one`` plays there."""
     two = _Two(one, other, a, b, now)
     first, second, clear = two.first, two.second, two.clear
-    asked, kind = kind, kind or auto(two.change, clear, two.near)
+    kind = kind or _suggest(two, a, b)[0]
     if two.why_not(kind):                               # (chosen before the BPM was put right, or for other songs)
-        asked, kind = '', FADE
+        kind = FADE
     matched = clear and two.near and kind != CUT
     if kind == CUT:
         seconds, beats = CUT_S, 0
     elif matched or kind == ECHO:
-        beats = min(beats, two.most()) if beats else _usual(two, kind, asked)
+        beats = min(beats, two.most()) if beats else _usual(two, kind)
         seconds = beats * two.beat_s
     else:
         long = beats * two.beat_s if beats else LOOSE_FADE_S
@@ -136,11 +125,9 @@ def make(one: Heard, other: Heard, a, b, kind: str = AUTO, beats: int = 0, *, no
                speed if matched else 0.0)
 
 
-def _usual(two: _Two, kind: str, asked: str) -> int:
+def _usual(two: _Two, kind: str) -> int:
     """How long the app makes it."""
     beats = USUAL[kind]
-    if kind == BLEND and not asked and (two.change is None or two.change.fit != setorder.GOOD):
-        beats = SHORT
     while beats > BAR and beats * two.beat_s > LONGEST_S:
         beats //= 2
     while beats > BAR and beats * two.beat_s > max(SHORTEST_S, two.room):

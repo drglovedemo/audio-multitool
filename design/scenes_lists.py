@@ -557,7 +557,7 @@ def _playing(view):
 
 
 def _studied(plan, how, clear: bool = True):
-    """What the app would find out about two songs: (what can be chosen, what it would do, what was chosen)."""
+    """What the app would find out about two songs: (what can be chosen, what will be done)."""
     from tools.analyzer.live import knobs
     beat = 60 / 98
     works = {kind: '' if clear or kind not in plan.ON_BEAT else plan.NO_BEAT for kind in knobs.KINDS[1:]}
@@ -565,8 +565,7 @@ def _studied(plan, how, clear: bool = True):
     def mix(kind, beats):
         beats = beats or plan.USUAL.get(kind, 0)
         return plan.Mix(kind, 197.0 - 19.0, 0.0, beats * beat or 0.06, 1.02, on_beat=True, beats=beats)
-    usual = mix(plan.BLEND if clear else plan.FADE, 0)
-    return plan.Look(works, 32, beat, plan.BLEND if clear else plan.FADE, 'bass' if clear else 'beat'), usual, mix(how[0] or usual.kind, how[1])
+    return plan.Look(works, 32, beat, plan.BLEND if clear else plan.FADE, 'bass' if clear else 'beat'), mix(how[0] or (plan.BLEND if clear else plan.FADE), how[1])
 
 
 def _transition(wide: bool, how=('filter', 32), at: float = 77.0, spread: float | None = None, mixing: bool = False, clear: bool = True,
@@ -616,7 +615,7 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
         player.study = lambda _one, _other, chosen, answer: answer(*_studied(plan, chosen))
         if how:
             view.set.set_how(song.id, how if isinstance(how, tuple) else (how, 0))
-            player.mix = _studied(plan, view.set.how(song, following))[2]
+            player.mix = _studied(plan, view.set.how(song, following))[1]
         for knob, turn in zip((view.deck.low, view.deck.mid, view.deck.high, view.deck.filter), knobs):
             knob.setValue(round(turn * 100))
         from PySide6.QtGui import QImage

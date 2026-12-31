@@ -39,7 +39,7 @@ class MixCard(QFrame):
         self.setAccessibleName(texts.MIX_NAME)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.one = self.other = None            # the two songs
-        self.how, self.look, self.usual, self.mix = How(), None, None, None      # chosen; plan.Look; what the app would do; what will be done
+        self.how, self.look, self.mix = How(), None, None       # chosen; plan.Look; what will be done
         self.unread, self.spread = False, 0.0
         self.name = Elided('', strong=True)
         self.name.setParent(self)
@@ -64,15 +64,15 @@ class MixCard(QFrame):
         new = self.one is None or (self.one.id, self.other.id) != (one.id, other.id)
         self.one, self.other, self.how = one, other, How(*how)
         if new:
-            self.look = self.usual = self.mix = None
+            self.look = self.mix = None
             self.unread = False
             self.picture.go_to(None)
         self.name.say(f'{texts.MIX_INTO.format(number=number)}  {other.name}')
         self._show()
 
-    def show_look(self, look, usual, mix):
-        """``look``: ``plan.Look`` (None: a song cannot be read); ``usual``: the ``plan.Mix`` the app would make; ``mix``: the one that will be made."""
-        self.look, self.usual, self.mix, self.unread = look, usual, mix, look is None
+    def show_look(self, look, mix):
+        """``look``: ``plan.Look`` (None: a song cannot be read); ``mix``: the ``plan.Mix`` that will be made."""
+        self.look, self.mix, self.unread = look, mix, look is None
         self._show()
         if self.hasFocus() and look is not None:
             self.tiles.setFocus()
@@ -100,8 +100,8 @@ class MixCard(QFrame):
             return texts.MIX_UNREAD if self.unread else texts.MIX_READING
         kind = self.how.kind
         why = look.works.get(kind)
-        said = texts.MIX_NOT[why] if why else texts.MIX_AUTO.format(kind=texts.MIX_KINDS[self.usual.kind]) if kind == AUTO else texts.MIX_TIPS[kind]
-        if look.suggested not in (AUTO, kind) and not (kind == AUTO and look.suggested == self.usual.kind):
+        said = texts.MIX_NOT[why] if why else texts.MIX_AUTO.format(kind=texts.MIX_KINDS[look.suggested], why=texts.MIX_WHY[look.why]) if kind == AUTO else texts.MIX_TIPS[kind]
+        if kind not in (AUTO, look.suggested):
             said += '\n' + texts.MIX_SUGGESTED.format(kind=texts.MIX_KINDS[look.suggested], why=texts.MIX_WHY[look.why])
         return said
 

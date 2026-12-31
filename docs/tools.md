@@ -678,7 +678,7 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
   ends with the other, never two basses, no clicks, and that the picture tells the truth. The bass swap keeps the name `blend` it had in saved sets.
 - **`plan.py` decides one change** (`Mix`): preset, where in both songs, how long, the next song's speed and its way back (`GLIDE_BEATS`). A mix ends where the song stops being loud. The app's
   own length is halved while it is longer than 24 s; one chosen by hand only ends where there is no room (`_Two.room`: 12 s of the song alone, 40 % of the next). "Mix now" is the same with a
-  place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass).
+  place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass). Auto is that suggestion, with its usual length (v.9.0.1; before, a simpler rule of speeds and keys).
 - **The echo** (`MixStream._last_beat`) is the last beat that was heard, without its bass, repeated and each time fainter (`ECHOES`).
 - **The card (`mixcard.py`)** has one set of parts with a place in each of its two sizes; `spread` (0 … 1) is how far it is between them, so everything glides. `mixplace.py` says where the card
   itself is: beside the player, or in the room `SetRows.set_gap` makes under a link, cut off at the edges of the list with a mask. It is always a child of the page, never moved to another

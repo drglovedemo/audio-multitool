@@ -216,8 +216,8 @@ class SetPlayer(QObject):
         return max(0, min(100, own)) if isinstance(own, int) else 80
 
     def study(self, one, other, how, answer):
-        """What can be chosen for the transition of these two songs of the set (they need not play): ``answer(plan.Look, what the app would make,
-        what ``how`` makes)``, all None when one of them cannot be read."""
+        """What can be chosen for the transition of these two songs of the set (they need not play): ``answer(plan.Look, the plan.Mix
+        ``how`` makes)``, both None when one of them cannot be read."""
         self._studied = {str(one.path), str(other.path)}
 
         def work():
@@ -225,8 +225,8 @@ class SetPlayer(QObject):
             from .tone import _ready
             _ready()
             songs = self._listen(one), self._listen(other), one.result, other.result
-            return plan.look(*songs), plan.make(*songs), plan.make(*songs, *how)
-        self._in_background(work, lambda found, _error: answer(*(found or (None, None, None))), always=True)
+            return plan.look(*songs), plan.make(*songs, *how)
+        self._in_background(work, lambda found, _error: answer(*(found or (None, None))), always=True)
 
     def set_volume(self, volume: int):
         logic.save_options(set_volume=int(volume))

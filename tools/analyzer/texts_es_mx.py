@@ -100,7 +100,7 @@ MIX_TIPS = {'': 'La app elige.', 'blend': 'La siguiente canción entra sin su ba
             'filter': 'La canción se adelgaza desde el bajo hasta desaparecer.', 'open': 'La siguiente canción empieza apagada y se abre.',
             'layers': 'Pasan una por una: agudos, medios y bajo.', 'drop': 'Se va el bajo, un golpe de silencio y entra la siguiente con todo.',
             'echo': 'El último golpe se va en eco bajo la siguiente canción.', 'fade': 'Una baja mientras la otra sube.', 'cut': 'Pasa directo, al ritmo.'}
-MIX_AUTO = 'La app elige: {kind}.'
+MIX_AUTO = 'La app elige: {kind}. {why}'
 MIX_NOT = {'beat': 'Necesita un ritmo claro en las dos canciones.', 'speed': 'Las velocidades son demasiado distintas.'}
 MIX_SUGGESTED = 'Sugerencia: {kind}. {why}'
 MIX_WHY = {'beat': 'No hay un ritmo claro que seguir.', 'speed': 'Las velocidades son muy distintas para mezclar al ritmo.', 'keys': 'Las tonalidades chocan.',

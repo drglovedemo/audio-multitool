@@ -17,6 +17,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Adding a folder to a DJ set is there at once.** Each song joins the list as soon as the app begins to listen to it, its BPM and key follow, and at the end the songs glide
   into their order. Listening itself is about 40 % faster, also on BPM & Key.
 - **The song that plays is filled now, and the song you clicked has the outline.** It was the other way round.
+- **Auto now uses the suggested transition,** and says why. Until now it only looked at the BPM and the keys. Transitions you chose yourself stay as they are.
 - **No more pops when a DJ set is put in order while music plays,** in the set's player or in the Player.
 - "Order again" moves the songs to their new places smoothly.
 

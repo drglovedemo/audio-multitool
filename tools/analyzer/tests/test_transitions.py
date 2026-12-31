@@ -206,6 +206,8 @@ def test_what_is_suggested():
     def told(one=a, other=b, first=None, second=None):
         look = plan.look(one, other, first or result(120), second or result(124))
         assert look.works[look.suggested] == '' and look.why in texts.MIX_WHY
+        songs = one, other, first or result(120), second or result(124)
+        assert plan.make(*songs) == plan.make(*songs, look.suggested)            # v.9.0.1: Auto is the suggestion, with its length
         return look.suggested, look.why
     results = [SimpleNamespace(bpm=bpm, camelot='8A', key='A minor', energy=energy) for bpm, energy in ((120, 5.0), (124, 5.2), (124, 8.0), (124, 5.2))]
     results[3].camelot = '3A'
@@ -230,9 +232,8 @@ def page(qtbot, view, monkeypatch):    # noqa: F811
         asked.append((one.path.stem, other.path.stem, how))
         works = dict.fromkeys(knobs.KINDS[1:], '')
         works[knobs.DROP] = plan.NO_BEAT
-        usual = plan.Mix(plan.BLEND, 100.0, 0.0, 16.0, on_beat=True, beats=32)
-        mix = plan.Mix(how.kind or plan.BLEND, 100.0, 0.0, (how.beats or 32) / 2, on_beat=True, beats=how.beats or 32)
-        answer(plan.Look(works, 32, 0.5, knobs.FILTER, 'quiet_end'), usual, mix)
+        mix = plan.Mix(how.kind or plan.FILTER, 100.0, 0.0, (how.beats or 32) / 2, on_beat=True, beats=how.beats or 32)
+        answer(plan.Look(works, 32, 0.5, knobs.FILTER, 'quiet_end'), mix)
     monkeypatch.setattr(view.player, 'study', study)
     view.asked = asked
     return view
@@ -247,8 +248,9 @@ def test_the_card_opens_from_the_list_and_choices_are_kept(qtbot, page):
     assert not card.isVisibleTo(page)
     click(page.table.viewport(), page.table.how_place(1).center())
     assert card.isVisibleTo(page) and page.asked[-1] == ('b', 'c', How()) and 'c' in card.name.words
-    assert texts.MIX_SUGGESTED.format(kind=texts.MIX_KINDS['filter'], why=texts.MIX_WHY['quiet_end']) in card.words.text()
+    assert card.words.text() == texts.MIX_AUTO.format(kind=texts.MIX_KINDS['filter'], why=texts.MIX_WHY['quiet_end'])
     click(card.tiles, card.tiles.place(knobs.KINDS.index(knobs.LAYERS)).center().toPoint())
+    assert texts.MIX_SUGGESTED.format(kind=texts.MIX_KINDS['filter'], why=texts.MIX_WHY['quiet_end']) in card.words.text()
     assert page.set.how(*page.set.songs[1:3]) == How(knobs.LAYERS) and card.how.kind == knobs.LAYERS and page.asked[-1][2] == How(knobs.LAYERS)
     click(card.tiles, card.tiles.place(knobs.KINDS.index(knobs.DROP)).center().toPoint())       # does not work for these two
     assert card.how.kind == knobs.LAYERS
