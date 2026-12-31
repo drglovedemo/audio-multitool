@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -48,10 +48,20 @@ PLAYED = 0.77                       # of each song, about, where it is left as a
 
 def plans(heards, songs, hows, whole: bool = False, *, cancel=None) -> list:
     """How each song goes into the next (``live.plan.Mix``), as the set's player does it."""
-    from .live import chain, plan
+    from .live import chain, heard, plan
     planner = chain.planner()
     planner.learn(songs, cancel=cancel)
-    return [mix or plan.make(heards[n], heards[n + 1], songs[n].result, songs[n + 1].result, *hows[n]) for n, mix in enumerate(planner.mixes(songs, hows, whole))]
+    ends = {}
+
+    def by_ends(n: int):
+        """The end of the one into the beginning of the other: for songs whose bars are not sure."""
+        for each in list(ends):
+            if each < n:
+                del ends[each]
+        for each in (n, n + 1):
+            ends[each] = ends.get(each) or heard.listen(songs[each].path, cancel=cancel)
+        return plan.make(ends[n], ends[n + 1], songs[n].result, songs[n + 1].result, *hows[n])
+    return [mix or by_ends(n) for n, mix in enumerate(planner.mixes(songs, hows, whole))]
 
 
 # ---------------------------------------------------------------- what there is to choose
@@ -65,6 +75,12 @@ def kinds(engine: encode.Engine | None = None) -> list[str]:
 def has_sizes(kind: str) -> bool:
     """Whether this kind can be made smaller for less quality."""
     return encode.PRESETS[kind][0] in BEST
+
+
+def room(kind: str, size: int) -> int:
+    """What it needs on the drive for a moment: where the songs' names go in afterwards, the file is there twice."""
+    muxer = encode.PRESETS[kind][1]
+    return size * 2 if muxer in encode.CHAPTER_MUXERS or muxer in IN_TAGS else size
 
 
 def estimate(songs, kind: str, small: bool = False, whole: bool = False) -> tuple[float, int]:
@@ -129,6 +145,7 @@ def _listen(songs, kind: str, cancel, progress) -> tuple[list, int]:
         cancel.check()
         try:
             found = heard.listen(song.path, cancel=cancel)
+            found = replace(found, head=found.head[:0].copy(), tail=found.tail[:0].copy())       # (both ends are 9 MB; ``plans`` listens again where it needs them)
             rate = _rate(song.path, cancel)
         except MultitoolError as error:
             cancel.check()

@@ -73,6 +73,8 @@ def sketch_of(path, bpm: float, *, cancel=None) -> Sketch:
     """Listen to a whole song (about a second)."""
     sound = []
     song = heard.listen(path, cancel=cancel, whole=sound)
+    if not sound:                                   # too long for that: it is left at its end
+        return Sketch(song.seconds, song.begins, song.ends, song.full_to, song.loud, bpm, None, np.zeros(1, np.float32))
     with _LISTENING:
         built, sung = form.read((sound[0][:, 0] + sound[0][:, 1]) / 2, bpm), voice.read(sound[0])
     return Sketch(song.seconds, song.begins, song.ends, song.full_to, song.loud, bpm, built, sung)
@@ -213,17 +215,27 @@ class Planner:
         """The transition after each song but the last; None where ``plan.make`` has to do it."""
         made, before = [], ()
         for one, other, how in zip(songs, songs[1:], hows):
-            best = choose.best(self.tries(one, other, how, whole), before)
+            best = self._best(one, other, how, whole, before, made[-1] if made else None)
             made.append(self.mix(one, other, best) if best is not None else None)
             before = (*before[-3:], best.kind if best is not None else AUTO)
         return made
 
-    def _before(self, songs, hows, whole: bool) -> tuple:
-        return tuple(mix.kind if mix is not None else AUTO for mix in self.mixes(songs, hows, whole))[-3:]
+    def _best(self, one, other, how: How, whole: bool, before: tuple, last: plan.Mix | None) -> choose.Try | None:
+        """The best try that begins only when the song is there and at its own speed again after the mix it came in with (``last``). A length that was chosen by hand
+        and leaves no room for that is halved."""
+        free = max(last.in_at + last.seconds * last.tempo, last.back_to if last.tempo != 1 else 0.0) if last is not None else 0.0
+        while True:
+            best = choose.best([each for each in self.tries(one, other, how, whole) if last is None or self.mix(one, other, each).out_at >= free], before)
+            if best is not None or how[1] <= heard.BAR:
+                return best
+            how = How(how[0], how[1] // 2)
 
     def best(self, songs, hows, whole: bool = False) -> choose.Try | None:
         """What the app itself would do into the last of these songs, whatever was chosen there."""
-        return choose.best(self.tries(*songs[-2:], whole=whole), self._before(songs[:-1], hows, whole)) if len(songs) > 1 else None
+        if len(songs) < 2:
+            return None
+        mixes = self.mixes(songs[:-1], hows, whole)
+        return self._best(*songs[-2:], How(), whole, tuple(mix.kind if mix is not None else AUTO for mix in mixes)[-3:], mixes[-1] if mixes else None)
 
     def chosen(self, songs, hows, how: How, whole: bool = False) -> plan.Mix | None:
         """The transition into the last of these songs, done as ``how``."""
@@ -250,7 +262,8 @@ class Planner:
         tempo = second.bar / heard.BAR / times / beat if best.kind != ECHO or near else 1.0
         glide = in_at + seconds * tempo
         return plan.Mix(best.kind, max(0.0, out_at), max(0.0, in_at), seconds, tempo, glide if tempo != 1 else in_at,
-                        glide + plan.GLIDE_BEATS * second.bar / heard.BAR if tempo != 1 else in_at, True, best.beats, first.bar, why=best.why)
+                        glide + plan.GLIDE_BEATS * second.bar / heard.BAR if tempo != 1 else in_at, True, best.beats, first.bar,
+                        1.0 if tempo != 1 else 0.0, best.why)          # (1.0: should the song still be on its way back to its own speed, the mixer takes that into account)
 
     def points(self, songs, likely, whole: bool = False, *, cancel=None) -> dict[tuple[int, int], float]:
         """How good the best transition between songs is, for the pairs worth looking at: ``likely(a)`` gives the numbers of the songs that may follow."""

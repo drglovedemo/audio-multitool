@@ -133,3 +133,11 @@ def test_the_order_hears_the_mixes():
     good = {(2, 0): 1.0, (0, 3): 1.0, (3, 1): 1.0}
     mixes = {(a, b): good.get((a, b), 15.0) for a in range(4) for b in range(4) if a != b}
     assert setorder.propose(songs, shape=setorder.SMOOTH, mixes=mixes) == [2, 0, 3, 1]
+
+
+def test_a_song_is_not_left_before_it_is_back_at_its_own_speed(planner, tmp_path):
+    """Two long mixes in a row, chosen by hand, in short songs: the second one is made shorter, or starts later."""
+    songs = songs_of(planner, tmp_path, *[(sketch(bpm, bars=44), result(bpm)) for bpm in (120, 126, 121)])
+    first, second = planner.mixes(songs, [How(knobs.LAYERS, 64)] * 2)
+    assert first.beats == 64 and first.tempo != 1 and first.pace == 1.0
+    assert second is None or second.out_at >= first.back_to

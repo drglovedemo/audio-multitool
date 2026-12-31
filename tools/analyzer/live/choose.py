@@ -20,7 +20,7 @@ from .knobs import BLEND, CUT, DROP, ECHO, FADE, FILTER, LAYERS, OPEN
 from .recipes import heard_at
 
 PHRASE = 8                          # bars
-LEAVE_FROM, ENTER_TO = 0.6, 0.3     # as shares of the song: it is never left before, the next one never entered after. (So no two mixes of a song can meet.)
+LEAVE_FROM, ENTER_TO = 0.6, 0.3     # as shares of the song: it is never left before, the next one never entered after
 LEAVE_BEST = 0.8                    # … and rather about here than right at the end
 LEAST_S = 50.0                      # a song is heard for this long at least, if it is that long
 WHOLE_BARS = 9                      # "whole songs": it is left within so many bars of its end
@@ -44,7 +44,7 @@ CLASH = 0.45                        # per beat in which both are fully heard, wh
 BEND, BEND_FREE = 1.6, 0.03         # per percent the next song is bent beyond this, on the beat; what it sounds like at 3 % nobody minds
 EARLY = 14.0                        # per share of the song away from LEAVE_BEST
 SKIPPED = 6.0                       # per share of the next song that is skipped
-TASTE = {LAYERS: 0.0, BLEND: 1.2, FILTER: 1.0, OPEN: 1.2, DROP: 1.6, ECHO: 6.5, CUT: 7.0, FADE: 9.0}     # Layers is the owner's favourite; the last ones only where nothing better works
+TASTE = {LAYERS: 0.0, BLEND: 1.2, FILTER: 1.0, OPEN: 1.2, DROP: 3.2, ECHO: 6.0, CUT: 7.0, FADE: 9.0}     # Layers is the owner's favourite; the last ones only where nothing better works
 SHORT_COST = {4: 0.0, 8: 1.6, 16: 0.5, 32: 0.0, 64: 0.8, 0: 0.0}
 AGAIN = 2.2                         # the same preset as before, and once more than that for each time in a row
 

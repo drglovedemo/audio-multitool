@@ -312,7 +312,7 @@ class SetView(QWidget):
                 self.refresh(words)
                 self.table.scrollToTop()
             self.table.setFocus()               # the arrow keys and Alt+arrow work at once
-            self._settling = [one.id for one in self.set.songs]
+            self._settling = _by_hand(self.set.songs)
             self._find_energy()
         self._run(len(songs), work, done)
 
@@ -450,7 +450,7 @@ class SetView(QWidget):
 
     def _hear_songs(self):
         """A set from before v.9.1.0, or songs that were added: until this is done their transitions are at their ends."""
-        songs, asked, shape, whole, settling = self.set.songs, self._hearing + 1, self.shape(), self.set.whole, self._settling == [one.id for one in self.set.songs]
+        songs, asked, shape, whole, settling = self.set.songs, self._hearing + 1, self.shape(), self.set.whole, self._settling == _by_hand(self.set.songs)
         self._hearing = asked
 
         def work(job):
@@ -462,7 +462,7 @@ class SetView(QWidget):
             return setlist.propose(songs, shape, _mixes(songs, whole, job.token)) if settling else []
 
         def done(news):
-            if news and self._settling == [one.id for one in self.set.songs] and not self.busy and not self.player.active and shape == self.shape():
+            if news and self._settling == _by_hand(self.set.songs) and not self.busy and not self.player.active and shape == self.shape():
                 self._settling = None
                 self.set.settle(news)                       # nobody touched the new set yet: its songs glide to where they mix best
                 with self.table.shifting():
@@ -892,8 +892,7 @@ class SetView(QWidget):
     def refresh(self, words: str | None = None):
         """Show the set as it is now; ``words``: what just happened, for the line at the bottom (None: leave it)."""
         changes = self._show_songs()
-        self.player.whole = self.set.whole
-        self.player.show_set(self.set.songs)
+        self.player.show_set(self.set.songs, self.set.whole)
         self.parts_box.set_value('whole' if self.set.whole else 'dj')
         self.transition.refresh()
         if not len(self.set) and self.player.active:        # its page would be out of sight
@@ -1089,6 +1088,11 @@ def _with_energy(songs, shape: str, job) -> list[setlist.SetSong]:
         return list(songs)
     energy = memory.fill_energy(wanted, cancel=job.token, on_song=lambda count: job.report(count / len(wanted) * 100))
     return [replace(one, found=replace(one.found, energy=energy[one.path])) if one.path in energy and one.energy is None else one for one in songs]
+
+
+def _by_hand(songs) -> list[tuple]:
+    """All that somebody can have changed about these songs."""
+    return [(one.id, one.pinned, one.times, one.decided, one.into) for one in songs]
 
 
 def _best_order(songs, shape: str, whole: bool, job) -> list[int]:

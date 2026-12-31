@@ -110,10 +110,10 @@ class SetPlayer(QObject):
         if first is not None:
             self._go(first, play=True)
 
-    def show_set(self, songs):
-        """The set was changed: what is heard goes on, what follows may be another song."""
+    def show_set(self, songs, whole: bool | None = None):
+        """The set was changed: what is heard goes on, what follows may be another song. ``whole``: ``SetList.whole``."""
         before = self._outlook()
-        self.songs = tuple(songs)
+        self.songs, self.whole = tuple(songs), self.whole if whole is None else whole
         if self.number is not None:
             self._last_number, self._last_song = self.number, self.songs[self.number]
         if self.active:
@@ -456,7 +456,7 @@ class SetPlayer(QObject):
             mix = replace(mix, kind=FADE, out_at=at + 0.3, seconds=min(mix.seconds, max(0.3, left - 0.6)), tempo=1.0, on_beat=False, bar=0.0) \
                 if left > LAST_S else None
         self.mix, self._mix_for = mix, (song.id, following.id)
-        self._planned = mixer.Song(following.id, following.path, plan.trim_db(known) if known is not None else 0.0), mix
+        self._planned = mixer.Song(following.id, following.path, plan.trim_db(known) if known is not None else 0.0, known.begins if known is not None else 0.0), mix
         self._give_plan()
         self.changed.emit()
 

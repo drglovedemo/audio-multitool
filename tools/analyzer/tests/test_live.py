@@ -66,12 +66,21 @@ def test_what_a_song_is_like():
 
 
 def test_the_sound_is_gathered_in_one_piece(monkeypatch):
-    monkeypatch.setattr(heard, 'GATHER', 100)
-    kept, sound = heard._Gathered(), np.arange(3000, dtype='<f4')
-    data = sound.tobytes()
-    for start in range(0, len(data), 777):
-        kept.add(data[start:start + 777])
-    assert np.array_equal(kept.stereo().ravel(), sound)
+    monkeypatch.setattr(heard, 'GATHER', 5000)
+    monkeypatch.setattr(heard, 'END_S', 0.5)
+    sound = np.random.default_rng(1).normal(0, 0.1, (60_001, 2)).astype('<f4')
+    data, found = sound.tobytes(), []
+    for room in (10_000_000, 100_000):                                          # all of it; only so much at a time
+        kept = heard._Gathered(room)
+        for start in range(0, len(data), 7777):
+            kept.add(data[start:start + 7777])
+        assert kept.whole == (room > len(data)) and (not kept.whole or np.array_equal(kept.stereo(), sound))
+        found.append(tuple(kept.end()))
+        assert kept.frames == len(sound)
+    both, keep = sound.mean(axis=1), int(0.5 * dsp.RATE)
+    for levels, head, tail in found:
+        assert np.allclose(head, both[:keep], atol=1e-6) and np.allclose(tail, both[-keep:], atol=1e-6)
+        assert np.allclose(levels, found[0][0], atol=1e-5) and len(levels) == len(sound) // int(heard.LEVEL_S * dsp.RATE)
 
 
 def test_the_beat_in_the_middle_is_counted_on():
@@ -301,11 +310,11 @@ def test_skipping_and_the_end():
     a, b = pair()
     mix = plan.make(a, b, result(120), result(124))
     stream = mixer.MixStream(mixer.Song(1, a.path), 5.0, dsp.RATE, decoder=sounds.Ready).start()
-    stream.set_next(mixer.Song(2, b.path), mix)
+    stream.set_next(mixer.Song(2, b.path, begins=b.begins), mix)
     drain(stream, 1)
     stream.skip()
     drain(stream, 1)
-    assert stream.now[0] == 2 and stream.now[1] == pytest.approx(mix.in_at + 1.0, abs=0.1)
+    assert stream.now[0] == 2 and stream.now[1] == pytest.approx(b.begins + 1.0, abs=0.1)       # from its beginning
     first = sounds.Ready.made[-2]
     assert first.stopped
     drain(stream, 200)

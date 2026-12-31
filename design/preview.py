@@ -115,6 +115,7 @@ def dj_set(window, music, temp):
             tab.table.song_for(entry).setSelected(True)
     tab.set_button.click()
     scenes.wait(lambda: len(tab.set_view.set) > 0, 20)
+    scenes.wait(lambda: tab.set_view._settling is None and not window.jobs.active(), 90)       # (it listens to them, and they find their order)
     tab.set_view.rename('Friday set')
     scenes._transition(True, ('filter', 32), 68.0, number=2, real=True)(tab.set_view)
 

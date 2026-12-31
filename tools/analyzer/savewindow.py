@@ -168,6 +168,7 @@ class SaveWindow(QDialog):
         if self.as_mix:
             seconds, needed = mixfile.estimate(self.songs_there, self.kind, self.small, self.whole)
             self.summary.setText(texts.MIXFILE_SUMMARY.format(count=len(plan.items), time=time_words(seconds), size=size_words(needed)))
+            needed = mixfile.room(self.kind, needed)
         else:
             self.summary.setText(texts.SAVESET_SUMMARY.format(count=len(plan.items), size=size_words(plan.bytes)))
         fits = plan.free is None or needed + setsave.SPARE < plan.free

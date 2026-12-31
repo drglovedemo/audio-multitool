@@ -40,6 +40,7 @@ class Song:
     key: int
     path: Path
     trim: float = 0.0               # dB
+    begins: float = 0.0             # s: its first sound
 
 
 @dataclass(frozen=True)
@@ -189,7 +190,7 @@ class MixStream:
         with self._lock:
             for deck in (self._deck, self._coming):
                 if deck is not None and deck.song.key == key:
-                    deck.song = Song(key, deck.song.path, trim)
+                    deck.song = Song(key, deck.song.path, trim, deck.song.begins)
 
     def skip(self):
         """Into the next song now, from its beginning, without a mix."""
@@ -198,7 +199,7 @@ class MixStream:
                 self._hurry = self._hurry or 0          # out of the middle of it into the next song
             elif self._next is not None and self._deck is not None:
                 song, mix = self._next
-                self.set_next(song, plan.Mix(plan.FADE, self._deck.at, mix.in_at if mix is not None else 0.0, SKIP_S))
+                self.set_next(song, plan.Mix(plan.FADE, self._deck.at, song.begins, SKIP_S))
 
     @property
     def knobs(self) -> Knobs:
