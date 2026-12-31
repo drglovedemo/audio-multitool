@@ -23,7 +23,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
     goes from one to the other.
   - Your choices stay with the set, and Undo takes them back.
 - **Six new ways to order a DJ set:** Fast to slow, Smoothest mixes, Around the keys, Mix up the artists, Waves, and Strong start and finish.
-ENERGY_LINE
+- **The energy of a song means more.** Loud modern songs nearly all got an 8; now a calm one is a 5 and a hard one a 9. The songs in your sets get the new number by themselves.
 - Tests: when one passes only on its second try, the test runner says what went wrong the first time.
 
 ## v.8.44.0 — 31 December 2026

@@ -645,10 +645,13 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
 - **Play** opens the set's own player (below). *Play in the Player* (the menu behind the name) goes through `Bus.play_in_order` → the Player's `play_set`:
   exactly this order, also with shuffle on, in place of the set sent before.
 - **What is heard is marked** (`SetRows.set_playing`, `EnergyLine.set_playing`): the set player's song, else the Player's (`Bus.playing`).
-- **Energy (v.8.27.0):** `dsp.estimate_energy`, 1 to 10: half how loud the loud parts are, 0.3 how much starts per second, 0.2 how bright it is. Our own
-  measure, there is no standard. It is part of an analysis; songs remembered from before get only their energy (`memory.fill_energy`), so
-  `ANALYSIS_VERSION` stayed. `setorder.SHAPES`: *tempo*, *rising*, *peak* (three quarters in, `PEAK_AT`); the last two put a price on being away
-  from the energy a place should have (`_out_of_shape`) instead of the speed.
+- **Energy (v.8.27.0, new in v.9.0.0):** `dsp.estimate_energy`, 1 to 10: how hard new sounds hit, weighted as the ear hears them, up to 30 % less where few of them start. Our own
+  measure, there is no standard. The one before was mostly loudness: 16 of 17 loud modern songs got 7.5 to 8.4, and a loud held chord 8.0; now they spread from 4.5 to 9.4, and both
+  halves of a song agree (0.93, was 0.48). Never compared with people's ears. It is part of an analysis; `memory.ENERGY_VERSION` stands beside each, and one from another version is only
+  found again (`memory.fill_energy`), without a new BPM and key.
+- **The nine orders** (`setorder.SHAPES`, in the `GROUPS` of the box, `shapebox.py`): a price for each place (`tempo`, `falling_tempo`: the speed it should have; `rising`, `peak`, `waves`, `ends`:
+  the energy, `_height`) or for each pair of songs (`keys`: round the wheel, `_wheel_cost`; `artists`: `SAME_ARTIST`, just under a hard change; `smooth`: none of both). Hard changes stay
+  the dearest, so in a small mixed set several orders can look alike. `curve` is the outline in the box.
 - **Remembered (`setstore.py`):** `dj-sets.json` next to settings.json holds the set being worked on (0.7 s after each change, and at the end) and the
   last 50 saved ones. A saved set opens from the original songs, or from its copies where those are gone. A damaged file is set aside.
 - **Save set… (`setsave.py`, `savewindow.py`):** every copy is made and checked in a work folder of the guard (`tagsave.edit_copy`: tags as asked, the

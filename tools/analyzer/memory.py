@@ -22,11 +22,13 @@ from . import logic
 from .logic import Result
 
 ANALYSIS_VERSION = 3        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
+ENERGY_VERSION = 2          # raise it when only ``dsp.estimate_energy`` changes: old energies are found again, the rest stays
 FASTEST = 181               # as ``dsp.FAST_TO`` (a test holds the two together; numpy is not loaded for this)
 MAX_SONGS = 20_000          # the songs remembered longest ago go first
 FILE_NAME = 'bpm-key-results.json'
 CHOSEN_FILE = 'bpm-key-chosen.json'         # {song's path: {'bpm': 144.0, 'key': 'A minor'}}: what the person put right; no analysis changes it
 
+_ENERGY_FROM = 'energy_version'             # stored beside an energy; without it the energy is from version 1
 _FIELDS = {field.name: field.default for field in fields(Result) if field.name != 'path'}
 
 Stamp = tuple[int, int]     # a file's size and change time
@@ -56,6 +58,25 @@ def _fits(value, default) -> bool:
     if isinstance(default, str):
         return isinstance(value, str)
     return isinstance(value, (int, float)) or (value is None and default is None)
+
+
+def to_stored(result: Result) -> dict:
+    """A result as it is written to disk: only what is not as usual."""
+    values = {name: value for name, default in _FIELDS.items() if (value := getattr(result, name)) != default}
+    return values if result.energy is None else {**values, _ENERGY_FROM: ENERGY_VERSION}
+
+
+def from_stored(path, values) -> Result | None:
+    """The result ``to_stored`` wrote; None when it makes no sense. An energy from another version counts as not known."""
+    if not isinstance(values, dict):
+        return None
+    values = dict(values)
+    version = values.pop(_ENERGY_FROM, 1)
+    if not all(name in _FIELDS and _fits(value, _FIELDS[name]) for name, value in values.items()):
+        return None
+    if version != ENERGY_VERSION:
+        values.pop('energy', None)
+    return Result(Path(path), **values)
 
 
 # ----- what the person put right -----
@@ -155,11 +176,8 @@ class Remembered:
             song = self._songs.get(_key(path))
         if now is None or not isinstance(song, list) or len(song) != 3 or tuple(song[:2]) != now:
             return None
-        values = song[2]
-        if not isinstance(values, dict) or not all(name in _FIELDS and _fits(value, _FIELDS[name])
-                                                   for name, value in values.items()):
-            return None
-        return self.put_right(Result(Path(path), **values))
+        result = from_stored(path, song[2])
+        return None if result is None else self.put_right(result)
 
     def put_right(self, result: Result) -> Result:
         """With what the person chose for this song."""
@@ -171,7 +189,7 @@ class Remembered:
         stamp."""
         if seen is None:
             return
-        values = {name: value for name, default in _FIELDS.items() if (value := getattr(result, name)) != default}
+        values = to_stored(result)
         with self._lock:
             key = _key(result.path)
             self._songs.pop(key, None)          # known longest ago = first out: this one goes to the end
@@ -195,7 +213,7 @@ class Remembered:
 
 
 def fill_energy(paths: list[Path], *, cancel=None, on_song=lambda done: None) -> dict[Path, float]:
-    """The energy of songs that were analyzed before the app knew it; their other results stay, so nothing is analyzed twice.
+    """The energy of songs that were analyzed before the app knew it, or worked it out in another way; their other results stay, so nothing is analyzed twice.
     Songs that cannot be read are left out."""
     logic.check_ready()
     store, done, new = Remembered(), [], {}

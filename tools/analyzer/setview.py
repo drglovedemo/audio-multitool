@@ -918,7 +918,7 @@ class SetView(QWidget):
 def _with_energy(songs, shape: str, job) -> list[setlist.SetSong]:
     """The songs with their energy, where the set's shape needs it now (else it is found later, ``_find_energy``)."""
     wanted = [one.path for one in songs if one.energy is None and not one.missing and one.can_be_placed]
-    if shape == setorder.SLOW_TO_FAST or not wanted:
+    if shape not in setorder.GROUPS['energy'] or not wanted:
         return list(songs)
     energy = memory.fill_energy(wanted, cancel=job.token, on_song=lambda count: job.report(count / len(wanted) * 100))
     return [replace(one, found=replace(one.found, energy=energy[one.path])) if one.path in energy and one.energy is None else one for one in songs]
