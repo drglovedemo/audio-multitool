@@ -1330,7 +1330,7 @@ class MenuButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the ▾ after the words
         theme.bind(self, lambda: self.setIcon(chevron_icon(
-            90, theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['key_arrow'])))
+            90, theme.PALETTE['on_primary' if role == 'primary' else 'muted' if role in ('ghost', 'icon') else 'key_arrow'])))     # (quiet: on the page itself)
         self.setIconSize(QSize(14, 14))
         tab_focus(self)
         self.up, self.align = up, align

@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.43.0 — 31 December 2026
+
+- **New set starts an empty set right on the DJ sets page.** It used to jump to BPM & Key without saying why. Undo brings the old one back.
+- **New: Clear list** (DJ sets) takes every song out. The set keeps its name, and Undo brings the songs back.
+- **A DJ set has a name:** it stands over the page, with a menu behind it to rename it, start a new one or open a saved one. Saving a set names it too.
+- **Sets from before v.8.42.0 get the better BPM and key.** Their songs still showed what the older version had heard, so many looked unsure. They are
+  analyzed again once, quietly, when you open the page. Speeds you chose yourself stay.
+- **Playlist 98:** the small arrows on quiet buttons can be seen again.
+
 ## v.8.42.0 — 31 December 2026
 
 - **DJ sets have a page of their own**, under BPM & Key: the arrow beside BPM & Key shows it. A set is a chain now: a card per song, and between

@@ -76,13 +76,14 @@ def _songs(records, folder: Path | None = None) -> tuple[setlist.SetSong, ...]:
 class Store:
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else file_path()
-        self._data = {'version': VERSION, 'songs': [], 'aside': [], 'saved': []}
+        self._data = {'version': VERSION, 'name': '', 'songs': [], 'aside': [], 'saved': []}
         self._unread: OSError | None = None
         try:
             stored = json.loads(self._read())
             if stored['version'] != VERSION or not isinstance(stored.get('saved', []), list):
                 raise ValueError('not a file of this version')
             self._data.update({key: stored.get(key, []) for key in ('songs', 'aside', 'saved')})
+            self._data['name'] = name if isinstance(name := stored.get('name'), str) else ''
         except FileNotFoundError:
             pass
         except OSError as error:            # another program holds it: the sets are in there, so it is not written over
@@ -110,12 +111,16 @@ class Store:
     def current(self) -> tuple[tuple[setlist.SetSong, ...], tuple[setlist.SetSong, ...]]:
         return _songs(self._data['songs']), _songs(self._data['aside'])
 
-    def keep(self, songs, aside) -> bool:
+    @property
+    def name(self) -> str:
+        return self._data['name']
+
+    def keep(self, songs, aside, name: str = '') -> bool:
         """Remember the set as it is now; ``save`` writes it. False when nothing changed."""
         songs, aside = [_record(song) for song in songs], [_record(song) for song in aside]
-        if (songs, aside) == (self._data['songs'], self._data['aside']):
+        if (songs, aside, name) == (self._data['songs'], self._data['aside'], self._data['name']):
             return False
-        self._data['songs'], self._data['aside'] = songs, aside
+        self._data.update(songs=songs, aside=aside, name=name)
         return True
 
     # ----- sets that were saved as a folder -----

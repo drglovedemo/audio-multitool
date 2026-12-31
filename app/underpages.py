@@ -1,6 +1,7 @@
 """Smaller pages under a page in the sidebar (v.8.42.0): "DJ sets" under BPM & Key. The › beside the page's name unfolds them, as it opens the menu on
 the Player's button; whether they are unfolded is remembered. A tool names them in ``ToolSpec.under`` and shows them itself: its page has
-``show_under(key)`` ('' for the page itself) and says with its signal ``under_shown(key)`` (and ``shown_under()``) which one is shown now. Nothing here knows a tool."""
+``show_under(key)`` ('' for the page itself) and says with its signal ``under_shown(key)`` (and ``shown_under()``) which one is shown now; ``under_title()``, if it
+has that, names what is open there (a DJ set's name). Nothing here knows a tool."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -123,7 +124,8 @@ class UnderPages(QObject):
     def shown(self, index: int, key: str, own: bool = True):
         """``own``: False while a tour shows its example in the page's place."""
         under = next((each for each in self.rows if each.index == index and each.key == key), None)
-        self.tabs.under[index] = (under.button, under.title) if under is not None else None
+        name = getattr(self.tabs.widget(index), 'under_title', lambda: '')() if own else ''
+        self.tabs.under[index] = (under.button, name or under.title) if under is not None else None
         if under is not None and not self.is_open(index):       # it is seen where one is
             if own:
                 self.fold(index, True)

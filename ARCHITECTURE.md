@@ -83,7 +83,7 @@ audio-multitool/
 │   │                        settings_page.py, settings_overview.py (its overview and search), visualizer_settings.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py + rightclick_row.py (Explorer's right-click menu, its row in Settings), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
-│   │                        keys_window.py (F1), sidemenu.py (only icons), underpages.py (DJ sets under BPM & Key), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
+│   │                        keys_window.py (F1), sidemenu.py (only icons), underpages.py (DJ sets under BPM & Key), headingmenu.py (menu behind the set's name), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
 │   ├── moving/              The packaged app moves itself to Programs / Applications (v.8.42.0): `docs/packaging.md` 3.3
 │   ├── openwith/            Opening every audio type with the app (v.8.42.0): what opens them now, the window beside Windows' page

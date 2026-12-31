@@ -71,6 +71,7 @@ audio-multitool/
 │   ├── moving/              The app moves itself to Programs / Applications (v.8.42.0): place, files, note, work, arrive, entries (no Qt), mover, panel
 │   ├── trial.py             Testing only: a folder that stands in for Programs, the registry and the Recycle Bin
 │   ├── openwith/            Which audio types open with the app, asking Windows or macOS, the window beside Windows' page (v.8.42.0)
+│   ├── headingmenu.py       The menu behind the page's heading: the DJ set's name (v.8.43.0)
 │   ├── underpages.py        Smaller pages under a page in the sidebar (DJ sets), and the arrow that unfolds them (v.8.42.0)
 │   ├── tour/                Guided tours (v.8.41.0): tours.py (which there are, start, end, putting the window back), guide.py (from step to
 │   │                        step), veil.py (dim ground, holes, blocked clicks, the card's place), card.py, general.py (the tour of the app), texts

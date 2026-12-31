@@ -21,9 +21,9 @@ class EmptySet(QWidget):
         column.setContentsMargins(20, 8, 20, 24)
         column.setSpacing(24)
         column.addStretch(2)
-        title = label(texts.EMPTY_TITLE, 'title', wrap=True)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        column.addWidget(title)
+        self.title = label(texts.EMPTY_TITLE, 'title', wrap=True)
+        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        column.addWidget(self.title)
         steps = QHBoxLayout()
         steps.setSpacing(24)
         steps.addStretch()
@@ -54,3 +54,7 @@ class EmptySet(QWidget):
             under.addLayout(foot)
         column.addLayout(under)
         column.addStretch(3)
+
+    def show_again(self, again: bool):
+        """Not everybody makes their first one."""
+        self.title.setText(texts.EMPTY_TITLE_AGAIN if again else texts.EMPTY_TITLE)

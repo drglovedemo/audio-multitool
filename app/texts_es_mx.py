@@ -308,6 +308,7 @@ CLEAR_FINISHED_NAME = 'Quitar de la lista los trabajos terminados'
 # ----- the window's own messages, the close question and the tray menu -----
 TOOL_LOAD_FAILED = 'No se pudo cargar la herramienta “{name}”. Las demás herramientas siguen funcionando.'
 SIDE_MENU = 'Menú lateral: nombres o solo iconos'
+HEADING_MENU = 'Más sobre este set'
 NAV_UNFOLD, NAV_FOLD = 'Mostrar lo que hay en {title}', 'Ocultar lo que hay en {title}'
 SIDE_MENU_NARROWER = 'Mostrar solo los iconos'
 SIDE_MENU_WIDER = 'Mostrar los nombres'

@@ -542,6 +542,16 @@ def _unsure(songs, temp):
     return [*songs, _set_song(temp, 'Interludio', 'Marea Baja', None, 'A minor', '8A'), _set_song(temp, 'Rain Study No. 4', 'Mira Volt', 90, '', '')]
 
 
+def _named(view):
+    _by_hand(view)
+    view.rename('Friday night')
+
+
+def _cleared(view):
+    """New set pressed: how to begin, and Undo."""
+    view.new_set()
+
+
 def _swap_open(view):
     _by_hand(view)
     view.swap()
@@ -756,6 +766,8 @@ SCENES = {
     'set-ready': _set(),
     'set-work': _set(_unsure, after=_by_hand),
     'set-aside': _set(_unsure, after=_end),
+    'set-named': _set(_unsure, after=_named),
+    'set-cleared': _set(after=_cleared),
     'set-swap': _set(after=_swap_open),
     'set-names': _set(_long_names),
     'set-missing': _set(after=_missing),

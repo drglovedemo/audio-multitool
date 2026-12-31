@@ -22,7 +22,7 @@ pytestmark = pytest.mark.gui
 
 def found(path, bpm=120.0, code='8A', sure=True, key_sure=True):
     return logic.Result(Path(path), bpm=bpm, camelot=code, key='A minor' if code else '', beat_strength=0.9 if sure else 0.1,
-                        key_score=0.9, key_margin=0.9 if key_sure else 0.01, key_alternative='C major')
+                        key_votes=0.5, key_score=0.9, key_margin=0.9 if key_sure else 0.01, key_alternative='C major')
 
 
 @pytest.fixture
@@ -202,16 +202,94 @@ def test_the_first_set_is_offered_after_an_analysis_until_one_was_made(qtbot, fi
     assert not tab.status.text().endswith(texts.SET_INVITE)
 
 
-def test_a_new_set_and_undo_brings_the_old_one_back(qtbot, view, tab):
+def test_a_new_set_starts_here_and_undo_brings_the_old_one_back(qtbot, view, tab):
+    """v.8.43.0: it opened the list of songs, and nothing said why."""
+    view.rename('Friday')
     view.new_button.click()
-    assert tab.pages.currentWidget() is tab.list_page and tab.status.text() == texts.SET_PICK
+    assert tab.pages.currentWidget() is view and view.empty.isVisible() and view.set.name == '' and not view.set.everything()
+    assert view.empty.title.text() == texts.EMPTY_TITLE_AGAIN and view.first.isVisible()
+    tab.show_under('')
     for song in tab.table.songs()[:2]:
         song.setSelected(True)
-    tab.set_button.click()
+    tab.set_button.click()                                                      # (no question: there is no set to add to)
     ready(qtbot, view)
-    assert len(view.set) == 2
+    assert len(view.set) == 2 and view.set.name == ''
     view.undo_button.click()
-    assert names(view) == 'a b c d e' and view.status.text() == texts.SET_UNDONE.format(what=texts.SET_UNDO_WHAT['new'])
+    view.empty_undo.click()
+    assert names(view) == 'a b c d e' and view.set.name == 'Friday' and view.status.text() == texts.SET_UNDONE.format(what=texts.SET_UNDO_WHAT['new'])
+
+
+def test_clear_list_takes_every_song_out_and_keeps_the_set(qtbot, view, tab):
+    view.rename('Friday')
+    view.clear_button.click()
+    assert view.empty.isVisible() and view.set.name == 'Friday' and tab.shown_under() == ui.SETS and not view.clear_button.isEnabled()
+    view.empty_undo.click()
+    assert names(view) == 'a b c d e' and view.status.text() == texts.SET_UNDONE.format(what=texts.SET_UNDO_WHAT['clear'])
+    view.clear_button.click()
+    view.make([setlist.song(one.path, one.found) for one in view.set._undos[-1][1][:2]])
+    ready(qtbot, view)
+    assert names(view) == 'a b' and view.set.name == 'Friday'                   # filled again, it is still that set
+
+
+def test_the_name_of_a_set(qtbot, view, tab, monkeypatch):
+    heard = []
+    tab.under_shown.connect(heard.append)
+    assert tab.under_title() == ''
+    dialog = view.ask_name()
+    dialog.setTextValue('  Friday night  ')
+    dialog.accept()
+    assert tab.under_title() == 'Friday night' and heard == [ui.SETS]
+    view.move([view.set.songs[0].id], 3)
+    assert heard == [ui.SETS]                                                   # only when the name changes
+    view.undo()
+    view.undo()
+    assert view.set.name == '' == tab.under_title()
+    view.rename('A very long name for a very long night')
+    assert len(tab.under_title()) <= ui.LONGEST_NAME and tab.under_title().endswith('…')
+    tab.show_under('')
+    assert tab.under_title() == ''
+    view._leave()
+    again = ui.AnalyzerTab(tab.ctx)
+    qtbot.addWidget(again)
+    assert again.set_view.set.name == 'A very long name for a very long night'
+
+
+def test_the_menu_behind_the_name(view, tab):
+    from PySide6.QtWidgets import QMenu
+
+    def lines():
+        menu = QMenu(view)
+        tab.heading_menu(menu)
+        return {line.text(): line.isEnabled() for line in menu.actions() if line.text()}
+    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: True, texts.SET_CLEAR: True, texts.SAVE_SET: True, texts.SAVED_NONE: False}
+    view.new_set()
+    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: False, texts.SET_CLEAR: False, texts.SAVE_SET: False, texts.SAVED_NONE: False}
+
+
+def test_a_set_from_an_older_version_gets_the_better_results(qtbot, view, tab, monkeypatch):
+    """Its songs kept what v.8.41 had heard: "unsure" stood there for good (v.8.43.0)."""
+    from tools.analyzer import memory
+    old = {one.id: {'found': setlist.replace(one.found, bpm=140.0, bpm_alternative=70.0, key_votes=0.0)} for one in view.set.songs[:2]}
+    view.set.know(old)
+    view.count_as(view.set.songs[1].id, 70)                                     # chosen by hand: that stays
+    view._restored, asked = True, []
+
+    def analyze_many(paths, *, on_known, on_result, **_more):
+        asked.extend(path.stem for path in paths)
+        on_result(0, setlist.replace(found(paths[0], 141.0, '1A'), bpm_alternative=70.5, octave_sure=True))
+        on_known({1: setlist.replace(found(paths[1], 140.0, '2A'), bpm_alternative=70.0, octave_sure=True)})
+        return 1, 1
+    monkeypatch.setattr(memory, 'analyze_many', analyze_many)
+    assert view.set.songs[0].unsure_bpm
+    view.opened()
+    qtbot.waitUntil(lambda: not view.set.songs[0].unsure_bpm, timeout=10000)
+    assert asked == ['a', 'b'] and view.set.songs[0].result.bpm == 141 and view.set.songs[1].result.bpm == 70
+    assert view.hint.text() == texts.HINT_ORDER                                 # other speeds: the order may be better now
+    asked.clear()
+    view._restored = True
+    view.opened()
+    qtbot.wait(200)
+    assert asked == []                                                          # once
 
 
 def test_more_songs_from_the_list(qtbot, view, tab, fill):
@@ -565,6 +643,7 @@ def test_saving_the_set_and_opening_it_again(qtbot, view, tab, monkeypatch, tmp_
     view.save_as('Friday', setsave.plan(view.set.songs).items, 'name')
     ready(qtbot, view)
     assert view.last_saved.name == 'Friday' and view.folder_button.isVisibleTo(view), view.status.text()
+    assert view.set.name == 'Friday'                                            # and it is called that from now on
     assert sorted(path.name for path in view.last_saved.iterdir())[0] == '01 - 1A - 120 - a.wav'
     view.move([view.set.songs[4].id], 0)
     view.saved_button.menu.aboutToShow.emit()
@@ -573,6 +652,10 @@ def test_saving_the_set_and_opening_it_again(qtbot, view, tab, monkeypatch, tmp_
     line.trigger()
     ready(qtbot, view)
     assert names(view) == 'a b c d e' and view.status.text() == texts.SAVED_OPENED.format(name='Friday')
+    view.new_set()
+    assert not view.folder_button.isVisibleTo(view)
+    view.undo()
+    assert view.set.name == 'Friday' and view.folder_button.isVisibleTo(view)
     view.undo()
     assert names(view) == 'e a b c d'
 

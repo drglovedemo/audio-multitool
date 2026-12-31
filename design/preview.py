@@ -115,6 +115,7 @@ def dj_set(window, music, temp):
             tab.table.song_for(entry).setSelected(True)
     tab.set_button.click()
     scenes.wait(lambda: len(tab.set_view.set) > 0, 20)
+    tab.set_view.rename('Friday set')
 
 
 def convert(window, music, temp):

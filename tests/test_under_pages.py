@@ -92,6 +92,31 @@ def test_a_page_not_built_yet_opens_at_its_smaller_page(open_window):
     assert window.tool_widgets['analyzer'].shown_under() == 'dj_sets' and button.isChecked()
 
 
+def test_the_heading_is_the_sets_name_with_a_menu_behind_it(qtbot, open_window):
+    window = open_window()
+    under, _button, _arrow, _page, index = parts(window)
+    arrow = window.heading_menu.arrow
+    window.show_tool('analyzer')
+    assert not arrow.isVisible()
+    under.open(index, 'dj_sets')
+    view = window.tool_widgets['analyzer'].set_view
+    assert arrow.isVisible() and window.page_title.text() == under.rows[0].title
+    view.rename('Friday & Co')
+    QApplication.processEvents()
+    title = window.page_title
+    assert title.text() == 'Friday & Co' and title.sizeHint().width() <= arrow.x() < title.sizeHint().width() + 20
+    assert title.rect().contains(arrow.geometry().center())
+    window.show_tool('converter')
+    assert not arrow.isVisible() and title.text() == window.tabs.titles[window.tabs.currentIndex()]
+    under.open(index, 'dj_sets')
+    assert title.text() == 'Friday & Co' and arrow.isVisible()
+    window.ctx.tours.start('analyzer')
+    for _ in range(6):
+        window.ctx.tours.guide.next()
+    assert title.text() == under.rows[0].title                              # the tour's own example has no name
+    window.ctx.tours.guide.card.close_button.click()
+
+
 def test_the_tour_leaves_the_sidebar_as_it_was(open_window):
     window = open_window()
     _under, button, _arrow, page, _index = parts(window)
