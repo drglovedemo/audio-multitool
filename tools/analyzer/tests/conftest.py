@@ -19,6 +19,8 @@ def no_real_sound(monkeypatch):
     from tools.analyzer.live import deck
     from tools.analyzer.tests import live_sounds
     monkeypatch.setattr(deck, '_output', lambda: live_sounds.silent_output)
+    yield
+    live_sounds.close_all()
 
 
 def drums(bpm: float, seconds: float, style: str = 'house', seed: int = 1) -> np.ndarray:

@@ -149,6 +149,15 @@ class SilentSink:
 SPEED = 6                           # times as fast as real
 
 
-def silent_output(parent, **options):
+OPEN: list = []                     # every output of this test: its thread must end before Python does
+
+
+def silent_output(_parent, **options):
     """What ``core.sound.output.AudioOutput`` is, on a card that makes no sound."""
-    return output.AudioOutput(parent, backend_factory=SilentCard, preload_eq=False, **options)
+    OPEN.append(output.AudioOutput(None, backend_factory=SilentCard, preload_eq=False, **options))
+    return OPEN[-1]
+
+
+def close_all():
+    while OPEN:
+        OPEN.pop().close()
