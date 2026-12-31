@@ -77,6 +77,23 @@ def use_language(app):
     return translator
 
 
+def first_language(app, translator) -> bool | None:
+    """The first start (v.8.42.0): ask for the language before the window is built, so nothing has to restart. True: answered; False: closed
+    without an answer; None: a language was chosen before."""
+    from core import language, settings
+    from .setup import firstlanguage
+    if language.saved(settings.current()) is not None:
+        return None
+    before = language.current()
+    if not firstlanguage.ask(settings.current()):
+        return False
+    if language.saved(settings.current()) != before:
+        if translator is not None:
+            app.removeTranslator(translator)
+        use_language(app)
+    return True
+
+
 def start_log():
     """Activity → Log also goes into a file from now on (core/applog.py), beginning with what is running where."""
     import platform
@@ -151,7 +168,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, p
     from core import startlog
     start_log()
     single.watch_file_open(app, incoming)       # the Mac's "open these files" events (Finder, Open with)
-    use_language(app)
+    translator = use_language(app)
 
     from PySide6.QtCore import QTimer
 
@@ -171,6 +188,8 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, p
     startlog.note('style set')
     from core import media, playlist
     songs = not page and any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES for f in files)
+    check = os.environ.get('AUDIO_MULTITOOL_CHECK')     # packager/check.py only (app/startcheck.py); never set otherwise
+    asked = None if hidden or check else first_language(app, translator)
     # Only the page shown first is built before the window appears (v.8.6.2): the Player when songs were opened
     window = MainWindow(lazy=True, first=page if page and page != 'play' and files else 'player' if songs or files and (queue or page) else None)
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)
@@ -198,13 +217,14 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, p
     incoming.wake.connect(window.bring_forward)
     incoming.add(files, queue=queue, to=page)                         # audio files go to the Player, anything else to Library & Tags
     incoming.release()
-    check = os.environ.get('AUDIO_MULTITOOL_CHECK')     # packager/check.py only (app/startcheck.py); never set otherwise
     if check:
         from . import startcheck
         QTimer.singleShot(0, lambda: startcheck.finish(window, check))
     else:
-        if shown:
-            # No language chosen yet (a first start; v.8.4.0) or a needed program is missing (one was removed): the
+        if asked:                               # the first start: setup goes on with the skin, in the language just chosen
+            QTimer.singleShot(SETUP_MS, lambda: window.settings_page.open_setup(look_step=True))
+        elif shown and asked is None:           # (asked, but closed without an answer: nothing more until the next start)
+            # No language chosen yet (v.8.4.0) or a needed program is missing (one was removed): the
             # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
             # Settings → Advanced offers the same, and the language is asked once the window is first shown.
             QTimer.singleShot(SETUP_MS, (lambda: window.start_with_tour(tour)) if tour else window.offer_setup_when_checked)

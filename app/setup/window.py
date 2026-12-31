@@ -8,7 +8,8 @@ again): two choices, each written in its own language, the computer's language p
 saved and the rest of setup shows in it at once. v.8.9.0: the second step is the skin; choosing one changes the whole
 app behind the window at once, and light or dark too (v.8.24.0). v.8.24.0: the third is the button layout
 (``layoutstep.py``). v.8.18.0: then the options (``options.py``). The main window keeps the language it was built in until a restart:
-when they differ, the programs step says so and offers Restart now.
+when they differ, the programs step says so and offers Restart now. v.8.42.0: never on the first start, where the language is asked before the
+main window is built (``firstlanguage.py``) and this window begins with the skin.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ from core.widgets import Segmented, button, label, set_icon, set_role
 
 from .. import texts as app_texts
 from ..parts import StatusLabel, set_problem
-from . import runner, sources, texts
+from . import firstlanguage, runner, sources, texts
 from .layoutstep import LayoutStep
 from .options import OptionsStep
 
@@ -118,9 +119,12 @@ class SetupWindow(QDialog):
         installs.progress.connect(self.show_progress)
 
     # ----- the steps -----
-    def begin(self, language_step: bool = True):
-        """Start with the language (the first start, Run setup again) or with the programs (a program is missing)."""
-        if language_step:
+    def begin(self, language_step: bool = True, look_step: bool = False):
+        """Start with the language (Run setup again), the skin (the first start: ``firstlanguage`` asked for the language already) or the
+        programs (a program is missing)."""
+        if look_step:
+            self.show_look()
+        elif language_step:
             self.show_language()
         else:
             self.show_programs()
@@ -131,26 +135,9 @@ class SetupWindow(QDialog):
         self._drop_look()
         self._drop_layout()
         self._drop_options()
-        self.language_step = step = QWidget()
-        column = QVBoxLayout(step)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(16)
-        column.addWidget(label(texts.LANGUAGE_TITLE, 'title'))
-        column.addWidget(label(texts.LANGUAGE_INTRO, 'dim', wrap=True))
         chosen = language.saved(self.installs.ctx.settings) or language.current()
-        self.language_choice = Segmented(list(language.LANGUAGES.items()), chosen)
-        self.language_choice.setAccessibleName(texts.LANGUAGE_TITLE)
-        choice_row = QHBoxLayout()
-        choice_row.addWidget(self.language_choice)
-        choice_row.addStretch()
-        column.addLayout(choice_row)
-        column.addStretch()
-        buttons = QHBoxLayout()
-        buttons.addStretch()
-        self.language_continue = button(texts.BUTTON_CONTINUE, self.choose_language, 'primary')
-        buttons.addWidget(self.language_continue)
-        column.addLayout(buttons)
-        self.layout().addWidget(step)
+        self.language_step, self.language_choice, self.language_continue = firstlanguage.step(chosen, self.choose_language)
+        self.layout().addWidget(self.language_step)
         if self.programs_step is not None:
             self.programs_step.setVisible(False)
             self._defaults_off()

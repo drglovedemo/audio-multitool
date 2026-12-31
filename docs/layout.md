@@ -68,12 +68,14 @@ audio-multitool/
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
 │   ├── rightclick.py, rightclick_row.py   Explorer's right-click menu: a line per page (v.8.42.0), and its row in Settings → Windows
+│   ├── underpages.py        Smaller pages under a page in the sidebar (DJ sets), and the arrow that unfolds them (v.8.42.0)
 │   ├── tour/                Guided tours (v.8.41.0): tours.py (which there are, start, end, putting the window back), guide.py (from step to
 │   │                        step), veil.py (dim ground, holes, blocked clicks, the card's place), card.py, general.py (the tour of the app), texts
 │   ├── setup/               Language step + installs missing programs (V7.3): texts.py (every text; Spanish in
 │   │                        texts_es_mx.py),
 │   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
-│   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
+│   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window),
+│   │                        firstlanguage.py (the first start's question, before the main window is built)
 │   └── update/              Self-update of the packaged app (V7.45): texts.py (every text; + texts_es_mx.py), releases.py (GitHub's
 │                            release list, versions, once a day; no Qt), where.py (where this copy of the app is: what an
 │                            update replaces and what starts it; small, no Qt), prepare.py (can it be replaced, download,
@@ -148,7 +150,7 @@ audio-multitool/
 │   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + swappanel.py + savewindow.py (the set's page, list, Swap panel and Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + energyline.py + songpanel.py + swappanel.py + emptyset.py + savewindow.py (the DJ sets page: chain of songs, energy, panel for a song, songs that fit better, the page without a set, Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),

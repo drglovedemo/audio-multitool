@@ -16,6 +16,15 @@ class Line:
 
 
 @dataclass(frozen=True)
+class Under:
+    """A smaller page under a tool's own in the sidebar (``app/underpages.py``); the tool's page shows it (``show_under(key)``)."""
+    key: str
+    title: str
+    icon: str
+    description: str = ''
+
+
+@dataclass(frozen=True)
 class ToolSpec:
     id: str             # short name used for "Send to", e.g. 'library'
     title: str          # tab title
@@ -25,6 +34,7 @@ class ToolSpec:
     tour: str = ''      # its guided steps, 'package.module' (core/tour.py), imported when a tour is started
     tour_name: str = '' # it has a tour of its own, offered under this name
     explorer: tuple[Line, ...] = ()     # its lines in Explorer's right-click menu
+    under: tuple[Under, ...] = ()       # smaller pages of its own
 
 
 @dataclass

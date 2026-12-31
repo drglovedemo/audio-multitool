@@ -671,9 +671,10 @@ class SettingsPage(QWidget):
                 edit.setText(configured.get(name, ''))
             self.check_programs()
 
-    def open_setup(self, language_step: bool = True):
+    def open_setup(self, language_step: bool = True, look_step: bool = False):
         """The setup window (Run setup again; at start-up when a program is missing or no language was chosen yet):
-        made once, then shown again. ``language_step``: start with the language (v.8.4.0), else with the programs."""
+        made once, then shown again. ``language_step``: start with the language (v.8.4.0), else with the programs;
+        ``look_step``: with the skin (the first start, v.8.42.0)."""
         if self.setup_window is None:
             from .setup.window import SetupWindow
             self.setup_window = SetupWindow(self.installs, self.window(), self.built_language, page=self)
@@ -681,7 +682,7 @@ class SettingsPage(QWidget):
             self.setup_window.restart_wanted.connect(self.restart_wanted)
             if self.ctx.tours is not None:      # (its last step says already that a new language needs a restart)
                 self.setup_window.tour_wanted.connect(lambda: self.ctx.tours.start(restart=True))
-        self.setup_window.begin(language_step)
+        self.setup_window.begin(language_step, look_step)
         self.setup_window.show()
         self.setup_window.raise_()
         self.setup_window.activateWindow()

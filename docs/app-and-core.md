@@ -443,7 +443,8 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   v.8.4.0: `begin(language_step)`: the **language step** first (two `Segmented` choices, each in its own language, the
   saved or computer's language picked; Continue saves `language`, `language.use`s it and shows the programs step,
   made again in that language), or straight to the programs. When the chosen language differs from the main window's
-  (`built_language`), the programs step says so with Restart now (`restart_wanted` → `MainWindow.restart_app`).
+  (`built_language`), the programs step says so with Restart now (`restart_wanted` → `MainWindow.restart_app`). Only with Run setup again: on the first
+  start `firstlanguage.ask` asks before the main window is built (v.8.42.0, `app.main.first_language`), and `begin(look_step=True)` goes on from there.
 
 ### `app/tour/` (v.8.41.0): the guided tours
 
@@ -976,6 +977,7 @@ soon as the setting does.
   widget's next place then works with its old size (parts cut off, gaps).
 - **`help`** (BPM & Key's *How DJ sets work*, v.8.41.0) stands before `own` and is the first to give up its words. It never costs the side column: in a
   window too low for one more button it stands over the list. `spots(...)`: where a button is now, for the guided tours.
+- **`one_line`** (DJ sets, v.8.42.0): the status stands beside the lower buttons in every layout, with `STATUS_ROOM` px before they keep their words.
 - **`aside`** (Library's *Keep folders in Tagged*) stands beside the status, in `status_row`, and is a line of the menu in Minimal.
 - **A Classic page with many buttons** (Library) says what gives way in a narrow window in `narrow_top` and `narrow_foot`; the
   layout then owns those `OneLine`s (`buttons.narrow`), because the buttons leave their rows in the other layouts. `scrolls=True`:

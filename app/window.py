@@ -30,6 +30,7 @@ from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, Message
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
 from .sidemenu import SideMenu
+from .underpages import UnderPages
 from .setup import sources as setup_sources, texts as setup_texts
 from .update import texts as update_texts
 
@@ -128,6 +129,7 @@ class VersionFit(QObject):
 class Navigator(QObject):
     """Sidebar buttons + stacked pages. Offers the few QTabWidget-style calls the rest of the app uses."""
     changed = Signal(int)
+    heading = Signal(str)                       # the open page has another heading now
     again = Signal(int)                         # the page that is already open was asked for once more (v.8.29.0)
 
     def __init__(self, stack: QStackedWidget, top: QVBoxLayout, bottom: QVBoxLayout):
@@ -145,6 +147,8 @@ class Navigator(QObject):
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
         self.marker_before: QFrame | None = None        # where it was, fading out, when the way is too far to slide
         self.blend_with: list[QWidget] = []     # change together with the page (the page title)
+        self.under: dict[int, tuple[QPushButton, str] | None] = {}     # page -> (button, title) of the smaller page it shows (app/underpages.py)
+        self.followers: list = []               # told when only the icons show, or the names again
         self.before_open = None                 # called with a page's index before it shows (builds a waiting page)
 
     def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
@@ -188,6 +192,8 @@ class Navigator(QObject):
             item.setToolTip('\n'.join([title, *lines] if narrow else lines))
         for arrow in self.menu_buttons.values():
             arrow.setVisible(not narrow)
+        for follow in self.followers:
+            follow(narrow)
 
     def names_width(self) -> int:
         """The button width the longest page name needs in the open page's bolder letters."""
@@ -252,6 +258,27 @@ class Navigator(QObject):
     def tabText(self, index: int) -> str:
         return self.titles[index]
 
+    def shown_title(self, index: int) -> str:
+        """The heading over the page: that of the smaller page it shows, if it shows one."""
+        under = self.under.get(index)
+        return under[1] if under else self.titles[index]
+
+    def marked(self, index: int | None = None) -> QPushButton | None:
+        """The button of what is open: the page's, or that of the smaller page it shows while that can be seen."""
+        index = self.currentIndex() if index is None else index
+        if not 0 <= index < len(self.buttons):
+            return None
+        under = self.under.get(index)
+        return under[0] if under and under[0].isVisibleTo(under[0].parentWidget()) else self.buttons[index]
+
+    def mark(self, slide: bool = False):
+        """A page shows another of its smaller pages, or they were folded away."""
+        button = self.marked()
+        if button is not None:
+            button.setChecked(True)
+            self.place_marker(slide=slide and self.stack.isVisible())
+            self.heading.emit(self.shown_title(self.currentIndex()))
+
     def setTabToolTip(self, index: int, text: str):
         self.buttons[index].setToolTip(f'{self.titles[index]}\n{text}' if self.narrow else text)
 
@@ -270,7 +297,7 @@ class Navigator(QObject):
             # the old page goes over straight into the new one (v.8.13.1)
             with motion.blend(self.stack, also=self.blend_with) if moves else nullcontext():
                 self.stack.setCurrentIndex(index)
-                self.buttons[index].setChecked(True)
+                self.marked(index).setChecked(True)
                 self.clear_stale_hover()
                 self.changed.emit(index)
             self.place_marker(slide=moves)
@@ -282,7 +309,7 @@ class Navigator(QObject):
         Windows can drop the "mouse left" message, so Qt still thinks the mouse is on that button. Each button the cursor
         is really not over gets the missed leave event now, which also stops its fade."""
         cursor = QCursor.pos()
-        for button in self.buttons:
+        for button in self.group.buttons():        # (the smaller pages' too)
             if button.underMouse() and not button.rect().contains(button.mapFromGlobal(cursor)):
                 button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
                 QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
@@ -290,7 +317,7 @@ class Navigator(QObject):
 
     # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms, or fades over (v.8.27.0) -----
     def place_marker(self, slide: bool = False):
-        button = self.buttons[self.currentIndex()] if 0 <= self.currentIndex() < len(self.buttons) else None
+        button = self.marked()
         side = button.parentWidget() if button is not None else None
         if side is None:
             return
@@ -358,7 +385,7 @@ class Navigator(QObject):
 
     def eventFilter(self, obj, event):
         if event.type() in (QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Hide) and \
-                0 <= self.currentIndex() < len(self.buttons) and obj is self.buttons[self.currentIndex()] and \
+                obj is self.marked() and \
                 (self.marker is None or motion.running(self.marker, 'slide') is None):
             self.place_marker()
         return False
@@ -512,7 +539,9 @@ class MainWindow(QMainWindow):
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.blend_with = [self.page_title]
-        self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
+        self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.shown_title(i)))
+        self.tabs.heading.connect(self.page_title.setText)
+        self.under_pages = UnderPages(self.tabs, self.settings)
         self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')
         self.tabs.before_open = self._build_at
@@ -595,9 +624,13 @@ class MainWindow(QMainWindow):
                 page(empty)
                 self._waiting[spec.id] = (spec, empty)
                 index = self.tabs.addTab(empty, name, spec.id)
+                if spec.under:
+                    self.under_pages.add(index, spec)
             else:
                 widget = self._make_tool(spec)
                 index = self.tabs.addTab(widget, name, spec.id)
+                if spec.under:
+                    self.under_pages.add(index, spec)
                 self._add_menu(index, widget)
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
@@ -637,6 +670,7 @@ class MainWindow(QMainWindow):
         return widget
 
     def _add_menu(self, index: int, widget: QWidget):
+        self.under_pages.listen(index, widget)
         menu = self._sidebar_menu_of(widget)
         if menu is not None:
             self.tabs._add_menu_button(self.tabs.buttons[index], index, self.tabs.titles[index], menu,

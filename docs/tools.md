@@ -608,8 +608,11 @@ result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title 
 (`tagging.playlist_lines`), else the file name.
 
 **The DJ set (v.8.26.0, saving and listening v.8.27.0): `setorder.py`, `setlist.py`, `setstore.py`, `setsave.py`, `transition.py` (no Qt), `setview.py`,
-`setrows.py`, `swappanel.py`, `savewindow.py`.** The page is a
-`QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting.
+`setrows.py`, `energyline.py`, `songpanel.py`, `swappanel.py`, `emptyset.py`, `savewindow.py`.** The page is a
+`QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting. Since v.8.42.0 the
+set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `show_under(key)`, `shown_under()`, the signal `under_shown`.
+- **Songs from the computer** (`files_wanted` → `_files_for_set`): they are read and analyzed in the list like any others, then `_give_to_set` puts those
+  with a result in the set. With a set there, **Make a DJ set…** asks: a new one, or add to it.
 - **A change** (`setorder.change(one, other)`): *good* = keys that fit (same code, one step, the other letter) within `GOOD_WITHIN` (the
   6 % of `logic.mixes`; a test holds the two together); *possible* = two steps up within 6 %, or keys that fit within
   `POSSIBLE_WITHIN` (10 %); else *hard*; *unknown* without a BPM or key. The nearer of half, same and double speed counts. The limits are
@@ -620,11 +623,15 @@ result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title 
   put in, stay at their places. About 0.4 s for 25 to 200 songs, so it runs in a background job.
 - **The set** (`SetList`): songs that never change, only get replaced (`SetSong`), so a step of Undo is the set before it. A speed chosen by
   hand is `SetSong.times`: the remembered analysis is not touched. `know` holds what is no step (titles, a file that is gone).
-- **The list** (`SetRows`): the changes are painted over the last column, half a row lower than the songs (`paintEvent`), and stand in the
-  cells' text too, for screen readers. Songs that could not be placed follow after a row that says so. Dragging: `core/rowdrag.py`.
-- **Swap…** (`better_for`): songs that lower the cost of the whole set at that place, from the set (the two change places) or from the page. The
-  panel stands beside the list, which then shows only the words of the changes; with less than `LEAST_LIST` px it takes the list's place.
-- **One line over the list says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well.
+- **The chain** (`SetRows`, design "B"): a `QTreeWidget` of one column whose rows are painted whole (`drawRow`): a card (`CARD` px) and under it the link
+  into the next song (`LINK` px). `card`, `link`, `key_place`, `bpm_place` and `choices` say where things are, for clicks, dragging and the tour. A row's
+  text says all of it, for screen readers. Songs not placed follow after a line that says so. Dragging: `core/rowdrag.py`.
+- **Find a better song…** (`better_for`): songs that lower the cost of the whole set at that place, from the set (the two change places) or from the page. The
+  panel takes the place of the song's own, in the same width.
+- **One line at the bottom says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well. Its button
+  does it (`_do_hint`).
+- **The panel for a song** (`SongPanel`) holds `SetView`'s own keys and shows only those that fit what is selected. **The energy** (`EnergyLine`) shows when
+  two songs have one and the page is at least `LINE_FROM` px high. Without a set `EmptySet` stands in its place (`SetView.front`).
 - **Play** goes through `Bus.play_in_order` → the Player's `play_set`: exactly this order, also with shuffle on, in place of the set sent before.
 - **Energy (v.8.27.0):** `dsp.estimate_energy`, 1 to 10: half how loud the loud parts are, 0.3 how much starts per second, 0.2 how bright it is. Our own
   measure, there is no standard. It is part of an analysis; songs remembered from before get only their energy (`memory.fill_energy`), so

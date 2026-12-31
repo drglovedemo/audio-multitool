@@ -31,11 +31,11 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 - Setting `language` in settings.json: `'en'`, `'es-MX'`, or `null` until the user chooses (`core.language.SETTING`).
 - **Start-up** (`app/main.py` `use_language`, before any widget is built): the saved language, else the computer's own
   (`QLocale.system().uiLanguages()`; any Spanish counts as Spanish (Mexico), anything else English).
-- **First start** (no saved language): the setup window opens a moment after the main window with the **language step**
-  first, even when every program is found. Two choices, each written in its own language, the computer's language
-  picked to begin with. Continue saves it and shows the rest of setup in that language at once.
+- **First start** (no saved language): one small window asks before the main window is built (`app/setup/firstlanguage.py`, v.8.42.0), so everything is in
+  the chosen language and nothing restarts. Two choices, each written in its own language, the computer's language picked to begin with. Setup then goes
+  on with the skin. Closed without an answer: the computer's language, and the next start asks again.
 - **Start hidden in the tray** (`--background`): never waits. It uses the computer's language; the language step opens
-  once the window is first shown (`MainWindow.ask_language_when_shown`), unless a language was chosen meanwhile.
+  once the window is first shown (`MainWindow.ask_language_when_shown`), unless a language was chosen meanwhile. Only there a first choice needs a restart.
 - **Settings → General → Language** (drop-down list) and **Settings → General → Run setup again** (language step first).
 - Widgets keep the texts they were built with, so a **change needs a restart**: Settings and the setup window then say
   so and offer **Restart now** (`MainWindow.restart_app`: closes as Quit does, stops the single-copy socket, starts a

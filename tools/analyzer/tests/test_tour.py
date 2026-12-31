@@ -215,7 +215,7 @@ def test_the_example_has_what_every_step_needs(example):
     assert example.tab.mix_bar.isVisibleTo(example.tab) and sum(not song.isHidden() for song in example.tab.table.songs()) == 4
     example.songs()
     assert not example.tab.mix_bar.isVisibleTo(example.tab) and example.tab.set_button.isEnabled()
-    assert texts.OPEN_SET not in example.tab.set_button.text()          # it says "Make", also after a later step was seen
+    assert texts.MAKE_SET_COUNT.format(count=len(tour_example.SONGS) + 2) == example.tab.set_button.text()      # also after a later step was seen
 
 
 def test_the_persons_choices_do_not_change_the_example(window, isolated_settings):

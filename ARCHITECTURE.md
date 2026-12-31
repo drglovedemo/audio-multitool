@@ -83,7 +83,7 @@ audio-multitool/
 │   │                        settings_page.py, settings_overview.py (its overview and search), visualizer_settings.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py + rightclick_row.py (Explorer's right-click menu, its row in Settings), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
-│   │                        keys_window.py (F1), sidemenu.py (only icons), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
+│   │                        keys_window.py (F1), sidemenu.py (only icons), underpages.py (DJ sets under BPM & Key), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
 │   ├── tour/                Guided tours: dimming, card, steps about the window (v.8.41.0). Can be deleted: the app then offers none
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
@@ -175,7 +175,7 @@ Deliberate design decisions. Don't break them.
   the new copy) → "Restart to finish?" → a helper script swaps the folders and puts the old copy back if it fails: `docs/packaging.md` 3.2.
 - **Sidebar playback, status bar setting, main window frame, language switch, mini player:** the Player's sidebar panel and
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
-  the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
+  the title area (`app/titlebar.py`); a language change needs **Restart now** (not on the first start: asked before the window is built). Full text: `docs/app-and-core.md` 5.1.
 - **Guided tours (v.8.41.0):** a button → `ctx.tours.start(key)` (`app/tour/tours.py`) → the steps from `app/tour/general.py` and each tool's
   `tour.py` (`core/tour.py`: `Step`, `Spot`, `Tour`) → `guide.py` opens the page, dims the rest and puts the card beside the control; at
   the end the page, Activity and the keyboard are put back. The tour of DJ sets shows a second BPM & Key page with invented songs that can

@@ -1,5 +1,5 @@
-"""The panel beside a DJ set that shows which songs fit better at one place (Swap…, v.8.26.0). In a narrow window it takes
-the list's place."""
+"""The panel beside a DJ set that shows which songs fit better at one place (Find a better song…, v.8.26.0). It takes the place of the
+song's own panel (``songpanel.py``) while it is open."""
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
@@ -12,7 +12,7 @@ from core.widgets import button, divider, label
 from . import logic, texts
 from .setrows import draw_change, draw_chip, small
 
-WIDTH = 368                     # px beside the list
+WIDTH = 300                     # px beside the chain, for both panels
 MOST = 8                        # songs offered
 
 
@@ -75,6 +75,12 @@ class Elided(QWidget):
         self.setToolTip(words)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
 
+    def say(self, words: str):
+        self.words = words
+        self.setAccessibleName(words)
+        self.setToolTip(words)
+        self.update()
+
     def sizeHint(self) -> QSize:            # noqa: N802 (Qt's name)
         return QSize(60, self.fontMetrics().height() + 4)
 
@@ -95,6 +101,7 @@ class SwapPanel(QFrame):
     def __init__(self):
         super().__init__()
         self.setProperty('role', 'panel')
+        self.setFixedWidth(WIDTH)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(1, 8, 1, 1)
         outer.setSpacing(6)

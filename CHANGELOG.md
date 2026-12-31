@@ -14,6 +14,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.42.0 — not released yet
 
+- **DJ sets have a page of their own**, under BPM & Key: the arrow beside BPM & Key shows it. A set is a chain now: a card per song, and between
+  two songs how well one goes into the next. Hard changes stand out as a broken line.
+  - Click a song, and a panel shows what can be done with it: **Find a better song…** (was Swap…), Listen, Pin, Take out.
+  - The **energy** of the whole set is a line over the songs. Click it to go to a song.
+  - **Add songs** takes them from BPM & Key or straight from your files and folders; those are analyzed first.
+  - The line at the bottom says what to do next and has a button that does it.
+  - Before there is a set, the page shows how to make one.
+- **Choosing another language in setup needs no restart.** The language is the very first question now, and the whole app opens in it.
 - **"Make a DJ set…" keeps its name** in every window width, as the messages call it. Play and Open folder give up their words first.
 - **The right-click menu in Explorer has a line for each page** (Settings → Windows → Right-click menu): Add to queue as before, and Play, Library &
   Tags, Convert and BPM & Key. Switch on the ones you want, or all of them; more than two stand together in one submenu, unless you choose

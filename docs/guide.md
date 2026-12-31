@@ -9,7 +9,7 @@ How every part of Audio Multitool works. To install it, see the [front page](../
 **Your original files stay as they are** unless you choose otherwise: only the **Save to original** buttons (Library & Tags, BPM & Key) and Convert's **Convert next to originals** work in your own folders. They ask first (Library & Tags until you tick "Don't ask again") and keep the old version (Recycle Bin or Trash, else `Originals backup`). Everything else goes into the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
 
 **New here?** **Show me around** (at the end of setup, or in Settings → General) is a two-minute tour of every tool. **How DJ sets work** (on the
-BPM & Key page, or in Settings → General) shows everything around DJ sets with a few made-up songs; your own songs and set are not touched.
+BPM & Key and DJ sets pages, or in Settings → General) shows everything around DJ sets with a few made-up songs; your own songs and set are not touched.
 In a tour, Enter or → goes on, ← goes back and Esc closes it; then everything is where you left it.
 
 ## Tools
@@ -40,7 +40,9 @@ Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for
 
 **How DJ sets work**, at the top right of the page, shows all of the following step by step with example songs.
 
-**Make a DJ set…** puts the selected songs (or all with a result) in a good order for mixing, and says between every two songs how the change will be:
+### DJ sets
+
+The arrow beside BPM & Key in the side menu shows this page. **Make a DJ set…** on BPM & Key puts the selected songs (or all with a result) in a good order for mixing; **Add songs** on this page takes them from there or straight from your files and folders. Between every two songs it says how the change will be:
 
 | Word | What it means |
 |---|---|
@@ -52,16 +54,17 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 
 - **Move** songs by dragging them, or with Alt+Up / Alt+Down. **Undo** takes back every step.
 - **Pin** songs that must keep their place; **Order again** works around them.
-- **Swap…** shows songs that fit better in the place of the selected one.
-- **Unsure BPM:** the row shows both speeds. Click the right one, then Order again. It counts only in this set.
+- **Click a song** to see what can be done with it, in the panel at the right.
+- **Find a better song…** shows songs that fit better in the place of the selected one.
+- **Unsure BPM:** the song shows both speeds. Click the right one, then Order again. It counts only in this set.
 - **Not placed:** songs without a BPM or key stand at the end of the list. Drag one into the set to use it anyway.
 - **Play the set** plays it in the Player in this order, also with shuffle on. Double-click a song to begin there.
 - **Listen** (or the sign between two songs) plays just that change: the end of the first song, both together with the beats matched, then the beginning of the next. It is a listening help, not a finished mix.
-- **Order:** slow to fast, energy that rises, or a peak near the end. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
+- **Order:** slow to fast, energy that rises, or a peak near the end. The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
 - **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
 - **Saved sets** opens one again.
 
-The set is still there after a restart. To add songs later, go back to the list, right-click them and choose **Add to the DJ set**.
+The set is still there after a restart. To add songs later, press **Add songs**, or right-click them on BPM & Key and choose **Add to the DJ set**.
 
 ### Player
 
@@ -104,7 +107,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
 | Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player). In Settings: find a setting |
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
-| Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Swap… / Order again / Listen (DJ set in BPM & Key) |
+| Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Find a better song… / Order again / Listen (DJ sets) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
 | Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |
 | Ctrl+J (Mac: ⌘J) | Show or hide Activity |
@@ -161,8 +164,9 @@ its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multi
 `~/Library/Application Support/Audio Multitool/programs` on a Mac); no admin password is needed and nothing else on the
 computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Programs that are already installed (for
 example with winget or Homebrew) are used as they are. Later starts open the window only when a program is missing.
-Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again).
-**Show me around**, beside Continue, closes setup and begins the tour; after a new language the app restarts first.
+Later: Settings → Advanced → **Install**, or Settings → General → **Run setup again** (it starts with the language again; there another
+language needs a restart, which setup offers).
+**Show me around**, beside Continue, closes setup and begins the tour.
 
 **Updating by itself (version 8.34 and later):** the app looks for a new version every day, a few seconds after it starts, downloads and tests it
 in the background and then shows a strip at the bottom: **Restart now** or **Later**. It never restarts by itself. Settings → General:
