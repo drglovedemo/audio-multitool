@@ -29,7 +29,7 @@ def contrast(colour, ground):
 # ----- the choices -----
 def test_the_usual_look_is_that_of_before_and_damage_gives_it_too():
     assert visuals.look_of({}) == visuals.Look('bars', 'skin', 'normal', 'normal', visuals.OWN_COLOURS)
-    assert visuals.look_of({'visualizer_shape': 'cube', 'visualizer_colour': 7, 'visualizer_size': None, 'visualizer_speed': [],
+    assert visuals.look_of({'visualizer_shape': 'cube', 'visualizer_colour': 7, 'visualizer_size': 'thin', 'visualizer_speed': [],
                             'visualizer_colours': ['red', 'nonsense']}) == visuals.Look()
     assert (visuals.Look().step, visuals.Look().wide) == (10, 4) and visuals.MOVES['normal'] == (0.65, 0.20, 0.10)
     paint = visuals.paint_for(visuals.Look())
@@ -73,9 +73,8 @@ def drawn(image, x, y):
 
 @pytest.mark.gui
 @pytest.mark.parametrize('shape', visuals.SHAPES)
-@pytest.mark.parametrize('size', visuals.SIZES)
-def test_every_shape_draws_both_sides_alike(qtbot, shape, size):
-    look = visuals.Look(shape, 'one', size, own=('#ff0000', '#ff0000'))
+def test_every_shape_draws_both_sides_alike(qtbot, shape):
+    look = visuals.Look(shape, 'one', own=('#ff0000', '#ff0000'))
     images = []
     for towards in (-1, 1):
         side = visuals.Side(None, towards, look)
@@ -121,12 +120,12 @@ def choose(box, key):
 @pytest.mark.gui
 def test_the_drop_down_switches_it_off_and_keeps_the_shape(chosen):
     choose(chosen.shape, 'wave')
-    choose(chosen.size, 'thick')
-    assert logic.options()['visualizer'] is True and chosen.look() == visuals.Look('wave', size='thick') == chosen.preview.look
+    choose(chosen.speed, 'calm')
+    assert logic.options()['visualizer'] is True and chosen.look() == visuals.Look('wave', speed='calm') == chosen.preview.look
     choose(chosen.shape, 'off')
-    assert logic.options()['visualizer'] is False and not chosen.preview.isVisible() and not chosen.size.isEnabled()
+    assert logic.options()['visualizer'] is False and not chosen.preview.isVisible() and not chosen.speed.isEnabled()
     choose(chosen.shape, 'wave')
-    assert chosen.look().size == 'thick' and chosen.preview.isVisible() and chosen.size.isEnabled()
+    assert chosen.look().speed == 'calm' and chosen.preview.isVisible() and chosen.speed.isEnabled()
 
 
 def test_low_beside_the_cover(qtbot):
@@ -137,8 +136,26 @@ def test_low_beside_the_cover(qtbot):
     usual = side.heights()
     assert usual[0] == max(usual) > 90
     side.set_look(visuals.Look(low=True), side.paint)
-    low = side.heights()
-    assert low[0] < 30 and max(low) <= 50 and low[0] < max(low[10:30]) and low[40:] == usual[40:]
+    assert side.heights()[20:] == usual[20:]                        # only beside the cover
+
+
+def test_the_rise_beside_the_cover_goes_and_the_rest_stays(qtbot):
+    side = visuals.Side(None, 1, visuals.Look(low=True))
+    qtbot.addWidget(side)
+    side.resize(650, 325)
+    levels = [max(0.15, 0.7 - number * 0.045) + 0.04 * (number % 3) for number in range(65)]        # a strong bass
+    side.show_levels(levels)
+    even = side.heights()
+    side.set_look(visuals.Look(), side.paint)
+    usual = side.heights()
+    assert usual[0] > 3 * max(usual[21:])                           # the slope it is about
+    assert even[21:] == usual[21:] and all(a <= b for a, b in zip(even, usual))
+    assert max(even[:21]) < 1.4 * max(usual[21:])
+    side.set_look(visuals.Look(low=True), side.paint)
+    side.show_levels([level * 0.5 if number < 13 else level for number, level in enumerate(levels)])
+    assert side.heights()[0] < 0.95 * even[0]                       # a weaker beat is still seen
+    side.show_levels([0.0] * 65)
+    assert set(side.heights()) == {visuals.LINE}
 
 
 @pytest.mark.gui

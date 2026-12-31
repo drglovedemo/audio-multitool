@@ -321,8 +321,8 @@ def test_the_setting_is_on_unless_switched_off(isolated_settings):
 def test_a_choice_shows_at_once_and_the_covers_colours_come_with_the_song(qtbot, tab):
     from PySide6.QtGui import QColor, QImage
     bars = tab.visualizer
-    logic.save_options(visualizer_shape='wave', visualizer_colour='cover', visualizer_size='thin')
-    assert all(side.look.shape == 'wave' and side.look.step == 10 for side in bars.sides)
+    logic.save_options(visualizer_shape='wave', visualizer_colour='cover')
+    assert all(side.look.shape == 'wave' and side.look.step == 30 for side in bars.sides)
     without = bars.paint
     cover = QImage(100, 100, QImage.Format.Format_RGB32)
     cover.fill(QColor('#2060ff'))

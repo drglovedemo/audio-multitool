@@ -2,8 +2,8 @@
 (``tools/player/visualizer.py``, the real sound) and the preview in Settings (``app/visualizer_settings.py``).
 
 Stored in the section ``player`` of settings.json: ``visualizer`` (on or off, as before), ``visualizer_shape``, ``visualizer_colour``,
-``visualizer_size``, ``visualizer_speed``, ``visualizer_low`` (v.8.39.0), ``visualizer_colours`` (two "#rrggbb": the one colour is the first). Anything unknown is the usual
-choice, and the usual look is exactly that of v.8.35.0.
+``visualizer_speed``, ``visualizer_low`` (v.8.39.0), ``visualizer_colours`` (two "#rrggbb": the one colour is the first). Anything unknown is the usual
+choice. There is one size since v.8.40.0, what used to be "Thick" (a stored ``visualizer_size`` is not read).
 """
 from __future__ import annotations
 
@@ -17,18 +17,17 @@ from . import theme
 
 BARS, WAVE, DOTS = SHAPES = ('bars', 'wave', 'dots')
 SKIN, COVER, ONE, TWO = COLOURS = ('skin', 'cover', 'one', 'two')
-THIN, NORMAL, THICK = SIZES = ('thin', 'normal', 'thick')
 CALM, _USUAL, LIVELY = SPEEDS = ('calm', 'normal', 'lively')
 OWN_COLOURS = ('#ff4d8d', '#35d0ff')            # until others are picked
 
 MEASURES = {                                    # px from one to the next, and how wide each is
-    BARS: {THIN: (6, 2), NORMAL: (10, 4), THICK: (16, 9)},
-    DOTS: {THIN: (7, 3), NORMAL: (10, 5), THICK: (16, 9)},
-    WAVE: {THIN: (10, 0), NORMAL: (18, 0), THICK: (30, 0)}}     # (how fine the wave is)
-MOVES = {CALM: (0.28, 0.08, 0.06), NORMAL: (0.65, 0.20, 0.10), LIVELY: (0.90, 0.40, 0.18)}   # share of the way: up, down, down when paused
+    BARS: (16, 9), DOTS: (16, 9), WAVE: (30, 0)}    # (how fine the wave is)
+MOVES = {CALM: (0.28, 0.08, 0.06), _USUAL: (0.65, 0.20, 0.10), LIVELY: (0.90, 0.40, 0.18)}   # share of the way: up, down, down when paused
 LINE = 2                        # px: the still line
 TALLEST, SHORTEST = 0.92, 0.12  # of the height: the first bar's most, the last one's
-LOW, LOWEST, RISE = 0.5, 0.5, 0.3   # low beside the cover: the most anywhere, how much of it the first has, and where it is reached
+EVEN, REST = (0.2, 0.32), 0.65  # as high beside the cover as further out: wholly up to the first place, not at all from the second; the rest ends here
+AROUND, KEPT = 3, 0.2           # bars to each side that make a slope; how much of what is higher stays, so the bass is still seen
+LEAST_REST = 0.12               # of the height: the bars beside the cover may always be this high (only bass is playing)
 # how opaque the first is, how much of that goes until the last, how it goes, and what is always left
 QUIET, STRONG, GRADIENT = (0.55, 1.1, 0.05), (0.85, 0.8, 0.08), (0.50, 1.0, 0.45)
 
@@ -36,18 +35,17 @@ QUIET, STRONG, GRADIENT = (0.55, 1.1, 0.05), (0.85, 0.8, 0.08), (0.50, 1.0, 0.45
 class Look(NamedTuple):
     shape: str = BARS
     colour: str = SKIN
-    size: str = NORMAL
-    speed: str = NORMAL
+    speed: str = _USUAL
     own: tuple[str, str] = OWN_COLOURS
-    low: bool = False           # no higher beside the cover than further out
+    low: bool = False           # the bars beside the cover are no higher than the rest (which stays as it is)
 
     @property
     def step(self) -> int:
-        return MEASURES[self.shape][self.size][0]
+        return MEASURES[self.shape][0]
 
     @property
     def wide(self) -> int:
-        return MEASURES[self.shape][self.size][1]
+        return MEASURES[self.shape][1]
 
 
 def look_of(section: dict) -> Look:
@@ -57,8 +55,8 @@ def look_of(section: dict) -> Look:
     own = section.get('visualizer_colours')
     if not (isinstance(own, (list, tuple)) and len(own) == 2 and all(isinstance(c, str) and QColor(c).isValid() for c in own)):
         own = OWN_COLOURS
-    return Look(one('visualizer_shape', SHAPES, BARS), one('visualizer_colour', COLOURS, SKIN), one('visualizer_size', SIZES, NORMAL),
-                one('visualizer_speed', SPEEDS, NORMAL), (own[0], own[1]), section.get('visualizer_low') is True)
+    return Look(one('visualizer_shape', SHAPES, BARS), one('visualizer_colour', COLOURS, SKIN), one('visualizer_speed', SPEEDS, _USUAL),
+                (own[0], own[1]), section.get('visualizer_low') is True)
 
 
 class Paint(NamedTuple):
@@ -117,6 +115,22 @@ def resampled(levels, count: int) -> list[float]:
     return found
 
 
+def evened(heights: list[float], tall: float) -> list[float]:
+    """The bars beside the cover brought down to the size of the rest: the slope towards the cover goes, each bar's own movement stays."""
+    count, (whole, none) = len(heights), EVEN
+    rest = heights[int(count * none):int(count * REST)]
+    if not rest:
+        return heights
+    usual, found = max(sum(rest) / len(rest), LEAST_REST * tall), list(heights)
+    for number in range(int(count * none)):
+        near = heights[max(0, number - AROUND):number + AROUND + 1]
+        slope = sum(near) / len(near)
+        if slope > usual:
+            part = min(1.0, (none - number / count) / (none - whole))
+            found[number] *= (usual / slope) ** ((1 - KEPT) * part)
+    return found
+
+
 class Side(QWidget):
     """The visualizer on one side of the cover. ``towards``: -1 it spreads to the left, 1 to the right."""
 
@@ -157,15 +171,12 @@ class Side(QWidget):
         """px, from the cover outwards: lower towards the edge, never less than the still line."""
         tall, count = self._size().height(), self.count
         levels = self.levels if self._other is None else resampled(self.levels, count)
-        return [max(LINE, (float(levels[number]) if number < len(levels) else 0.0) * tall * self._most(number / count))
-                for number in range(count)]
+        found = [(float(levels[number]) if number < len(levels) else 0.0) * tall * self._most(number / count) for number in range(count)]
+        return [max(LINE, height) for height in (evened(found, tall) if self.look.low else found)]
 
     def _most(self, place: float) -> float:
         """How high it may get here (0: beside the cover, 1: the edge), of the whole height."""
-        most = SHORTEST + (TALLEST - SHORTEST) * (1 - place) ** 0.9
-        if self.look.low:
-            most = min(most, LOW) * (LOWEST + (1 - LOWEST) * min(1.0, place / RISE))
-        return most
+        return SHORTEST + (TALLEST - SHORTEST) * (1 - place) ** 0.9
 
     def paintEvent(self, _event):       # noqa: N802 (Qt's name)
         if not self.away:

@@ -68,7 +68,7 @@ FIND_WORDS = {
     'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium yt-dlp age',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
     'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
-    'visualizer_colour': 'colour gradient cover artwork', 'visualizer_size': 'thin thick width', 'visualizer_speed': 'speed calm lively smooth',
+    'visualizer_colour': 'colour gradient cover artwork', 'visualizer_speed': 'speed calm lively smooth',
     'visualizer_low': 'low short height tall even',
     'cover_place': 'artwork picture middle side left right position', 'folder_rows': 'cover size bigger smaller compact roomy folders',
     'reopen_list': 'remember songs resume queue startup', 'media_keys': 'play pause next previous shortcuts',
@@ -178,11 +178,9 @@ VISUALIZER_CHOICES = {'off': 'Off', 'bars': 'Bars', 'wave': 'Wave', 'dots': 'Dot
 VISUALIZER_COLOUR = 'Visualizer color'
 VISUALIZER_COLOURS = {'skin': 'Skin color', 'cover': 'Cover colors', 'one': 'One color', 'two': 'Two-color gradient'}
 VISUALIZER_PICK = ('Pick a color', 'Pick the outer color')
-VISUALIZER_SIZE = 'Visualizer size'
-VISUALIZER_SIZES = {'thin': 'Thin', 'normal': 'Normal', 'thick': 'Thick'}
 VISUALIZER_SPEED = 'Visualizer movement'
 VISUALIZER_SPEEDS = {'calm': 'Calm', 'normal': 'Normal', 'lively': 'Lively'}
-VISUALIZER_LOW = 'Smaller visualizer next to the cover'
+VISUALIZER_LOW = 'Same height next to the cover'
 VISUALIZER_PREVIEW = 'Preview of the visualizer'
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
 MEDIA_KEYS = 'Use the keyboard’s media keys for the Player'

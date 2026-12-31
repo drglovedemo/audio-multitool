@@ -174,13 +174,12 @@ class Swatch(QAbstractButton):
 
 
 class VisualizerSettings:
-    """The five rows (``rows``), written to the section ``player`` at once."""
+    """The four rows (``rows``), written to the section ``player`` at once."""
 
     def __init__(self, settings):
         self.settings = settings
         self.shape = self._box(texts.VISUALIZER, texts.VISUALIZER_CHOICES)
         self.colour = self._box(texts.VISUALIZER_COLOUR, texts.VISUALIZER_COLOURS)
-        self.size = self._box(texts.VISUALIZER_SIZE, texts.VISUALIZER_SIZES)
         self.speed = self._box(texts.VISUALIZER_SPEED, texts.VISUALIZER_SPEEDS)
         self.low = Switch()
         self.low.setAccessibleName(texts.VISUALIZER_LOW)
@@ -191,12 +190,11 @@ class VisualizerSettings:
         self.needs = self.row.add_note(label(texts.VISUALIZER_NOTE, 'dim', True))
         self.row.add_below(self.preview)
         self.rows = [self.row, SettingRow(texts.VISUALIZER_COLOUR, '', *self.swatches, self.colour, buddy=self.colour, sub=True),
-                     SettingRow(texts.VISUALIZER_SIZE, '', self.size, buddy=self.size, sub=True),
                      SettingRow(texts.VISUALIZER_SPEED, '', self.speed, buddy=self.speed, sub=True),
                      SettingRow(texts.VISUALIZER_LOW, '', self.low, buddy=self.low, sub=True)]
         self.show()
         self.shape.currentIndexChanged.connect(self._shape_chosen)
-        for box, key in ((self.colour, 'colour'), (self.size, 'size'), (self.speed, 'speed')):
+        for box, key in ((self.colour, 'colour'), (self.speed, 'speed')):
             box.currentIndexChanged.connect(lambda _index, box=box, key=key: self._save(**{f'visualizer_{key}': box.currentData()}))
         self.low.toggled.connect(lambda on: self._save(visualizer_low=on))
         for number, swatch in enumerate(self.swatches):
@@ -238,8 +236,7 @@ class VisualizerSettings:
     def show(self):
         """What is chosen now, in every part."""
         on, look = self.on(), self.look()
-        for box, value in ((self.shape, look.shape if on else OFF), (self.colour, look.colour), (self.size, look.size),
-                           (self.speed, look.speed)):
+        for box, value in ((self.shape, look.shape if on else OFF), (self.colour, look.colour), (self.speed, look.speed)):
             before = box.blockSignals(True)
             box.setCurrentIndex(box.findData(value))
             box.blockSignals(before)

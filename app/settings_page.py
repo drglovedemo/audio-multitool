@@ -124,7 +124,7 @@ class SettingsPage(QWidget):
         for row, words in ((self.language_row, 'language'), (self.updates_box, 'updates'), (self.skin_row, 'skin'),
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
                            (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'),
-                           *zip(self.visualizer.rows, ('visualizer', 'visualizer_colour', 'visualizer_size', 'visualizer_speed', 'visualizer_low'))):
+                           *zip(self.visualizer.rows, ('visualizer', 'visualizer_colour', 'visualizer_speed', 'visualizer_low'))):
             overview.also_found_by(row, texts.FIND_WORDS[words])
         for control, words in ((self.cover_place, 'cover_place'), (self.folder_rows, 'folder_rows'), (self.reopen_list, 'reopen_list'),
                                (self.media_keys, 'media_keys'), (self.status_bar, 'status_bar'), (self.animations, 'animations'),
