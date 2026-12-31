@@ -68,7 +68,7 @@ SET_UNDO_TIP = 'Deshacer: {what}'
 SET_UNDO_NONE = 'Todavía no hay nada que deshacer.'
 SET_UNDO_WHAT = {'new': 'el set nuevo', 'order': 'el orden nuevo', 'move': 'mover canciones', 'pin': 'fijar canciones', 'out': 'quitar canciones',
                  'swap': 'el cambio de canción', 'speed': 'la otra velocidad', 'add': 'agregar canciones', 'clear': 'vaciar la lista',
-                 'name': 'el nombre nuevo'}
+                 'name': 'el nombre nuevo', 'mix': 'el tipo de mezcla'}
 SET_ORDER = 'Ordenar otra vez'
 SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan.'
 SET_PIN = 'Fijar'
@@ -81,6 +81,22 @@ SET_OUT_TIP = 'Quita del set las canciones seleccionadas. No se borra ningún ar
 SET_PLAY = 'Reproducir el set'
 SET_PLAY_TIP = 'Haz doble clic en una canción para empezar ahí.'
 SET_PLAY_HERE = 'Reproducir el set desde aquí'
+SET_TO_PLAYER = 'Reproducir en el Reproductor'
+DECK_NAME = 'Reproductor del set'
+DECK_PLAY, DECK_PAUSE, DECK_BACK, DECK_NEXT = 'Reproducir', 'Pausar', 'Canción anterior', 'Canción siguiente'
+DECK_CLOSE = 'Detener'
+DECK_MIX, DECK_MIX_TIP = 'Mezclar ya', 'Pasa a la siguiente canción en el próximo compás.'
+DECK_LOW, DECK_MID, DECK_HIGH, DECK_FILTER = 'Graves', 'Medios', 'Agudos', 'Filtro'
+DECK_KNOB_TIP = 'Arrastra hacia arriba o abajo. Doble clic: vuelve al centro.'
+DECK_FILTER_TIP = 'Abajo: solo quedan los graves. Arriba: solo los agudos.'
+DECK_OFF = 'no'
+DECK_VOLUME = 'Volumen'
+DECK_PLACE = 'Lugar en la canción'
+DECK_IN, DECK_MIXING, DECK_LAST, DECK_WAIT = 'Mezcla en {time}', 'Mezclando…', 'Última canción', 'Preparando…'
+DECK_COMES = 'Sigue'
+MIX_NAME = 'Hacia la siguiente canción'
+MIX_KINDS = {'': 'Auto', 'blend': 'Mezcla', 'fade': 'Fundido', 'cut': 'Corte'}
+MIX_TIPS = {'': 'La app elige.', 'blend': 'Una mezcla larga, al ritmo.', 'fade': 'Una corta.', 'cut': 'Pasa directo, al ritmo.'}
 SET_UP = 'Subir'
 SET_DOWN = 'Bajar'
 SET_COUNT_AS = 'Contar como {bpm} BPM'

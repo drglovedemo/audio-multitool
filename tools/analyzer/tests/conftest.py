@@ -13,6 +13,14 @@ R = dsp.RATE
 NOTES = {name: i for i, name in enumerate('C C# D D# E F F# G G# A A# B'.split())}
 
 
+@pytest.fixture(autouse=True)
+def no_real_sound(monkeypatch):
+    """No test plays a DJ set on the computer's speakers."""
+    from tools.analyzer.live import deck
+    from tools.analyzer.tests import live_sounds
+    monkeypatch.setattr(deck, '_output', lambda: live_sounds.silent_output)
+
+
 def drums(bpm: float, seconds: float, style: str = 'house', seed: int = 1) -> np.ndarray:
     """A drum loop: house (kick every beat), rock (kick 1 & 3, snare 2 & 4, 8th hi-hats)."""
     rng = np.random.default_rng(seed)

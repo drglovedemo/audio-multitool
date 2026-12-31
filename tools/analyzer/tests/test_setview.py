@@ -262,9 +262,9 @@ def test_the_menu_behind_the_name(view, tab):
         menu = QMenu(view)
         tab.heading_menu(menu)
         return {line.text(): line.isEnabled() for line in menu.actions() if line.text()}
-    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: True, texts.SET_CLEAR: True, texts.SAVE_SET: True, texts.SAVED_NONE: False}
+    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: True, texts.SET_CLEAR: True, texts.SAVE_SET: True, texts.SET_TO_PLAYER: True, texts.SAVED_NONE: False}
     view.new_set()
-    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: False, texts.SET_CLEAR: False, texts.SAVE_SET: False, texts.SAVED_NONE: False}
+    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: False, texts.SET_CLEAR: False, texts.SAVE_SET: False, texts.SET_TO_PLAYER: False, texts.SAVED_NONE: False}
 
 
 def test_a_set_from_an_older_version_gets_the_better_results(qtbot, view, tab, monkeypatch):
@@ -515,26 +515,29 @@ def test_the_energy_is_a_line_and_a_click_goes_to_the_song(view, tab):
 
 # ----- playing -----
 
-def test_the_set_plays_in_its_order(view, tab):
+def test_the_set_plays_in_its_order(view, tab, monkeypatch):
     got = []
-    tab.ctx.bus.play_set.connect(got.append)
+    monkeypatch.setattr(view.player, 'play', lambda songs, begin=0: got.append([one.path.stem for one in songs[begin:]]))
     view.move([view.set.songs[4].id], 0)
     view.play_button.click()
-    assert [Path(path).stem for path in got[0]] == list('eabcd')
+    assert got[0] == list('eabcd')
     for click in (QTest.mouseClick, QTest.mouseDClick):                         # as a mouse does it: a click, then the double one
         click(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, middle(view, 'c'))
-    assert [Path(path).stem for path in got[1]] == list('cd')
+    assert got[1] == list('cd')
     pick(view, 'b')
     QTest.keyClick(view.table, Qt.Key.Key_Return)
-    assert [Path(path).stem for path in got[2]] == list('bcd')
+    assert got[2] == list('bcd')
 
 
-def test_a_file_that_is_gone_is_said_and_marked(view, tab):
+def test_a_file_that_is_gone_is_said_and_marked(view, tab, monkeypatch):
     view.set.songs[1].path.rename(view.set.songs[1].path.with_name('moved.wav'))
     got = []
-    tab.ctx.bus.play_set.connect(got.append)
+    monkeypatch.setattr(view.player, '_go', lambda song, play=False: got.append(song))
     view.play_button.click()
-    assert [Path(path).stem for path in got[0]] == list('acde')
+    assert got == [view.set.songs[0]]
+    view.player.current = view.set.songs[0].id
+    assert view.player.following is view.set.songs[2]                           # and it is passed over
+    view.player.current = None
     assert view.set.songs[1].missing and 'b.wav' in view.status.text()
 
 

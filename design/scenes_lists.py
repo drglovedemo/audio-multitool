@@ -514,6 +514,7 @@ def _set(change=None, layout: str = 'classic', rows=None, after=None):
         view = tab.set_view
         view.close_swap()
         songs = [_set_song(temp, *row) for row in (SET_ROWS if rows is None else rows)]
+        view.player._stopped()
         view.set.__init__()
         view._speeds_changed = False
         view.set.start(change(songs, temp) if change else songs)
@@ -551,6 +552,44 @@ def _playing(view):
     """Song 5 is in the Player, song 2 is chosen."""
     view.table.go_to([view.set.songs[1].id])
     view._show_playing(str(view.set.songs[4].path))
+
+
+def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: str = '', knobs=(0.5, 0, -0.35, 0), mixing: bool = False):
+    """The set's own player in the middle of a song. Nothing is heard and no file is read: what it knows is made up."""
+    def shown(view):
+        import math
+        import random
+
+        import numpy as np
+
+        from tools.analyzer.live import heard, mixer, plan
+        player, song, following = view.player, view.set.songs[number], view.set.songs[number + 1]
+        dice, long = random.Random(7), 197.0
+        levels = np.array([(0.35 + 0.6 * abs(math.sin(n / 61)) * (0.7 + 0.3 * dice.random())) * (0.4 if n < 190 or 1500 < n < 1720 or n > 3700 else 1)
+                           for n in range(int(long / heard.LEVEL_S))]) * 0.4
+        player.songs, player.current, player.state = view.set.songs, song.id, state
+        player._last_song, player._last_number = song, number
+        player._known = {str(song.path): heard.Heard(song.path, long, levels, 0.0, long, long, -9.0, levels[:0], levels[:0], 0.0)}
+        player.mix, player._mix_for = plan.Mix(plan.BLEND, 178.0, 0.0, 15.0, 1.02), (song.id, following.id)
+        player.audio = type('Quiet', (), {'position': 0.0, 'state': state, **{name: (lambda *_a, **_k: None) for name in ('stop', 'pause', 'resume', 'seek', 'close', 'set_volume', 'set_output', 'play')}})()
+        player.stream = type('Still', (), {'mixing': mixing, 'where': lambda _s, _t: mixer.Place(song.id, at, 1.0, following.id if mixing else 0, 4.0, 0.3), 'knobs': None})()
+        player.plan_again = lambda: None
+        if how:
+            view.set.set_how(song.id, how)
+        for knob, turn in zip((view.deck.low, view.deck.mid, view.deck.high, view.deck.filter), knobs):
+            knob.setValue(round(turn * 100))
+        from PySide6.QtGui import QImage
+
+        from design.scenes_player import _cover
+        for place, one in enumerate((song, following)):
+            picture = song.path.with_name(f'cover{place}.png')
+            _cover(picture, place + 1)
+            view.deck._cover_read(str(one.path), QImage(str(picture)))
+        view._player_changed()
+        view.refresh()
+        player.changed.emit()
+        view.table.go_to([view.set.songs[number + 1].id])
+    return shown
 
 
 def _cleared(view):
@@ -775,6 +814,9 @@ SCENES = {
     'set-named': _set(_unsure, after=_named),
     'set-cleared': _set(after=_cleared),
     'set-playing': _set(_unsure, after=_playing),
+    'set-player': _set(after=_set_player()),
+    'set-player-mix': _set(_unsure, after=_set_player(181.0, how='fade', knobs=(-1, 0.4, 1, -0.6), mixing=True)),
+    'set-player-paused': _set(_long_names, after=_set_player(3.0, 'paused', 1, 'cut', (0, 0, 0, 0))),
     'set-swap': _set(after=_swap_open),
     'set-names': _set(_long_names),
     'set-missing': _set(after=_missing),

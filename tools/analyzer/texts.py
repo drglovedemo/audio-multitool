@@ -74,7 +74,8 @@ SET_UNDO = 'Undo'
 SET_UNDO_TIP = 'Undo: {what}'
 SET_UNDO_NONE = 'Nothing to undo yet.'
 SET_UNDO_WHAT = {'new': 'the new set', 'order': 'the new order', 'move': 'moving songs', 'pin': 'pinning', 'out': 'taking songs out',
-                 'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs', 'clear': 'clearing the list', 'name': 'the new name'}
+                 'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs', 'clear': 'clearing the list', 'name': 'the new name',
+                 'mix': 'the kind of mix'}
 SET_ORDER = 'Order again'
 SET_ORDER_TIP = 'Find the best order again. Pinned songs stay.'
 SET_PIN = 'Pin'
@@ -87,6 +88,22 @@ SET_OUT_TIP = 'Take the selected songs out of the set. No file is deleted.'
 SET_PLAY = 'Play the set'
 SET_PLAY_TIP = 'Double-click a song to begin there.'
 SET_PLAY_HERE = 'Play the set from here'
+SET_TO_PLAYER = 'Play in the Player'
+DECK_NAME = 'Set player'
+DECK_PLAY, DECK_PAUSE, DECK_BACK, DECK_NEXT = 'Play', 'Pause', 'Previous song', 'Next song'
+DECK_CLOSE = 'Stop'
+DECK_MIX, DECK_MIX_TIP = 'Mix now', 'Go into the next song at the next bar.'
+DECK_LOW, DECK_MID, DECK_HIGH, DECK_FILTER = 'Low', 'Mid', 'High', 'Filter'
+DECK_KNOB_TIP = 'Drag up or down. Double-click: back to the middle.'
+DECK_FILTER_TIP = 'Down: only low sounds stay. Up: only high ones.'
+DECK_OFF = 'off'
+DECK_VOLUME = 'Volume'
+DECK_PLACE = 'Place in the song'
+DECK_IN, DECK_MIXING, DECK_LAST, DECK_WAIT = 'Mix in {time}', 'Mixing…', 'Last song', 'Getting ready…'
+DECK_COMES = 'Next'
+MIX_NAME = 'Into the next song'
+MIX_KINDS = {'': 'Auto', 'blend': 'Blend', 'fade': 'Fade', 'cut': 'Cut'}
+MIX_TIPS = {'': 'The app chooses.', 'blend': 'A long mix on the beat.', 'fade': 'A short one.', 'cut': 'Straight over, on the beat.'}
 SET_UP = 'Move up'
 SET_DOWN = 'Move down'
 SET_COUNT_AS = 'Count as {bpm} BPM'

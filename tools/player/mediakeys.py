@@ -15,10 +15,10 @@ from PySide6.QtGui import QGuiApplication
 
 from core.settings import MEDIA_KEYS
 
-# our number for the key -> (its name in the log, Windows' key code, what the Player does)
-KEYS = {0x0A01: ('Play/Pause', 0xB3, 'toggle_play'),
-        0x0A02: ('Next', 0xB0, 'next'),
-        0x0A03: ('Previous', 0xB1, 'previous')}
+# our number for the key -> (its name in the log, Windows' key code, what the Player does, what a DJ set's player does)
+KEYS = {0x0A01: ('Play/Pause', 0xB3, 'toggle_play', 'toggle'),
+        0x0A02: ('Next', 0xB0, 'next', 'next'),
+        0x0A03: ('Previous', 0xB1, 'previous', 'previous')}
 MOD_NOREPEAT = 0x4000           # holding the key down counts once
 
 
@@ -59,6 +59,7 @@ class MediaKeys:
         self._asked = False                     # the keys were asked for since the music started
         self._closed = False
         tab.ctx.settings.on_change(self._setting_changed)
+        tab.ctx.bus.deck_changed.connect(self.update)
         self.update()
 
     def _setting_changed(self, key):
@@ -68,12 +69,13 @@ class MediaKeys:
     def update(self):
         """Take the keys or give them back, whichever fits what the Player does now (called at every change)."""
         tab = self.tab
-        wanted = (not self._closed and tab.state != 'stopped' and not tab.waiting and tab.queue.current is not None
+        plays = tab.state != 'stopped' and not tab.waiting and tab.queue.current is not None
+        wanted = (not self._closed and (plays or tab.ctx.bus.deck is not None)
                   and tab.ctx.settings.get(MEDIA_KEYS) is not False)
         if wanted and not self._asked:
             self._asked = True
             hwnd = int(tab.window().winId())
-            for number, (name, key, _what) in KEYS.items():
+            for number, (name, key, *_what) in KEYS.items():
                 error = self.keys.take(hwnd, number, key)
                 if error:
                     tab.ctx.log(f'Player: the {name} media key could not be used (Windows error {error}); '
@@ -90,12 +92,13 @@ class MediaKeys:
             self.keys.give_back(hwnd, number)
 
     def pressed(self, number: int) -> bool:
-        """Windows says a key was pressed. False when it is not one of these. The Player acts a moment later, not
-        inside Windows' call."""
+        """Windows says a key was pressed. False when it is not one of these. The Player (or the DJ set that plays) acts a moment
+        later, not inside Windows' call."""
         if number not in KEYS:
             return False
         if number in self._taken:
-            QTimer.singleShot(0, self.tab, getattr(self.tab, KEYS[number][2]))
+            deck = self.tab.ctx.bus.deck
+            QTimer.singleShot(0, self.tab, getattr(deck, KEYS[number][3]) if deck is not None else getattr(self.tab, KEYS[number][2]))
         return True
 
     def close(self):
