@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from tools.player.limiter import CEILING, Limiter
+from core.sound.limiter import CEILING, Limiter
 
 RATE = 48000
 

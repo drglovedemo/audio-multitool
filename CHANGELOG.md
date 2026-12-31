@@ -12,6 +12,20 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.44.0 — 31 December 2026
+
+- **Play the set is a live set now.** It has a player of its own at the bottom right of the DJ sets page:
+  - **Songs go over into each other on the beat.** The next one comes in at the speed of the one that ends, its pitch unchanged, and then glides to its own.
+  - **Low, Mid, High and Filter knobs.** All the way down takes a band out completely. Double-click a knob to put it back.
+  - **Mix now** goes into the next song at the next bar. The shape of the song shows where the mix would come by itself.
+  - **You choose how each change is made:** at the end of every line between two songs, or in the player. *Blend* is long, *Fade* short, *Cut* straight over.
+    *Auto* takes a blend where songs fit, and a fade or a cut where they don't. Without a clear beat the app only fades.
+  - Songs are brought to about the same loudness.
+  - The keyboard's media keys work it while it plays (Windows). To hear the set in the Player as before: the menu behind the set's name.
+- **Listen to the change** plays exactly the mix you will get in the set.
+- **The song that plays is marked in the DJ set,** and on the line of the energy. The list goes along with it, unless you are looking somewhere else.
+- **No more 220 BPM:** such a song is counted at 110. It is analyzed again once.
+
 ## v.8.43.0 — 31 December 2026
 
 - **New set starts an empty set right on the DJ sets page.** It used to jump to BPM & Key without saying why. Undo brings the old one back.

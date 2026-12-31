@@ -163,3 +163,17 @@ def test_putting_a_song_right_on_the_page(qtbot, isolated_settings, tmp_path, mo
     asked.clear()
     menu.actions()[-1].trigger()
     assert asked == [([entry.id], True)] and memory.chosen() == {}
+
+
+def test_nobody_counts_at_220(tmp_path):
+    """A song at 110 whose hi-hats run twice as fast came out at 220, and that was "sure" (v.8.44.0)."""
+    assert memory.FASTEST == dsp.FAST_TO
+    for seed in range(12):
+        style = patterns.random_style('house and techno', 820_000 + seed)
+        found = logic.analyze_samples('x', patterns.song(style, 100 + seed, 30))
+        assert found.bpm <= dsp.FAST_TO
+    curves = np.random.default_rng(1).normal(size=(3, 4000))
+    bpm, other, _sure = dsp._octave(curves, 220.0, None)
+    assert (bpm, other) == (110.0, 220.0)
+    assert memory.outdated(result(bpm=220.0, beat_steady=1.0)) and not memory.outdated(result(bpm=110.0, beat_steady=1.0))
+    assert not memory.outdated(result(bpm=220.0, beat_steady=1.0, bpm_chosen=True))

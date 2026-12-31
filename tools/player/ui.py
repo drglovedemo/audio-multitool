@@ -1032,7 +1032,7 @@ class PlayerTab(QWidget):
         return self.audio
 
     def _create_output(self):
-        from .output import AudioOutput
+        from core.sound.output import AudioOutput
         return AudioOutput(self, log=self._engine_log, preload_eq=False)    # the page decides when (see warm_up)
 
     def _engine_log(self, text: str):
@@ -1469,7 +1469,9 @@ class PlayerTab(QWidget):
         self.repeat_button.setToolTip(texts.REPEAT_TIPS[self.queue.repeat])
         self.shuffle_button.setAccessibleName(texts.SHUFFLE_NAMES[bool(self.queue.shuffle)])
         current = self.queue.current
-        shown = (current.title, playing) if current is not None and self.state != 'stopped' else ('', False)
+        here = current is not None and self.state != 'stopped'
+        self.ctx.bus.say_playing(str(current.path) if here else '', here and playing)
+        shown = (current.title, playing) if here else ('', False)
         if shown != getattr(self, '_announced_playing', None):
             self._announced_playing = shown
             self.now_playing.emit(*shown)

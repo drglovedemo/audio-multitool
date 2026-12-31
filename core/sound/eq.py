@@ -39,7 +39,7 @@ import math
 import numpy as np
 
 # plain data, also read by the page at start-up
-from .eq_presets import BANDS, MAX_BAND_SHARE, MAX_GAIN, PRESETS  # noqa: F401  (re-exported)
+from .bands import BANDS, MAX_BAND_SHARE, MAX_GAIN, PRESETS  # noqa: F401  (re-exported)
 from .limiter import Limiter
 
 Q = 1.41                        # one octave wide

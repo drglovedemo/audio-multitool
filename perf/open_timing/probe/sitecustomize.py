@@ -82,7 +82,7 @@ def patch_window(m):
     m.MainWindow.show = s
 
 PATCHES = {'app.single': patch_single, 'tools.player.logic': patch_logic, 'tools.player.ui': patch_ui,
-           'tools.player.output': patch_output, 'tools.player.stream': patch_stream, 'app.window': patch_window}
+           'core.sound.output': patch_output, 'core.sound.stream': patch_stream, 'app.window': patch_window}
 
 class Finder(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path, target=None):
@@ -123,5 +123,5 @@ def patch_output_detail(m):
         t = time.time(); r = ao(self, *x, **k); ev('slow', what='AudioOutput.__init__', ms=round((time.time() - t) * 1000, 1)); return r
     m.AudioOutput.__init__ = a
 
-_po = PATCHES['tools.player.output']
-PATCHES['tools.player.output'] = lambda m: (_po(m), patch_output_detail(m))
+_po = PATCHES['core.sound.output']
+PATCHES['core.sound.output'] = lambda m: (_po(m), patch_output_detail(m))

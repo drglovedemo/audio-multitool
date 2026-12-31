@@ -66,6 +66,7 @@ SETS_TITLE = 'DJ sets'
 SETS_TIP = 'Songs in a good order for mixing.'
 SET_NEW = 'New set'
 SET_NEW_TIP = 'Start an empty one. Undo brings this one back.'
+SET_PLAYING = 'Playing now'
 SET_CLEAR, SET_CLEAR_TIP = 'Clear list', 'Take every song out. Undo brings them back; no file is deleted.'
 SET_RENAME, SET_RENAME_TITLE, SET_RENAME_LABEL, SET_RENAME_DO = 'Rename…', 'Name the set', 'Name:', 'OK'
 JOB_AGAIN = Plural('Hear {count} song of the DJ set again', 'Hear {count} songs of the DJ set again')
@@ -73,7 +74,8 @@ SET_UNDO = 'Undo'
 SET_UNDO_TIP = 'Undo: {what}'
 SET_UNDO_NONE = 'Nothing to undo yet.'
 SET_UNDO_WHAT = {'new': 'the new set', 'order': 'the new order', 'move': 'moving songs', 'pin': 'pinning', 'out': 'taking songs out',
-                 'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs', 'clear': 'clearing the list', 'name': 'the new name'}
+                 'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs', 'clear': 'clearing the list', 'name': 'the new name',
+                 'mix': 'the kind of mix'}
 SET_ORDER = 'Order again'
 SET_ORDER_TIP = 'Find the best order again. Pinned songs stay.'
 SET_PIN = 'Pin'
@@ -86,6 +88,22 @@ SET_OUT_TIP = 'Take the selected songs out of the set. No file is deleted.'
 SET_PLAY = 'Play the set'
 SET_PLAY_TIP = 'Double-click a song to begin there.'
 SET_PLAY_HERE = 'Play the set from here'
+SET_TO_PLAYER = 'Play in the Player'
+DECK_NAME = 'Set player'
+DECK_PLAY, DECK_PAUSE, DECK_BACK, DECK_NEXT = 'Play', 'Pause', 'Previous song', 'Next song'
+DECK_CLOSE = 'Stop'
+DECK_MIX, DECK_MIX_TIP = 'Mix now', 'Go into the next song at the next bar.'
+DECK_LOW, DECK_MID, DECK_HIGH, DECK_FILTER = 'Low', 'Mid', 'High', 'Filter'
+DECK_KNOB_TIP = 'Drag up or down. Double-click: back to the middle.'
+DECK_FILTER_TIP = 'Down: only low sounds stay. Up: only high ones.'
+DECK_OFF = 'off'
+DECK_VOLUME = 'Volume'
+DECK_PLACE = 'Place in the song'
+DECK_IN, DECK_MIXING, DECK_LAST, DECK_WAIT = 'Mix in {time}', 'Mixing…', 'Last song', 'Getting ready…'
+DECK_COMES = 'Next'
+MIX_NAME = 'Into the next song'
+MIX_KINDS = {'': 'Auto', 'blend': 'Blend', 'fade': 'Fade', 'cut': 'Cut'}
+MIX_TIPS = {'': 'The app chooses.', 'blend': 'A long mix on the beat.', 'fade': 'A short one.', 'cut': 'Straight over, on the beat.'}
 SET_UP = 'Move up'
 SET_DOWN = 'Move down'
 SET_COUNT_AS = 'Count as {bpm} BPM'
@@ -453,8 +471,8 @@ TOUR_ASIDE_TEXT = 'No BPM was found for this one, so it waits at the end. Drag i
 TOUR_LATER_TITLE = 'Add songs later'
 TOUR_LATER_TEXT = 'Press this and choose where the songs are. Each one goes where it fits best.'
 TOUR_HEAR_TITLE = 'Hear it'
-TOUR_HEAR_TEXT = ('“{listen}” plays only the change after the song you clicked. “{play}” plays all of it in the Player, in this '
-                  'order.')
+TOUR_HEAR_TEXT = ('“{listen}” plays only the change after the song you clicked. “{play}” plays all of it as one '
+                  'mix, with an EQ at hand.')
 TOUR_SAVE_TITLE = 'Save the set'
 TOUR_SAVE_TEXT = ('“{save}” makes a folder in “{folder}” with numbered copies, a playlist and a track list, ready for a USB stick. '
                   '“{saved}” opens it again.')

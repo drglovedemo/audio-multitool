@@ -15,6 +15,9 @@ class Bus(QObject):
     play_set = Signal(list)        # [paths]: ask the Player to play a DJ set, in this order also with shuffle on
 
     hush = Signal()                # something else makes sound now: the Player pauses
+    playing = Signal(str, bool)    # (the song in the Player, '' for none; is it running?): lists elsewhere mark it (v.8.44.0)
+
+    deck_changed = Signal()        # the set's player started or stopped: the media keys are its while it plays (v.8.44.0)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -23,6 +26,19 @@ class Bus(QObject):
         self.receiver = None
         # The window's answer to "is this tool there to send files to?" (it does not build a page that waits).
         self.offers = lambda target: True
+        self.deck = None
+        self.playing_now = ('', False)          # as ``playing`` said it last, for a page that is built later
+
+    def set_deck(self, deck):
+        """The player of a DJ set while one plays (``toggle``, ``next``, ``previous``), else None."""
+        if deck is not self.deck:
+            self.deck = deck
+            self.deck_changed.emit()
+
+    def say_playing(self, path: str, running: bool):
+        if (path, running) != self.playing_now:
+            self.playing_now = path, running
+            self.playing.emit(path, running)
 
     def send(self, target: str, paths, *, show: bool = True) -> str | None:
         """Hand files to another tool ("Send to …"). Returns None when the tool took them (and then switches to it if

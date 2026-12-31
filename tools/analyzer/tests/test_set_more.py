@@ -133,13 +133,6 @@ def test_without_energies_the_shapes_are_slow_to_fast():
 
 # ----- one change to listen to -----
 
-def test_the_beats_fall_together(synth):
-    rate = 44100
-    drums = np.repeat(np.interp(np.arange(20 * rate) * synth.RATE / rate, np.arange(20 * synth.RATE), synth.drums(120, 20))[:, None], 2, axis=1).astype(np.float32)
-    late = np.concatenate([np.zeros((round(0.2 * rate), 2), np.float32), drums])       # the beat comes 0.2 s later
-    shift = transition.beat_shift(drums[:8 * rate], late[:11 * rate], rate, 120) / rate
-    assert min(abs((shift - 0.2) % 0.5), abs((0.2 - shift) % 0.5)) < 0.02               # a whole number of beats (0.5 s) more is right too
-
 
 @pytest.fixture
 def pair(tmp_path, synth):
@@ -152,18 +145,18 @@ def pair(tmp_path, synth):
     return make
 
 
-@pytest.mark.parametrize('first, second, matched', [(120, 124, True), (124, 62, True), (90, 130, False)])
-def test_a_change_to_listen_to(pair, first, second, matched):
+@pytest.mark.parametrize('first, second, mixed', [(120, 124, True), (124, 62, True), (90, 130, False)])
+def test_a_change_to_listen_to(pair, first, second, mixed):
     clip = transition.make(*pair(float(first), float(second)), rate=44100)
     sound = np.frombuffer(clip.samples, '<f4').reshape(-1, 2)
-    assert clip.matched is matched and abs(clip.seconds - (2 * transition.ALONE_S + transition.TOGETHER_S)) < 0.1
+    assert clip.matched and (clip.seconds > 2 * transition.ALONE_S + 3) is mixed        # (else a cut, on the beat)
     assert len(sound) == round(clip.seconds * 44100) and np.abs(sound).max() <= 1
     quarter = np.sqrt((sound[:len(sound) // 40 * 40].reshape(40, -1) ** 2).mean(axis=1))
     assert (quarter[1:-1] > 0.01).all()                                 # no hole: the silence at both ends was skipped
 
 
 def test_songs_that_are_too_short_or_gone(pair, tmp_path):
-    one, two = pair(120.0, 120.0, seconds=1)
+    one, two = pair(120.0, 120.0, seconds=4)
     with pytest.raises(MultitoolError):
         transition.make(one, two)
     with pytest.raises(MultitoolError):

@@ -21,7 +21,8 @@ from core import parallel, settings
 from . import logic
 from .logic import Result
 
-ANALYSIS_VERSION = 2        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
+ANALYSIS_VERSION = 3        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
+FASTEST = 181               # as ``dsp.FAST_TO`` (a test holds the two together; numpy is not loaded for this)
 MAX_SONGS = 20_000          # the songs remembered longest ago go first
 FILE_NAME = 'bpm-key-results.json'
 CHOSEN_FILE = 'bpm-key-chosen.json'         # {song's path: {'bpm': 144.0, 'key': 'A minor'}}: what the person put right; no analysis changes it
@@ -122,7 +123,9 @@ def _put_right(result: Result, songs: dict) -> Result:
 
 
 def outdated(result: Result) -> bool:
-    """From before v.8.42.0, which hears more: a DJ set keeps its songs' results, and those know nothing of it."""
+    """From an older version, which heard less (before v.8.42.0) or counted a song at 220 (before v.8.44.0): a DJ set keeps its songs' results."""
+    if result.bpm and result.bpm > FASTEST and not result.bpm_chosen:
+        return True
     return not (result.beat_steady or result.key_votes or result.octave_sure or result.bpm_chosen or result.key_chosen)
 
 

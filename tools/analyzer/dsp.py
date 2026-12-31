@@ -40,7 +40,7 @@ ALSO_RATIO = 0.4                           # half/double tempo scoring this shar
 ALSO_LOW, ALSO_HIGH = 70.0, 185.0          # … if it is a usual song tempo
 HALF_LOW = 80.0                            # a song with a half-speed beat is shown at half speed down to this BPM: 75 counts as 150 (trap)
 USUAL_FROM, USUAL_TO = 130.0, 160.0        # where such a song belongs without another sign
-FAST_TO = 181.0                            # no song is put faster than this for its drums
+FAST_TO = 181.0                            # no song is faster than this: it is counted at half
 SNARE_FLOOR, SNARE_LATER, KICK_STEADY = 0.35, 2.0, 0.5         # see _drums; the rest measured on tests/patterns.py (docs/tools.md)
 SNARE_CLEAR, SNARE_NEVER = 0.45, 0.15
 SNARE_REAL, KICK_REAL, KICK_EVEN = 0.42, 0.64, 0.9
@@ -210,14 +210,14 @@ def _octave(curves: np.ndarray, bpm: float, other: float | None) -> tuple[float,
     First the drums decide, then where songs usually are: 75 counts as 150, as DJ programs have it, and never the other way round."""
     upper = max(bpm, other or 0.0)
     lower = upper / 2
+    if upper > FAST_TO:                                 # 220: nobody counts that fast, the hi-hats do
+        return lower, upper, _drums(curves, upper) != 'fast'
     if other is None and bpm < 100.0:
         return bpm, None, True                          # nothing else is likely
     drums = _drums(curves, upper)
     if drums == 'slow' and lower >= BPM_LOW:
         return (lower, upper, True) if lower >= HALF_LOW else (upper, lower, upper >= USUAL_FROM)
     if drums == 'fast':
-        if upper > FAST_TO:
-            return bpm, other, True
         return upper, other and lower, True
     if upper <= USUAL_TO:
         if other is not None and lower < HALF_LOW:

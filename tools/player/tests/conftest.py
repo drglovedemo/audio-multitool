@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tools.player import output, stream
+from core.sound import output, stream
 
 
 class Clock:

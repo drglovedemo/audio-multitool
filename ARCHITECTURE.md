@@ -32,7 +32,7 @@ Last updated: v.8.41.0 (31 December 2026).
 | **Download** | `tools/downloader` | Downloads audio/video with **yt-dlp** (YouTube, SoundCloud, 1,000+ sites); *Download as album*, *SoundCloud artwork*. |
 | **Library & Tags** | `tools/library` | Reads/edits tags with **mutagen**, sorts/renumbers, exports for **Apple Music** (AAC 256k) or **Spotify** (MP3 320k); *Save to original* (v.8.8.0) writes edits into the files themselves (ground rule 1). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container); *Convert next to originals* (v.8.8.0) writes into each source's folder (ground rule 1). |
-| **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths); **DJ sets**: songs in a good mixing order, changed by hand, played in the Player, saved as a numbered folder (v.8.27.0). |
+| **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths); **DJ sets**: songs in a good mixing order, changed by hand, played as one live mix (`live/`, v.8.44.0), saved as a numbered folder (v.8.27.0). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
 | **Settings** | `app/settings_page.py`, `app/settings_overview.py` | An overview with a search (v.8.29.0) over six sections: General (language, updates, shortcuts, setup), Look (appearance, button layout, animations, status bar, skin), Player, Files (output folder, originals, created files, downloading), Windows/Mac ("Open with", right-click, tray, start), Advanced (programs, files at once, *Run tests*). |
 
@@ -91,7 +91,7 @@ audio-multitool/
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
-│                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
+│                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sound/ (the sound engine: decoding, output, equalizer, limiter; Player and DJ sets), sendto,
 │                            blocked (a click on a window behind a question), net (web addresses: IPv6/IPv4 race, Cancel), rowdrag (dragging list rows), intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
 │                            skins/ (one file per skin) + skinpicker, picturecard, buttonlayout (where a page's buttons stand), tour (what a tour's step is), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has

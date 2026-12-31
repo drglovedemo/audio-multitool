@@ -4,6 +4,7 @@ songs themselves are only read, and a speed chosen here counts only here. The se
 
 ``setlist.py`` holds the set, ``setorder.py`` finds the order (in the background), ``setrows.py`` shows it as a chain, ``energyline.py`` its energy,
 ``songpanel.py`` what can be done with a song, ``swappanel.py`` the songs that fit better, ``emptyset.py`` the page before there is a set,
+``live/`` plays it like a DJ,
 ``setstore.py`` remembers it, ``setsave.py`` and ``savewindow.py`` save it, ``transition.py`` makes the change to listen to.
 One line at the bottom always says what to do next.
 """
@@ -18,7 +19,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QInputDialog, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from core import icons, motion, safety, theme
-from core.bus import play_note
+from core.bus import missing_note, play_note
 from core.buttonlayout import ButtonLayout, Groups
 from core.flow import FlowRow
 from core.clip import ClipPlayer, good_rate
@@ -28,6 +29,9 @@ from core.widgets import MenuButton, add_shortcut, button, expanding, footer, la
 from . import logic, memory, savewindow, setlist, setorder, setsave, setstore, swappanel, tagging, texts, transition
 from .emptyset import EmptySet
 from .energyline import EnergyLine
+from .live.column import Column
+from .live.deck import SetPlayer
+from .live.panel import SetPlayerPanel
 from .setrows import SONG_ROLE, SetRows
 from .songpanel import SongPanel
 
@@ -122,6 +126,7 @@ class SetView(QWidget):
         self.table.speed_chosen.connect(self.count_as)
         self.table.moved.connect(self.move)
         self.table.listen_wanted.connect(self.listen)
+        self.table.how_wanted.connect(self._ask_how)
         self.table.itemSelectionChanged.connect(self._selected)
         self.table.itemDoubleClicked.connect(self._double_clicked)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -136,11 +141,18 @@ class SetView(QWidget):
         self.panel = swappanel.SwapPanel()
         self.panel.chosen.connect(self._swap_with)
         self.panel.closed.connect(self.close_swap)
+        self.player = SetPlayer(ctx, self)
+        self.player.how = self.set.how
+        self.player.changed.connect(self._player_changed)
+        self.player.said.connect(self._say)
+        self.player.lost.connect(lambda number: (self.set.know({number: {'missing': True}}), self.refresh()))
+        self.deck = SetPlayerPanel(self.player)
+        self.deck.how_chosen.connect(self.set_how)
+        self.beside = Column(self.song, self.panel, self.deck)
         body = QHBoxLayout()
         body.setSpacing(16)
         body.addWidget(self.table, 1)
-        body.addWidget(self.song)
-        body.addWidget(self.panel)
+        body.addWidget(self.beside)
         layout.addLayout(body, 1)
 
         strip, foot = footer(PAGE_MARGIN)
@@ -198,8 +210,11 @@ class SetView(QWidget):
                                            (UP_KEYS, lambda: self.step(-1), None, texts.SET_UP),
                                            (DOWN_KEYS, lambda: self.step(1), None, texts.SET_DOWN)):
             add_shortcut(self.table, keys, slot, shown_on=shown_on, what=what).setContext(Qt.ShortcutContext.WidgetShortcut)
+        self.deck.shortcuts(self)
         theme.bind(self, self._draw_hint_sign)
+        ctx.bus.playing.connect(self._show_playing)
         self.refresh()
+        self._show_playing(*ctx.bus.playing_now)
         QApplication.instance().aboutToQuit.connect(self._leave)
 
     # ----- which set it is -----
@@ -215,6 +230,7 @@ class SetView(QWidget):
         if self.busy:
             return
         self.clip.stop()
+        self.player.stop()
         self.close_swap()
         change()
         self._speeds_changed = self._restored = False
@@ -241,7 +257,8 @@ class SetView(QWidget):
     def fill_menu(self, menu: QMenu):
         """The menu behind the set's name."""
         for words, slot, on in ((texts.SET_RENAME, self.ask_name, True), (texts.SET_NEW, self.new_set, bool(self.set.everything() or self.set.name)),
-                                (texts.SET_CLEAR, self.clear_list, bool(self.set.everything())), (texts.SAVE_SET, self.save_set, bool(len(self.set)))):
+                                (texts.SET_CLEAR, self.clear_list, bool(self.set.everything())), (texts.SAVE_SET, self.save_set, bool(len(self.set))),
+                                (texts.SET_TO_PLAYER, self.play_in_player, bool(len(self.set)))):
             menu.addAction(words, slot).setEnabled(on and not self.busy)
         menu.addSeparator()
         self._add_saved(menu)
@@ -259,6 +276,7 @@ class SetView(QWidget):
             return looked, setlist.propose([one for one in looked if one.can_be_placed], shape)
 
         def done(found):
+            self.player.stop()                  # it is another set
             self.set.start(*found)
             words = texts.SET_MADE.format(count=len(self.set))
             if self.set.aside:
@@ -437,6 +455,7 @@ class SetView(QWidget):
         """The app closes."""
         try:
             self.clip.stop()
+            self.player.close()
             self._remember()
         except RuntimeError:                    # the window is gone already
             pass
@@ -516,6 +535,7 @@ class SetView(QWidget):
             if not songs or all(one.missing for one in songs):
                 self._say(texts.SAVED_GONE.format(name=name), error=True)
                 return
+            self.player.stop()
             self.set.put(songs, name=name)
             self.last_saved, self._speeds_changed = folder, False
             self.refresh(texts.SAVED_OPENED.format(name=name))
@@ -543,7 +563,7 @@ class SetView(QWidget):
         self.clip.stop()
         one, other = self.set.songs[number], self.set.songs[number + 1]
         self._listening += 1
-        asked, failed = self._listening, []
+        asked, failed, how = self._listening, [], self.set.how(one, other)
 
         def done(clip):
             if asked != self._listening or not self.isVisible():
@@ -561,7 +581,7 @@ class SetView(QWidget):
             self._say(texts.LISTEN_PLAYING.format(one=one.name, other=other.name) + ('' if clip.matched else texts.LISTEN_LOOSE))
             self._show_listening()
         self._say(texts.LISTEN_PREPARING)
-        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, rate=good_rate(), cancel=job.token),
+        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, how, rate=good_rate(), cancel=job.token),
                              on_done=done, on_failed=lambda message: failed.append(str(message)), ask_before_close=False)
 
     def _clip_ended(self):
@@ -581,8 +601,21 @@ class SetView(QWidget):
 
     # ----- playing -----
     def play(self, begin: int = 0):
-        """The set in the Player, in this order, from song number ``begin`` on."""
-        songs = self.set.songs[begin or 0:]
+        """The set as one mix, from song number ``begin`` on (``live/``)."""
+        if self.busy or not len(self.set):
+            return
+        self.clip.stop()
+        gone = {one.id for one in self.set.songs if not one.path.exists()}
+        self.set.know({one.id: {'missing': one.id in gone} for one in self.set.songs if one.missing != (one.id in gone)})
+        words = missing_note([one.path for one in self.set.songs if one.id in gone])
+        if self.set.aside:
+            words += texts.SET_LEFT_OUT.format(count=len(self.set.aside))
+        self.refresh(words.strip())
+        self.player.play(self.set.songs, begin or 0)
+
+    def play_in_player(self):
+        """The set in the Player, in this order, one song after the other."""
+        songs = self.set.songs
         if self.busy or not songs:
             return
         self.clip.stop()
@@ -593,6 +626,42 @@ class SetView(QWidget):
         if self.set.aside:
             words += texts.SET_LEFT_OUT.format(count=len(self.set.aside))
         self.refresh(words)
+
+    def _show_playing(self, path: str, _running: bool = True):
+        """The song that is heard is marked in the set: the set player's, else the one in the Player, whoever started it."""
+        if self.player.active:
+            path = str(self.player.song.path) if self.player.song is not None else ''
+        self.table.set_playing(path)
+        self.line.set_playing(next((one.id for one in self.set.songs if self.table.is_playing(one)), None))
+
+    def _player_changed(self):
+        """Another song, another state."""
+        self._show_playing(*self.ctx.bus.playing_now)
+        if self.player.active != self.beside.playing:
+            with motion.blend(self):
+                self.beside.open(self.player.active)
+            self._set_enabled()
+
+    def set_how(self, number: int, kind: str):
+        """How this song goes into the next one."""
+        if not self.busy and self.set.set_how(number, kind):
+            self.refresh('')
+            self.player.plan_again()
+
+    def _ask_how(self, number: int, at):
+        """The menu at the end of a link."""
+        song = self.set.songs[number]
+        menu, now = QMenu(self), self.set.how(*self.set.songs[number:number + 2])
+        self._add_hows(menu, song, now)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.popup(at)
+
+    def _add_hows(self, menu: QMenu, song, now: str):
+        for kind, words in texts.MIX_KINDS.items():
+            action = menu.addAction(f'{words}\t{texts.MIX_TIPS[kind]}')
+            action.setCheckable(True)
+            action.setChecked(kind == now)
+            action.triggered.connect(lambda _=False, kind=kind: self.set_how(song.id, kind))
 
     def play_here(self):
         place = self.set.place(self.table.current_id() or 0)
@@ -616,6 +685,7 @@ class SetView(QWidget):
             with motion.blend(self):
                 self.song.setVisible(False)
                 self.panel.setVisible(True)
+                self.beside.fit()
                 self._fill_swap(number)
         else:
             self._fill_swap(number)
@@ -627,6 +697,7 @@ class SetView(QWidget):
         with motion.blend(self):
             self.panel.setVisible(False)
             self.song.setVisible(True)
+            self.beside.fit()
             self._show_song()
         self.table.setFocus()
 
@@ -667,7 +738,10 @@ class SetView(QWidget):
     def refresh(self, words: str | None = None):
         """Show the set as it is now; ``words``: what just happened, for the line at the bottom (None: leave it)."""
         changes = self.set.changes()
-        self.table.show_set(self.set.songs, self.set.aside, changes)
+        self.table.show_set(self.set.songs, self.set.aside, changes, [self.set.how(*pair) for pair in zip(self.set.songs, self.set.songs[1:])])
+        self.player.show_set(self.set.songs)
+        if not len(self.set) and self.player.active:        # its page would be out of sight
+            self.player.stop()
         counts = {fit: sum(change.fit == fit for change in changes) for fit in (setorder.GOOD, setorder.POSSIBLE, setorder.HARD, setorder.UNKNOWN)}
         parts = [texts.SET_SONGS.format(count=len(self.set))]
         if self.set.seconds():
@@ -681,6 +755,7 @@ class SetView(QWidget):
         self.summary.setVisible(bool(self.set.everything()))
         self._show_hint(counts, len(changes))
         self.line.show_set(self.set.songs)
+        self.line.set_playing(next((one.id for one in self.set.songs if self.table.is_playing(one)), None))
         self._show_line()
         aside = self.set.aside
         self.song.show_aside(bool(aside))
@@ -793,7 +868,7 @@ class SetView(QWidget):
         self.pin_button.setEnabled(free and bool(placed))
         self.swap_button.setEnabled(free and len(placed) == 1 and len(self.set) > 1)
         self.out_button.setEnabled(free and bool(ids))
-        self.play_button.setEnabled(free and bool(len(self.set)))
+        self.play_button.setEnabled(free and bool(len(self.set)) and not self.player.active)      # (its own keys are in sight then)
         self.save_button.setEnabled(free and bool(len(self.set)))
         self.saved_button.setEnabled(free)
         self.add_button.setEnabled(free)
@@ -828,6 +903,8 @@ class SetView(QWidget):
             place = self.set.place(song.id)
             line(texts.SET_PLAY_HERE, lambda: self.play(place), on=place is not None)
             line(texts.LISTEN_MENU, lambda: self.listen(place), LISTEN_KEYS, place is not None and place + 1 < len(self.set))
+            if place is not None and place + 1 < len(self.set):
+                self._add_hows(menu.addMenu(texts.MIX_NAME), song, self.set.how(*self.set.songs[place:place + 2]))
             menu.addSeparator()
             line(texts.SET_UNPIN if song.pinned else texts.SET_PIN, self.pin, PIN_KEYS, place is not None)
             line(texts.SET_SWAP, self.swap, SWAP_KEYS, self.swap_button.isEnabled())

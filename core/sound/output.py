@@ -49,7 +49,7 @@ from core import startlog
 from core.errors import MultitoolError
 
 from . import stream, texts
-from .eq_presets import BANDS, PRESETS
+from .bands import BANDS, PRESETS
 
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
 TICK_MS = 5                     # how often the sound thread tops the sink up (only while there is something to do)
@@ -986,9 +986,9 @@ class AudioOutput(QObject):
     note = Signal(str, bool)             # a note for the owner that stops nothing, and whether it warns (chosen output)
     _shutdown = Signal()
 
-    def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True):
+    def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True, buffer_ms: int = BUFFER_MS):
         super().__init__(parent)
-        self._feeder = Feeder(None, decoder=decoder, log=log)
+        self._feeder = Feeder(None, decoder=decoder, log=log, buffer_ms=buffer_ms)
         self._eq_thread = None
         self._feeder.filters_loading = lambda: self._eq_thread is not None and self._eq_thread.is_alive()
         if preload_eq:

@@ -612,7 +612,7 @@ else is shown as it stands. They are not results: Copy, CSV and the mix bar do n
 result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title and length come from the songs
 (`tagging.playlist_lines`), else the file name.
 
-**The DJ set (v.8.26.0, saving and listening v.8.27.0): `setorder.py`, `setlist.py`, `setstore.py`, `setsave.py`, `transition.py` (no Qt), `setview.py`,
+**The DJ set (v.8.26.0, saving and listening v.8.27.0, its own player v.8.44.0): `live/`, `setorder.py`, `setlist.py`, `setstore.py`, `setsave.py`, `transition.py` (no Qt), `setview.py`,
 `setrows.py`, `energyline.py`, `songpanel.py`, `swappanel.py`, `emptyset.py`, `savewindow.py`.** The page is a
 `QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting. Since v.8.42.0 the
 set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `show_under(key)`, `shown_under()`, the signal `under_shown`.
@@ -642,7 +642,9 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
   does it (`_do_hint`).
 - **The panel for a song** (`SongPanel`) holds `SetView`'s own keys and shows only those that fit what is selected. **The energy** (`EnergyLine`) shows when
   two songs have one and the page is at least `LINE_FROM` px high. Without a set `EmptySet` stands in its place (`SetView.front`).
-- **Play** goes through `Bus.play_in_order` → the Player's `play_set`: exactly this order, also with shuffle on, in place of the set sent before.
+- **Play** opens the set's own player (below). *Play in the Player* (the menu behind the name) goes through `Bus.play_in_order` → the Player's `play_set`:
+  exactly this order, also with shuffle on, in place of the set sent before.
+- **What is heard is marked** (`SetRows.set_playing`, `EnergyLine.set_playing`): the set player's song, else the Player's (`Bus.playing`).
 - **Energy (v.8.27.0):** `dsp.estimate_energy`, 1 to 10: half how loud the loud parts are, 0.3 how much starts per second, 0.2 how bright it is. Our own
   measure, there is no standard. It is part of an analysis; songs remembered from before get only their energy (`memory.fill_energy`), so
   `ANALYSIS_VERSION` stayed. `setorder.SHAPES`: *tempo*, *rising*, *peak* (three quarters in, `PEAK_AT`); the last two put a price on being away
@@ -654,9 +656,30 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
   folder in the order it was written. The order is in the file names because not every program reads playlists; the playlist names only
   files, no folders. A song that fails is left out and named; Cancel or a full drive leaves nothing. Kinds of files outside `PLAYER_FILES` can become
   MP3s with 320 kbps.
-- **Listen (`transition.py`, `core/clip.py`):** the last 9 s of a song, 8 s of both, 9 s of the next. The next song is brought to the first one's
-  tempo (`atempo`) when they are within 12 %, and shifted by less than four beats to where their onsets agree best (`beat_shift`). Played by a sink of
-  its own on the Player's output with its volume, after `Bus.hush` paused the Player.
+- **Listen (`transition.py`, `core/clip.py`):** `transition.make` runs the set player's own mixer over one change (8 s before, the mix, 8 s after), as fast as
+  FFmpeg gives the songs. Played by a sink of its own on the Player's output with its volume, after `Bus.hush` paused whatever plays.
+
+**The set's player (v.8.44.0, `live/`):** plays a set as one mix. Nothing of it but `knobs.py`, `knob.py`, `wave.py`, `column.py`, `panel.py` and `deck.py` is imported
+before the first Play: the rest needs numpy and scipy.
+- **`heard.py` listens to a whole song once** (0.2 s for four minutes): its shape, where it begins, ends and stops being loud (`full_to`), its loudness, and 48 s of
+  each end. `find_beat` describes the bar that repeats best as a Fourier series per band (low, middle, high onsets of `dsp.onset_curves`), which gives the beat's exact
+  length. `Beat.first` says where the beats are, from kick and snare; `one` which of them is the "one", counted from the song's first sound. Laying two songs over
+  each other and taking the best fit slipped by half a beat in 1 of 10 pairs of real songs; so that fit only chooses which beat of the bar goes with which
+  (`shift_between`). Measured: 98 % of dice-rolled drum songs within 35 ms (`tests/patterns.py`), and in 13 real songs the beat at the end is the one from the beginning.
+- **`plan.py` decides one change** (`Mix`): kind, where in both songs, how long, the next song's speed and its way back (`GLIDE_BEATS`). A mix ends where the song stops
+  being loud. "Mix now" is the same with a place (`now`).
+- **`stretch.py` changes a song's speed, not its pitch.** FFmpeg's `atempo` drifts 10 ms at one speed and 80 ms while it changes; `rubberband` is not in every build.
+  This one counts the place in the song and jumps to a like-sounding spot nearby when it is 11 ms off ("WSOLA"); at its own speed it touches nothing. On 6 real songs its
+  sound stayed closer to the original than `atempo`'s and `rubberband`'s in 11 of 12 tries.
+- **`mixer.py` (`MixStream`)** looks like a `Decoder` to the sound engine, so `core/sound/output.py` plays a set like one endless song. In it: two songs at most, the
+  crossfade, the basses' change-over (`_Bass`, 180 Hz), a trim per song (`plan.trim_db`), then `Tone` and the limiter. A next song that is not there in time comes a bar later;
+  one that cannot be played is left out. `where(seconds)` says what is heard. It costs at most 15 % of the time there is.
+- **`tone.py`**: three bands (Linkwitz-Riley at 200 and 2500 Hz: together they are the song again) and the filter. All knobs in the middle: the sound passes untouched.
+- **`deck.py` (`SetPlayer`, Qt)** keeps one song ahead (listened to and planned on a thread), follows what is heard ten times a second, and goes on when the set changes
+  under it. A new place or song is a new `MixStream` from `_cue`, started by the engine's `seek`, which merges many in a row.
+- **How a change is made** is kept with the song that goes out, for that next song only (`SetSong.into`, `SetList.how`), and is a step of Undo.
+- **`column.py`** gives the player and the song's panel their room: in a low window the player leaves out what comes next, then the song's panel goes.
+- To judge it by ear: `design/ear-check/` (not in git) can hold a page with real mixes.
 
 **The tour of DJ sets (v.8.41.0, `tour.py`, `tour_example.py`):** 15 steps on an example: a second `AnalyzerTab`, put over the person's page in its
 `QStackedLayout` and deleted afterwards. The person's page stays behind it and goes on working, so nothing has to be put back and it can run
@@ -673,6 +696,8 @@ go back with Show all. Play, Remove, Copy and CSV use only what is shown and say
 a new analysis and removed songs; adding songs, Clear or removing the chosen song shows everything again.
 
 ### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6)
+
+The engine (`stream.py`, `output.py`, `eq.py`, `limiter.py`, `bands.py`) is in `core/sound` since v.8.44.0: the DJ sets' player uses it too.
 
 Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
 Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decided: after
@@ -699,7 +724,7 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   with the song that just played. `upcoming()` (v.8.10.0) names the song `song_ended()` would go to, without going there; the
   next shuffled round is made then and kept (`_next_round`), so the answer holds. A `random.Random` can be passed in (tests).
 
-**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
+**`eq_presets.py`** (plain data, no numpy/scipy; the bands and ready-made gains themselves: `core/sound/bands.py`): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
 
 **`eq.py`** (numpy; scipy only once a band is in use; no Qt, no files; phase 4, used by playback since phase 5):
 - `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"

@@ -58,8 +58,26 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 - **Find a better song…** shows songs that fit better in the place of the selected one.
 - **Unsure BPM:** the song shows both speeds. Click the right one, then Order again. It counts only in this set.
 - **Not placed:** songs without a BPM or key stand at the end of the list. Drag one into the set to use it anyway.
-- **Play the set** plays it in the Player in this order, also with shuffle on. Double-click a song to begin there.
-- **Listen** (or the sign between two songs) plays just that change: the end of the first song, both together with the beats matched, then the beginning of the next. It is a listening help, not a finished mix.
+- **Play the set** plays it as one mix, in the player that opens at the bottom right. Double-click a song to begin there. **Play in the Player**, in the menu behind the set's name, plays the songs one after the other instead.
+- **Listen** (or the sign between two songs) plays just that change, exactly as it will be in the set.
+
+**The set's player** goes from song to song on the beat. The next song comes in at the speed of the one that ends (its pitch stays) and then glides to its own speed.
+
+| Change | What happens |
+|---|---|
+| **Auto** | The app chooses: a blend for Good and Possible, a fade where the keys clash, a cut where the speeds are too far apart |
+| **Blend** | 16 or 32 beats together; the basses change over in the middle |
+| **Fade** | 8 beats, or 4 seconds where one of the songs has no clear beat |
+| **Cut** | Straight over, on the beat |
+
+- Choose it at the end of the line between two songs, or in the player for the next change.
+- **Mix now** goes into the next song at the next bar; the **Next** key goes at once.
+- **Low, Mid, High:** drag up or down (Shift: finer). All the way down takes that part of the sound away. **Filter:** down leaves only the low sounds, up only the high ones. Double-click: back to the middle.
+- Click the shape of the song to go to that place. The lighter part at its end is where the next song comes in.
+- Starting the Player pauses the set, and the other way round.
+
+**More on this page:**
+
 - **Order:** slow to fast, energy that rises, or a peak near the end. The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
 - **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
 - **Saved sets** opens one again. The set's name stands over the page; the arrow behind it has **Rename…** and the rest.
@@ -109,6 +127,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player). In Settings: find a setting |
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
 | Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Find a better song… / Order again / Listen (DJ sets) |
+| Ctrl+K / Ctrl+Enter | Play or pause the set / Mix now (DJ sets) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
 | Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |
 | Ctrl+J (Mac: ⌘J) | Show or hide Activity |

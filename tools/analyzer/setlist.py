@@ -29,6 +29,7 @@ class SetSong:
     decided: bool = False           # its unsure BPM was looked at
     pinned: bool = False            # "Order again" leaves it at its place
     missing: bool = False           # its file was not there when it was last looked for
+    into: tuple[str, str] = ('', '')        # (how it goes into the next song: ``live.plan.KINDS``, the path of that song)
     why: str = ''                   # not analyzed yet ('not_done') or not readable ('failed')
     id: int = 0
 
@@ -126,8 +127,8 @@ class SetList:
 
     @property
     def last_change(self) -> str:
-        """What Undo takes back ('' for nothing): 'new', 'order', 'move', 'pin', 'out', 'swap', 'speed', 'add', 'clear' or
-        'name'."""
+        """What Undo takes back ('' for nothing): 'new', 'order', 'move', 'pin', 'out', 'swap', 'speed', 'add', 'clear', 'name'
+        or 'mix'."""
         return self._undos[-1][0] if self._undos else ''
 
     def undo(self) -> str:
@@ -208,6 +209,17 @@ class SetList:
             return False
         times = min((0.5, 1, 2), key=lambda times: abs(one.found.bpm * times - bpm))
         return self._replace('speed', [number], times=times, decided=True)
+
+    def how(self, one: SetSong, other: SetSong) -> str:
+        """How ``one`` goes into ``other`` ('': the app chooses). What was chosen counts only for these two."""
+        return one.into[0] if one.into[1] == str(other.path) else ''
+
+    def set_how(self, number: int, kind: str) -> bool:
+        """How this song goes into the one after it."""
+        place = self.place(number)
+        if place is None or place + 1 >= len(self.songs) or self.how(*self.songs[place:place + 2]) == kind:
+            return False
+        return self._replace('mix', [number], into=(kind, str(self.songs[place + 1].path)) if kind else ('', ''))
 
     def swap(self, number: int, other: SetSong) -> bool:
         """``other`` takes this song's place. In the set already: the two change places; else this one goes out."""

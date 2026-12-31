@@ -16,6 +16,7 @@ from pathlib import Path
 from core import settings
 
 from . import memory, setlist
+from .live.knobs import KINDS
 from .logic import Result
 
 FILE_NAME = 'dj-sets.json'
@@ -44,6 +45,8 @@ def _record(song: setlist.SetSong, copy: Path | None = None) -> dict:
         record['seconds'] = round(float(song.seconds), 1)
     if song.times != 1:
         record['times'] = song.times
+    if song.into[0]:
+        record['into'] = list(song.into)
     if copy is not None:
         record['copy'] = copy.name
     return record
@@ -61,10 +64,11 @@ def _song(record, folder: Path | None = None) -> setlist.SetSong | None:
             path = folder / copy
         texts = {name: value for name in _TEXTS if isinstance(value := record.get(name, ''), str)}
         times = record.get('times', 1)
-        seconds = record.get('seconds')
+        seconds, into = record.get('seconds'), record.get('into')
+        known = isinstance(into, list) and len(into) == 2 and into[0] in KINDS[1:] and isinstance(into[1], str)
         return setlist.song(path, Result(path, **found), **texts, **{name: record.get(name) is True for name in _CHOICES},
                             seconds=float(seconds) if isinstance(seconds, (int, float)) else None,
-                            times=times if times in (0.5, 1, 2) else 1)
+                            times=times if times in (0.5, 1, 2) else 1, into=tuple(into) if known else ('', ''))
     except (AttributeError, KeyError, TypeError, ValueError):
         return None
 

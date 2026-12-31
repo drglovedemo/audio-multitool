@@ -1,6 +1,7 @@
 """DJ sets, the smaller page under BPM & Key (setview.py): made from the page's songs, changed by mouse and keyboard, played."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -261,9 +262,9 @@ def test_the_menu_behind_the_name(view, tab):
         menu = QMenu(view)
         tab.heading_menu(menu)
         return {line.text(): line.isEnabled() for line in menu.actions() if line.text()}
-    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: True, texts.SET_CLEAR: True, texts.SAVE_SET: True, texts.SAVED_NONE: False}
+    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: True, texts.SET_CLEAR: True, texts.SAVE_SET: True, texts.SET_TO_PLAYER: True, texts.SAVED_NONE: False}
     view.new_set()
-    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: False, texts.SET_CLEAR: False, texts.SAVE_SET: False, texts.SAVED_NONE: False}
+    assert lines() == {texts.SET_RENAME: True, texts.SET_NEW: False, texts.SET_CLEAR: False, texts.SAVE_SET: False, texts.SET_TO_PLAYER: False, texts.SAVED_NONE: False}
 
 
 def test_a_set_from_an_older_version_gets_the_better_results(qtbot, view, tab, monkeypatch):
@@ -514,26 +515,29 @@ def test_the_energy_is_a_line_and_a_click_goes_to_the_song(view, tab):
 
 # ----- playing -----
 
-def test_the_set_plays_in_its_order(view, tab):
+def test_the_set_plays_in_its_order(view, tab, monkeypatch):
     got = []
-    tab.ctx.bus.play_set.connect(got.append)
+    monkeypatch.setattr(view.player, 'play', lambda songs, begin=0: got.append([one.path.stem for one in songs[begin:]]))
     view.move([view.set.songs[4].id], 0)
     view.play_button.click()
-    assert [Path(path).stem for path in got[0]] == list('eabcd')
+    assert got[0] == list('eabcd')
     for click in (QTest.mouseClick, QTest.mouseDClick):                         # as a mouse does it: a click, then the double one
         click(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, middle(view, 'c'))
-    assert [Path(path).stem for path in got[1]] == list('cd')
+    assert got[1] == list('cd')
     pick(view, 'b')
     QTest.keyClick(view.table, Qt.Key.Key_Return)
-    assert [Path(path).stem for path in got[2]] == list('bcd')
+    assert got[2] == list('bcd')
 
 
-def test_a_file_that_is_gone_is_said_and_marked(view, tab):
+def test_a_file_that_is_gone_is_said_and_marked(view, tab, monkeypatch):
     view.set.songs[1].path.rename(view.set.songs[1].path.with_name('moved.wav'))
     got = []
-    tab.ctx.bus.play_set.connect(got.append)
+    monkeypatch.setattr(view.player, '_go', lambda song, play=False: got.append(song))
     view.play_button.click()
-    assert [Path(path).stem for path in got[0]] == list('acde')
+    assert got == [view.set.songs[0]]
+    view.player.current = view.set.songs[0].id
+    assert view.player.following is view.set.songs[2]                           # and it is passed over
+    view.player.current = None
     assert view.set.songs[1].missing and 'b.wav' in view.status.text()
 
 
@@ -685,7 +689,7 @@ def heard(view, monkeypatch):
     from tools.analyzer import setview, transition
     played = []
     monkeypatch.setattr(setview, 'good_rate', lambda: 44100)
-    monkeypatch.setattr(transition, 'make', lambda one, other, **_k: transition.Clip(f'{one.name}>{other.name}'.encode(), 44100, 60, True))
+    monkeypatch.setattr(transition, 'make', lambda one, other, how='', **_k: transition.Clip(f'{one.name}>{other.name}'.encode(), 44100, 60, True))
     monkeypatch.setattr(view.clip, '_open', lambda samples, rate: played.append(samples.decode()) or (Silent(), Silent()))
     return played
 
@@ -735,6 +739,44 @@ def test_what_is_put_right_in_the_list_counts_in_the_set(view, tab):
     other.result = found(other.path, 122.1, '3A')                               # … stays when the song is analyzed again
     tab._tell_set([other.id])
     assert view.set.songs[2].result.bpm == pytest.approx(244.2)
+
+
+def test_the_song_in_the_player_is_marked(view, tab):
+    playing = tab.ctx.bus.say_playing
+    rows = [view.table.topLevelItem(n) for n in range(5)]
+
+    def marked():
+        return [n for n, row in enumerate(rows) if row.text(0).startswith(texts.SET_PLAYING)]
+    assert marked() == [] and view.line.playing is None
+    playing(str(view.set.songs[1].path), True)
+    assert marked() == [1] and view.line.playing == view.set.songs[1].id
+    playing(str(view.set.songs[1].path), False)                                 # paused: it is still the one
+    playing(str(view.set.songs[2].path).upper() if os.name == 'nt' else str(view.set.songs[2].path), True)
+    assert marked() == [2]
+    playing(str(view.set.songs[2].path), True)
+    view.move([view.set.songs[2].id], 0)                                        # the mark goes with the song
+    rows = [view.table.topLevelItem(n) for n in range(5)]
+    assert marked() == [0]
+    playing('C:/other/song.mp3', True)
+    assert marked() == [] and view.line.playing is None
+    playing('', False)
+
+
+def test_the_list_goes_along_with_the_music_but_not_away_from_somebody(view, tab):
+    songs = [setlist.song(f's{n}', found(f's{n}', 120, '8A'), title=f'Song {n}') for n in range(60)]
+    view.set.start(songs, list(range(60)))
+    view.refresh()
+    table = view.table
+
+    def seen(number):
+        return table.viewport().rect().contains(table.card(table.topLevelItem(number)).center())
+    table.set_playing('s20')
+    assert seen(20)
+    table.set_playing('s40')
+    assert seen(40)
+    table.verticalScrollBar().setValue(0)                                       # somebody looks at the beginning
+    table.set_playing('s41')
+    assert seen(0) and not seen(41)
 
 
 def test_one_change_is_said_in_the_singular(fill, qtbot):

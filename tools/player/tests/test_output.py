@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 
 from conftest import make_tone
-from tools.player import eq_presets, output, stream, texts
-from tools.player.output import Feeder
+from core.sound import output, stream, texts
+from tools.player import eq_presets
+from core.sound.output import Feeder
 
 STEP = 0.005
 
@@ -1213,7 +1214,7 @@ def test_the_sound_thread_sleeps_when_idle_and_commands_still_arrive(qtbot, fake
 @pytest.fixture
 def filters(monkeypatch):
     """scipy's filters as the test says: ``ready`` or not, and whether loading them on the sound thread is allowed."""
-    from tools.player import eq
+    from core.sound import eq
     state = {'ready': False, 'loaded_here': 0, 'missing': False}
     real = eq.load_filters
 
