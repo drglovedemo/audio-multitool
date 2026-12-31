@@ -80,6 +80,7 @@ class RowSize(QWidget):
         table.end_slide()                       # pictures of the rows as they were (core/rowfold.py, core/rowshift.py)
         table.end_shift()
         table.itemDelegate().cover = self.tab.titles.cover = side
+        self.tab.columns.fit()
         table.doItemsLayout()
         if top.isValid():
             table.scrollTo(table.model().index(top.row(), 0, top.parent()), QAbstractItemView.ScrollHint.PositionAtTop)

@@ -248,15 +248,29 @@ def test_the_line_above_the_list(tab):    # noqa: F811
     assert tab.list_head.times.text() == ''
 
 
-def test_the_times_give_way_in_a_narrow_window(tab, qtbot):    # noqa: F811
+def test_the_times_stand_under_the_list_and_a_message_goes_first(tab, qtbot):    # noqa: F811
+    tab.play_track(item(tab, 'a').payload)
+    times, foot = tab.list_head.times, tab.foot_row
+    tab._say('')
+    qtbot.wait(20)
+    assert foot.isAncestorOf(times) and times.geometry().right() == foot.rect().right() and times.text().endswith('left')
+    assert foot.y() > tab.table.geometry().bottom()
+    tab._say('x' * 400)
+    qtbot.wait(20)
+    assert tab.status.width() >= foot.width() // 2 - 2 and times.geometry().right() == foot.rect().right()
+    tab.set_big_view(True)
+    assert not times.isVisible()
+    tab.set_big_view(False)
+    assert times.isVisible()
+
+
+def test_the_line_above_fits_a_narrow_window(tab, qtbot):    # noqa: F811
     tab.play_track(item(tab, 'a').payload)
     head = tab.list_head
     for width in (1000, 700, 560, 420, 300):
         head.setFixedWidth(width)
         qtbot.wait(5)
-        assert head.finder.width() >= 200
-        assert not head.times.isVisible() or head.times.width() >= head.times.sizeHint().width()
-    assert not head.times.isVisible()
+        assert head.finder.width() >= 200 and head.finder.geometry().right() < head.tall_button.x()
 
 
 def test_a_search_in_a_small_window_has_the_line_to_itself(tab, qtbot):    # noqa: F811
@@ -265,10 +279,10 @@ def test_a_search_in_a_small_window_has_the_line_to_itself(tab, qtbot):    # noq
     head.setFixedWidth(600)
     tab.finder.box.setText('x')                 # (the playing song is not found: the button to it would come)
     qtbot.wait(20)
-    assert head.finder.width() == 600 and not any(w.isVisible() for w in (head.go_button, head.times))
+    assert head.finder.width() == 600 and not any(w.isVisible() for w in (head.go_button, head.tall_button))
     tab.finder.clear()
     qtbot.wait(20)
-    assert head.finder.width() == 240 and head.times.isVisible()
+    assert head.finder.width() == 240 and head.tall_button.isVisible()
 
 
 # --- following the playing song --------------------------------------------------------------------

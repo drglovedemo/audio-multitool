@@ -2,14 +2,14 @@
 (``tools/player/visualizer.py``, the real sound) and the preview in Settings (``app/visualizer_settings.py``).
 
 Stored in the section ``player`` of settings.json: ``visualizer`` (on or off, as before), ``visualizer_shape``, ``visualizer_colour``,
-``visualizer_size``, ``visualizer_speed``, ``visualizer_colours`` (two "#rrggbb": the one colour is the first). Anything unknown is the usual
+``visualizer_size``, ``visualizer_speed``, ``visualizer_low`` (v.8.39.0), ``visualizer_colours`` (two "#rrggbb": the one colour is the first). Anything unknown is the usual
 choice, and the usual look is exactly that of v.8.35.0.
 """
 from __future__ import annotations
 
 from typing import NamedTuple
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -28,6 +28,7 @@ MEASURES = {                                    # px from one to the next, and h
 MOVES = {CALM: (0.28, 0.08, 0.06), NORMAL: (0.65, 0.20, 0.10), LIVELY: (0.90, 0.40, 0.18)}   # share of the way: up, down, down when paused
 LINE = 2                        # px: the still line
 TALLEST, SHORTEST = 0.92, 0.12  # of the height: the first bar's most, the last one's
+LOW, LOWEST, RISE = 0.5, 0.5, 0.3   # low beside the cover: the most anywhere, how much of it the first has, and where it is reached
 # how opaque the first is, how much of that goes until the last, how it goes, and what is always left
 QUIET, STRONG, GRADIENT = (0.55, 1.1, 0.05), (0.85, 0.8, 0.08), (0.50, 1.0, 0.45)
 
@@ -38,6 +39,7 @@ class Look(NamedTuple):
     size: str = NORMAL
     speed: str = NORMAL
     own: tuple[str, str] = OWN_COLOURS
+    low: bool = False           # no higher beside the cover than further out
 
     @property
     def step(self) -> int:
@@ -56,7 +58,7 @@ def look_of(section: dict) -> Look:
     if not (isinstance(own, (list, tuple)) and len(own) == 2 and all(isinstance(c, str) and QColor(c).isValid() for c in own)):
         own = OWN_COLOURS
     return Look(one('visualizer_shape', SHAPES, BARS), one('visualizer_colour', COLOURS, SKIN), one('visualizer_size', SIZES, NORMAL),
-                one('visualizer_speed', SPEEDS, NORMAL), (own[0], own[1]))
+                one('visualizer_speed', SPEEDS, NORMAL), (own[0], own[1]), section.get('visualizer_low') is True)
 
 
 class Paint(NamedTuple):
@@ -103,6 +105,18 @@ def _three(colours: list) -> tuple:
     return tuple(tuple(colour) for colour in colours[:3])
 
 
+def resampled(levels, count: int) -> list[float]:
+    """The same sound for another number of bars."""
+    if len(levels) in (0, count) or count < 2:
+        return list(levels)
+    found, last = [], len(levels) - 1
+    for number in range(count):
+        place = number / (count - 1) * last
+        first = min(int(place), max(0, last - 1))
+        found.append(float(levels[first] + (levels[min(last, first + 1)] - levels[first]) * (place - first)))
+    return found
+
+
 class Side(QWidget):
     """The visualizer on one side of the cover. ``towards``: -1 it spreads to the left, 1 to the right."""
 
@@ -111,6 +125,8 @@ class Side(QWidget):
         self.towards, self.look = towards, look
         self.paint = paint_for(look)
         self.levels = ()
+        self.away = False                       # on its way with the cover (coverflight.py): not drawn here
+        self._other: QSizeF | None = None       # the size it is drawn in there
         self._made: tuple = (None, None)        # what the colours were worked out for, and they
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -118,7 +134,10 @@ class Side(QWidget):
 
     @property
     def count(self) -> int:
-        return self.width() // self.look.step
+        return int(self._size().width()) // self.look.step
+
+    def _size(self) -> QSizeF:
+        return self._other if self._other is not None else QSizeF(self.size())
 
     def show_levels(self, levels):
         self.levels = levels
@@ -136,31 +155,51 @@ class Side(QWidget):
 
     def heights(self) -> list[float]:
         """px, from the cover outwards: lower towards the edge, never less than the still line."""
-        tall, count, levels = self.height(), self.count, self.levels
-        return [max(LINE, (float(levels[number]) if number < len(levels) else 0.0) * tall
-                    * (SHORTEST + (TALLEST - SHORTEST) * (1 - number / count) ** 0.9)) for number in range(count)]
+        tall, count = self._size().height(), self.count
+        levels = self.levels if self._other is None else resampled(self.levels, count)
+        return [max(LINE, (float(levels[number]) if number < len(levels) else 0.0) * tall * self._most(number / count))
+                for number in range(count)]
+
+    def _most(self, place: float) -> float:
+        """How high it may get here (0: beside the cover, 1: the edge), of the whole height."""
+        most = SHORTEST + (TALLEST - SHORTEST) * (1 - place) ** 0.9
+        if self.look.low:
+            most = min(most, LOW) * (LOWEST + (1 - LOWEST) * min(1.0, place / RISE))
+        return most
 
     def paintEvent(self, _event):       # noqa: N802 (Qt's name)
+        if not self.away:
+            self._draw(QPainter(self))
+
+    def paint_at(self, painter: QPainter, place: QRectF):
+        """The same picture elsewhere and in another size."""
+        painter.save()
+        painter.translate(place.topLeft())
+        self._other = place.size()
+        self._draw(painter)
+        self._other = None
+        painter.restore()
+
+    def _draw(self, painter: QPainter):
         if self.count < 2:
             return
-        painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         {BARS: self._bars, WAVE: self._wave, DOTS: self._dots}[self.look.shape](painter, self.heights())
 
     def _left(self, number: int) -> float:
         step, wide = self.look.step, self.look.wide
-        return number * step if self.towards > 0 else self.width() - number * step - wide
+        return number * step if self.towards > 0 else self._size().width() - number * step - wide
 
     def _bars(self, painter, heights):
-        middle, wide = self.height() / 2, self.look.wide
+        middle, wide = self._size().height() / 2, self.look.wide
         for number, (colour, height) in enumerate(zip(self.colours(), heights)):
             painter.setBrush(colour)
             round_ = min(wide, height) / 2
             painter.drawRoundedRect(QRectF(self._left(number), middle - height / 2, wide, height), round_, round_)
 
     def _dots(self, painter, heights):
-        middle, wide = self.height() / 2, self.look.wide
+        middle, wide = self._size().height() / 2, self.look.wide
         apart = self.look.step                      # as far up and down as sideways
         for number, (colour, height) in enumerate(zip(self.colours(), heights)):
             x, more = self._left(number) + wide / 2, int(height / 2 / apart + 0.35)
@@ -169,11 +208,11 @@ class Side(QWidget):
 
     def _wave(self, painter, heights):
         """One smooth shape: the middles between two places are joined, each place bends the line towards itself."""
-        count, middle = len(heights), self.height() / 2
+        count, middle = len(heights), self._size().height() / 2
         smooth = [(heights[max(0, n - 1)] + 2 * heights[n] + heights[min(count - 1, n + 1)]) / 8 for n in range(count)]
-        start = 0.0 if self.towards > 0 else float(self.width())
+        start = 0.0 if self.towards > 0 else float(self._size().width())
         across = [start + self.towards * number * self.look.step for number in range(count)]
-        end = start + self.towards * self.width()
+        end = start + self.towards * self._size().width()
         path = QPainterPath(QPointF(start, middle - smooth[0]))
         self._edge(path, across, smooth, middle, -1)
         path.quadTo(across[-1], middle - smooth[-1], end, middle)

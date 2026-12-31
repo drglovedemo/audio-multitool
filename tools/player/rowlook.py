@@ -13,8 +13,6 @@ from core import theme
 from core.foldertree import FolderTree, GroupItem, SongItem
 from core.widgets import RowDelegate
 
-from . import logic
-
 TINT = 0.10                     # how far the playing row's ground goes from the list's towards the "playing" colour:
                                 # always lighter than a selected row
 LINE = 0.65                     # how far the line between rows goes from the ground towards the palette's line
@@ -27,11 +25,12 @@ def row_height(side: int) -> int:
 
 
 def text_growth(side: int | None) -> float:
-    """How much bigger the letters are beside covers of this size: from the roomy one on, a little. Pixel letters never: they are
-    only sharp at their own size."""
-    if side is None or side <= theme.ROOMY_COVER or theme.skin().text_step:
+    """How much bigger the letters are beside covers of this size: from the roomy one on as much as the row (v.8.39.0: hardly at
+    all before). Pixel letters only in whole steps: between them they are not sharp."""
+    if side is None or side <= theme.ROOMY_COVER:
         return 1
-    return 1 + theme.LIST_TEXT_GROWS * (side - theme.ROOMY_COVER) / (logic.ROW_COVER_MOST - theme.ROOMY_COVER)
+    grown = row_height(side) / theme.ROOMY_ROW
+    return int(grown) if theme.skin().text_step else grown
 
 
 def playing_ground() -> str:

@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPat
 from PySide6.QtWidgets import QAbstractButton, QColorDialog, QComboBox, QSizePolicy, QSpinBox, QWidget
 
 from core import covercolours, motion, theme, visuals
-from core.widgets import SettingRow, keep_until_closed, label, tab_focus
+from core.widgets import SettingRow, Switch, keep_until_closed, label, tab_focus
 
 from . import texts
 
@@ -174,7 +174,7 @@ class Swatch(QAbstractButton):
 
 
 class VisualizerSettings:
-    """The four rows (``rows``), written to the section ``player`` at once."""
+    """The five rows (``rows``), written to the section ``player`` at once."""
 
     def __init__(self, settings):
         self.settings = settings
@@ -182,6 +182,8 @@ class VisualizerSettings:
         self.colour = self._box(texts.VISUALIZER_COLOUR, texts.VISUALIZER_COLOURS)
         self.size = self._box(texts.VISUALIZER_SIZE, texts.VISUALIZER_SIZES)
         self.speed = self._box(texts.VISUALIZER_SPEED, texts.VISUALIZER_SPEEDS)
+        self.low = Switch()
+        self.low.setAccessibleName(texts.VISUALIZER_LOW)
         self.swatches = [Swatch(name) for name in texts.VISUALIZER_PICK]
         self.preview = Preview(self.look())
         self.dialog = None
@@ -190,11 +192,13 @@ class VisualizerSettings:
         self.row.add_below(self.preview)
         self.rows = [self.row, SettingRow(texts.VISUALIZER_COLOUR, '', *self.swatches, self.colour, buddy=self.colour, sub=True),
                      SettingRow(texts.VISUALIZER_SIZE, '', self.size, buddy=self.size, sub=True),
-                     SettingRow(texts.VISUALIZER_SPEED, '', self.speed, buddy=self.speed, sub=True)]
+                     SettingRow(texts.VISUALIZER_SPEED, '', self.speed, buddy=self.speed, sub=True),
+                     SettingRow(texts.VISUALIZER_LOW, '', self.low, buddy=self.low, sub=True)]
         self.show()
         self.shape.currentIndexChanged.connect(self._shape_chosen)
         for box, key in ((self.colour, 'colour'), (self.size, 'size'), (self.speed, 'speed')):
             box.currentIndexChanged.connect(lambda _index, box=box, key=key: self._save(**{f'visualizer_{key}': box.currentData()}))
+        self.low.toggled.connect(lambda on: self._save(visualizer_low=on))
         for number, swatch in enumerate(self.swatches):
             swatch.clicked.connect(lambda _checked=False, number=number: self.pick(number))
         settings.on_change(self._changed)
@@ -241,6 +245,10 @@ class VisualizerSettings:
             box.blockSignals(before)
             if box is not self.shape:
                 box.setEnabled(on)
+        before = self.low.blockSignals(True)
+        self.low.setChecked(look.low)
+        self.low.blockSignals(before)
+        self.low.setEnabled(on)
         for number, swatch in enumerate(self.swatches):
             swatch.show_colour(look.own[number])
             swatch.setEnabled(on)

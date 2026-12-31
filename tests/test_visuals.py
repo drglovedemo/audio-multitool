@@ -129,6 +129,27 @@ def test_the_drop_down_switches_it_off_and_keeps_the_shape(chosen):
     assert chosen.look().size == 'thick' and chosen.preview.isVisible() and chosen.size.isEnabled()
 
 
+def test_low_beside_the_cover(qtbot):
+    side = visuals.Side(None, 1)
+    qtbot.addWidget(side)
+    side.resize(600, 100)
+    side.show_levels([1.0] * 60)
+    usual = side.heights()
+    assert usual[0] == max(usual) > 90
+    side.set_look(visuals.Look(low=True), side.paint)
+    low = side.heights()
+    assert low[0] < 30 and max(low) <= 50 and low[0] < max(low[10:30]) and low[40:] == usual[40:]
+
+
+@pytest.mark.gui
+def test_low_beside_the_cover_is_a_switch(chosen):
+    assert not chosen.low.isChecked() and chosen.preview.look.low is False
+    chosen.low.click()
+    assert chosen.look().low and chosen.preview.look.low and visuals.look_of(settings.current().section('player')).low
+    choose(chosen.shape, 'off')
+    assert not chosen.low.isEnabled()
+
+
 @pytest.mark.gui
 def test_someone_who_had_it_off_still_has(qtbot, isolated_settings):
     from app.visualizer_settings import VisualizerSettings

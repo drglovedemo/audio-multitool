@@ -17,6 +17,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Setup asks about the visualizer too:** a switch among the options, on unless you turned it off. Its shape and colors stay in
   Settings → Player. The small **i** beside it says where it shows.
 - **The line above the Player's list no longer says which song is next:** the list shows it.
+- **Bigger rows, bigger letters.** The words in the Player's list now grow as much as the rows and covers when you drag the grip in its corner.
+- **The visualizer stays with the cover** when the window or the cover gets another size, and grows with it into the big view and back. It
+  used to follow a moment later, and to fall flat on the way.
+- **How many songs and minutes there are** stands under the list on the right now.
+- **New: Smaller visualizer next to the cover** (Settings → Player), for a calmer look. Off unless you switch it on.
 
 ## v.8.38.0 — 30 December 2026
 

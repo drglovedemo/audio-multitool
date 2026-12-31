@@ -205,7 +205,6 @@ LIST_COVER, LIST_COVER_RADIUS = 24, 7   # a song's small cover in the list (roun
 ROOMY_COVER, ROOMY_ROW = 32, 46        # px: a cover and a row in the Player's roomy list (v.8.23.0)
 LIST_COVER_ROOM = 4             # at least this much of the row's height stays free around it
 LIST_COVER_ROUND = 10           # px: the corners of a cover in the list never get rounder than this, however big it is (v.8.33.0)
-LIST_TEXT_GROWS = 0.2           # how much bigger the list's letters are beside the biggest covers
 LIST_COVER_GAP = 5              # between it and the title (more than Qt's own 3)
 COVER_VEIL, ON_COVER = '#99000000', '#ffffff'   # the playing song's cover is darkened, its level marks white on it
 STEPPER_BUTTON = 28             # the round - and + buttons of a number box (core/stepper.py)

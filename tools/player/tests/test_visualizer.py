@@ -5,14 +5,14 @@ import time
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPoint, QRect
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect
 
 from core import motion
 from tools.player import logic
 from tools.player.eq import Equalizer
 from tools.player.eq_presets import PRESETS
 from tools.player.soundtap import SoundTap, Spectrum
-from tools.player.visualizer import _beside
+from tools.player.visualizer import GAP, _beside
 
 from .test_output import make, run
 from .test_ui import make_tab    # noqa: F401  (a fixture)
@@ -154,6 +154,70 @@ def test_a_narrow_window_has_no_bars(qtbot, tab):
     assert shown(tab) == [False, False]
 
 
+class Watch(QObject):
+    """At every picture of the page: how far the bars are from the cover."""
+
+    def __init__(self, tab):
+        super().__init__()
+        self.tab, self.seen = tab, []
+
+    def eventFilter(self, _part, event):     # noqa: N802
+        if event.type() == QEvent.Type.Paint and all(shown(self.tab)):
+            tab = self.tab
+            cover = tab.big_cover if tab.big_view else tab.cover
+            at = cover.square().toRect().translated(cover.mapTo(tab.visualizer.content, QPoint()))
+            left, right = tab.visualizer.sides
+            self.seen.append((at.left() - 1 - left.geometry().right(), right.geometry().left() - at.right() - 1, left.height() - at.height()))
+        return False
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize('big', [False, True])
+def test_no_picture_has_the_bars_where_the_cover_was(qtbot, tab, big):
+    tab.set_big_view(big)
+    qtbot.waitUntil(lambda: tab.flight is None and all(shown(tab)), timeout=3000)
+    qtbot.wait(30)
+    watch = Watch(tab)
+    for part in (tab.cover, tab.big_cover, *tab.visualizer.sides):
+        part.installEventFilter(watch)
+    for wide, high in ((1000, 700), (1200, 780), (1100, 640), (1300, 800)):
+        tab.resize(wide, high)
+        qtbot.wait(20)
+    if not big:
+        for side in (200, 120, 180):
+            tab.cover_size.choose(side)
+            qtbot.wait(20)
+    assert len(watch.seen) > 8 and all(max(abs(a - GAP), abs(b - GAP), abs(high)) <= 1 for a, b, high in watch.seen), watch.seen
+
+
+@pytest.mark.gui
+def test_another_width_keeps_the_bars_as_high_as_they_are(qtbot, tab):
+    bars = tab.visualizer
+    bars._levels = np.full(bars._count(), 0.8)
+    before = bars._count()
+    tab.resize(1300, 900)
+    assert bars._count() != before
+    assert all(len(side.levels) >= side.count and min(side.levels) == pytest.approx(0.8) for side in bars.sides)
+
+
+@pytest.mark.gui
+def test_the_bars_travel_with_the_cover(qtbot, tab):
+    small = tab.visualizer.places()
+    tab.set_big_view(True)
+    flight, page = tab.flight, motion.running(tab, 'page')
+    large = flight.bars_to
+    assert flight.bars_from == small and all(large) and small != large
+    page.setCurrentTime(page.duration() // 3)
+    assert all(a.height() < now.height() < b.height() for a, now, b in zip(small, flight.bars_at(), large))
+    left, right = flight.bars_at()
+    assert abs(flight.place().left() - left.right() - GAP) <= 2 and abs(right.left() - flight.place().right() - GAP) <= 2
+    half = flight.bars_at()
+    tab.set_big_view(False)                                     # turned round: from where they are
+    assert tab.flight.bars_at() == half
+    motion.running(tab, 'page').setCurrentTime(10000)
+    assert tab.flight is None and tab.visualizer.places() == small
+
+
 # ----- when -----
 class Audio:
     volume = 0.5
@@ -181,8 +245,9 @@ def test_it_runs_only_while_a_song_plays_and_can_be_seen(qtbot, tab, monkeypatch
     qtbot.waitUntil(bars.timer.isActive, timeout=3000)
     for big in (True, False):                               # in the big view too, once its cover has arrived
         tab.set_big_view(big)
-        assert not bars.timer.isActive() and shown(tab) == [False, False]
-        qtbot.waitUntil(bars.timer.isActive, timeout=3000)
+        assert bars.timer.isActive() and tab.flight is not None        # on the way with it (v.8.39.0)
+        qtbot.waitUntil(lambda: tab.flight is None, timeout=3000)
+        assert not any(side.away for side in bars.sides) and bars.timer.isActive()
         assert shown(tab) == [True, True] and tab.audio.tap is bars.tap and clear_of_everything(tab)
     logic.save_options(visualizer=False)
     assert not bars.timer.isActive() and shown(tab) == [False, False] and tab.audio.tap is None
