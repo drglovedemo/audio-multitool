@@ -86,6 +86,7 @@ def test_the_settings_switch_turns_it_on_and_off(qtbot, isolated_settings, fake_
     monkeypatch.setattr(fileassoc, 'windows_paths', lambda: PATHS)
     page = SettingsPage(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
     qtbot.addWidget(page)
+    page.right_click_row._here = True            # (on a Mac the row is hidden and asks nothing)
     assert not page.right_click.isChecked()
     page.right_click.setChecked(True)
     assert fake_run_registry.get(r'Software\Classes\Directory\shell\AudioMultitool.Queue\command', '')

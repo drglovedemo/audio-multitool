@@ -9,7 +9,7 @@ from core.widgets import label
 
 from . import texts
 
-STEP_WIDTH = 190            # px
+STEP_WIDTH = 168            # px: three of them fit the smallest window also with a Mac's wide letters
 ICONS = ('plus', 'sort', 'save')
 
 
@@ -18,14 +18,14 @@ class EmptySet(QWidget):
         """``keys``: the buttons under the steps, the main one first; ``more``: quieter ones, in a line of their own."""
         super().__init__()
         column = QVBoxLayout(self)
-        column.setContentsMargins(28, 8, 28, 24)
+        column.setContentsMargins(20, 8, 20, 24)
         column.setSpacing(24)
         column.addStretch(2)
         title = label(texts.EMPTY_TITLE, 'title', wrap=True)
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         column.addWidget(title)
         steps = QHBoxLayout()
-        steps.setSpacing(28)
+        steps.setSpacing(24)
         steps.addStretch()
         for icon, (name, words) in zip(ICONS, zip(texts.EMPTY_STEPS, texts.EMPTY_STEPS_MORE)):
             step = QVBoxLayout()

@@ -3,6 +3,7 @@ changed in Windows or macOS."""
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 
 import pytest
@@ -181,14 +182,13 @@ def test_a_real_mac_gives_the_app_a_type_that_nobody_has():
     from pathlib import Path
 
     from app import fileassoc, shortcut
-    from core import hidden
     home = Path.home() / 'Applications' / 'am-trial'            # macOS takes no app from a temporary folder for this
     home.mkdir(parents=True, exist_ok=True)
     app = shortcut.create_mac(home)
-    hidden.run(['/usr/bin/codesign', '-s', '-', '--force', '--deep', str(app)], check=True, capture_output=True)
-    assert mac.opens_with('.mp4').endswith('.app')
+    subprocess.run(['/usr/bin/codesign', '-s', '-', '--force', '--deep', str(app)], check=True, capture_output=True)
+    assert mac.opens_with('.mp3').endswith('.app')
     fileassoc.set_up_mac(app)                                   # for a type that no other app wants, this can be enough
-    if not mac.same(mac.opens_with('.mkv'), app):
-        assert mac.make_standard('.mkv', app, seconds=20)
-    assert mac.same(mac.opens_with('.mkv'), app)
+    if not mac.same(mac.opens_with('.wv'), app):
+        assert mac.make_standard('.wv', app, seconds=20)
+    assert mac.same(mac.opens_with('.wv'), app)
 
