@@ -391,3 +391,53 @@ NO_AUDIO = 'Este archivo no tiene audio.'
 FFMPEG_CANT_READ = 'FFmpeg no pudo leer este archivo. {detail}'
 TOO_SHORT = 'Muy corto: BPM y tonalidad necesita al menos {seconds:.0f} segundos de audio.'
 SILENT = 'Este archivo está en silencio.'
+
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_NAME = 'Cómo funcionan los sets'
+TOUR_TIP = 'Un recorrido corto con canciones de ejemplo.'
+TOUR_EXAMPLE = 'Canciones de ejemplo'
+TOUR_TITLE = 'BPM y tonalidad'
+TOUR_TEXT = ('Encuentra la velocidad y la tonalidad de cada canción, y las pone en un buen orden para un set de DJ. Empieza con '
+             '“{add}”.')
+
+TOUR_ADD_TITLE = 'Agrega tus canciones'
+TOUR_ADD_TEXT = ('La app encuentra sola la velocidad y la tonalidad en cuanto agregas canciones. Estas son solo un ejemplo; las '
+                 'tuyas vuelven después del recorrido.')
+TOUR_KEY_TITLE = 'Velocidad y tonalidad'
+TOUR_KEY_TEXT = ('El BPM es la velocidad, y el código (como 8A) es la tonalidad. Suenan bien juntas las canciones con el mismo '
+                 'código, el número siguiente (8A, 9A) o la otra letra (8A, 8B).')
+TOUR_UNSURE_TITLE = 'Cuando la app no está segura'
+TOUR_UNSURE_TEXT = ('Notas dice qué otro BPM podría ser. Si muchas canciones salen a la mitad o al doble de velocidad, elige un '
+                    '“{range}”.')
+TOUR_MIX_TITLE = 'Canciones que se mezclan con esta'
+TOUR_MIX_TEXT = 'Haz clic derecho en una canción y elige “{mix}”. Solo esas se quedan en la lista.'
+TOUR_MAKE_TITLE = 'Haz un set de DJ'
+TOUR_MAKE_TEXT = ('Selecciona canciones, o ninguna para usar todas, y presiona este botón. La app las pone en un buen orden para '
+                  'mezclar.')
+TOUR_ORDER_TITLE = 'Tres formas de ordenar'
+TOUR_ORDER_TEXT = ('“{tempo}” va por velocidad; “{rising}” y “{peak}” van por energía. La energía, de 1 a 10, dice qué tan fuerte, '
+                   'movida y brillante es una canción.')
+TOUR_CHANGES_TITLE = 'Cómo se llevan las canciones'
+TOUR_CHANGES_TEXT = ('{good}: velocidad y tonalidad quedan bien; {possible}: un paso más grande; {hard}: chocan. Es solo una guía: '
+                     'confía en tus oídos.')
+TOUR_HINT_TITLE = 'Sigue esta línea'
+TOUR_HINT_TEXT = ('Siempre dice qué hacer después. Aquí, haz clic en la velocidad correcta y presiona “{order}”; solo cuenta en '
+                  'este set.')
+TOUR_SWAP_TITLE = 'Arregla un cambio difícil'
+TOUR_SWAP_TEXT = 'Haz clic en una canción de al lado y presiona “{swap}”. La app ofrece otras que quedan mejor ahí.'
+TOUR_MOVE_TITLE = 'Mover, fijar, deshacer'
+TOUR_MOVE_TEXT = ('Arrastra una canción para moverla, y usa “{pin}” para que “{order}” la deje ahí. “{undo}” quita cada paso.')
+TOUR_ASIDE_TITLE = 'Canciones sin lugar'
+TOUR_ASIDE_TEXT = 'No se encontró el BPM de esta, así que espera al final. Arrástrala al set para usarla de todos modos.'
+TOUR_LATER_TITLE = 'Agrega canciones después'
+TOUR_LATER_TEXT = ('Vuelve a las canciones y haz clic derecho en las nuevas. Elige “{add}”, y cada una va a donde queda '
+                   'mejor.')
+TOUR_HEAR_TITLE = 'Escúchalo'
+TOUR_HEAR_TEXT = ('“{listen}” reproduce solo el cambio después de la canción en la que hiciste clic. “{play}” lo reproduce todo en '
+                  'el Reproductor, en este orden.')
+TOUR_SAVE_TITLE = 'Guarda el set'
+TOUR_SAVE_TEXT = ('“{save}” hace una carpeta en “{folder}” con copias numeradas, una lista de reproducción y otra para '
+                  'imprimir, para llevarla en una memoria USB. “{saved}” lo abre otra vez.')
+TOUR_TAGS_TITLE = 'Solo el BPM y la tonalidad'
+TOUR_TAGS_TEXT = ('En la lista de canciones, esto escribe el BPM y la tonalidad en las etiquetas. Hace copias, a menos que elijas '
+                  'los originales.')

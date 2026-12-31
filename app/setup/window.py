@@ -91,6 +91,7 @@ class _Row:
 class SetupWindow(QDialog):
     language_chosen = Signal(str)       # the language step saved this language (v.8.4.0)
     restart_wanted = Signal()           # Restart now: the main window restarts the app in the new language
+    tour_wanted = Signal()              # Show me around: this window closes and the tour of the app begins
 
     def __init__(self, installs: runner.Installs, parent: QWidget | None = None, built_language: str | None = None,
                  page=None):
@@ -306,6 +307,10 @@ class SetupWindow(QDialog):
         buttons.addStretch()
         self.install_all = button(texts.BUTTON_INSTALL_ALL, self.start_all, 'primary')
         buttons.addWidget(self.install_all)
+        self.tour_button = None
+        if self.page is not None and self.page.ctx.tours is not None:
+            self.tour_button = button(texts.BUTTON_TOUR, self.show_around, None, texts.TOUR_TIP)
+            buttons.addWidget(self.tour_button)
         self.done_button = button(texts.BUTTON_CONTINUE, self.close, None, texts.CONTINUE_TIP)
         buttons.addWidget(self.done_button)
         column.addLayout(buttons)
@@ -313,6 +318,10 @@ class SetupWindow(QDialog):
         # Hidden only once they are in the window (a widget shown without a parent becomes a window: docs/lessons.md)
         for widget in (self.summary, self.restart_note, self.restart_button):
             widget.setVisible(False)
+
+    def show_around(self):
+        self.close()
+        self.tour_wanted.emit()
 
     def _drop(self, step: QWidget):
         step.setVisible(False)

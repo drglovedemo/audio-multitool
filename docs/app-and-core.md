@@ -445,6 +445,29 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   made again in that language), or straight to the programs. When the chosen language differs from the main window's
   (`built_language`), the programs step says so with Restart now (`restart_wanted` → `MainWindow.restart_app`).
 
+### `app/tour/` (v.8.41.0): the guided tours
+
+Two tours: **Show me around** (`'app'`, nine steps) and a tool's own (**How DJ sets work**, key `'analyzer'`). `Context.tours` is the window's
+`Tours`, or None: `window.guided_tours` looks for the folder, so deleting it only takes the buttons away. Buttons call `ctx.tours.start(key)`;
+nothing else starts one. Starting the app loads only `tours.py` and the texts (a test watches that).
+
+- **Steps** are `core.tour.Step`: title, text, `spots()` (what to point at, asked 25 times a second, so holes follow windows, panels and
+  layouts), `show()` (puts the page as this step needs it, from any other step: Back works like Next), `page`, `offer` (another tour's key).
+  The engine knows no tool: `ToolSpec.tour` names a module with `steps(page)`, `tour(page)` and `first_action(page)`, each optional except
+  `steps`; `ToolSpec.tour_name` offers its own tour. Buttons: `ButtonLayout.spots(...)` gives the button, or in Minimal the "…" that has it, and
+  the card then says so. Rows and columns of a list: `core.tour.cells`.
+- **`guide.py`**: a step whose page or control fails is logged and shown without light. **`veil.py`**: `Shade` paints, `Blocker` takes the mouse,
+  wheel and drops (not on the title strip: minimize, maximize and close work). `place_card` tries under, over and beside the light, then
+  anywhere free; never over it. **`card.py`** has the keyboard: it answers "shortcut override", so the window's shortcuts wait; Tab goes
+  round inside it; `tell_reader` says the words. The note ("Example songs") gets its own line where a skin's letters leave no room.
+- **`tours.py`**: remembers the page, Activity and the keyboard, and puts them back. A page opened from outside (a song from Explorer) ends the
+  tour there; so does closing the window. A tour offered on a card runs while the first waits: finished, the first goes on; closed, both end.
+- **A new language** (`language.current()` is not `MainWindow.built_language`): `restart_app(tour=key)` starts the new copy with `--tour=<key>`
+  (`launch.TOUR`, one word, so it is never taken for a file). Nothing is stored. Setup's button does it at once, its step says so; elsewhere
+  it is asked, because open lists are lost. That copy asks about missing programs only after the tour (`start_with_tour`).
+- Pictures of every step: `python design/shots_qt.py --only tour-app-1,tour-dj-1` … (`design/scenes_tour.py`). Tests: `tests/test_tour.py`,
+  `tools/analyzer/tests/test_tour.py`.
+
 ### `app/update/` (V7.45): self-update of the packaged app
 - `texts.py`: every text (group, bottom-bar notes, restart question, reasons, helper results `RESULTS`, log lines,
   `WHEN`/`MONTHS` for "checked 11 December, 14:02"); Spanish in `texts_es_mx.py` (v.8.4.0).
@@ -937,6 +960,8 @@ soon as the setting does.
   Classic its main button is in that same row, and in Top bar the actions keep together on the right (three lines otherwise).
 - **Emptying a layout:** always `core.widgets.empty_layout`, never `takeAt` in a loop: PySide keeps the old item alive, and the
   widget's next place then works with its old size (parts cut off, gaps).
+- **`help`** (BPM & Key's *How DJ sets work*, v.8.41.0) stands before `own` and is the first to give up its words. It never costs the side column: in a
+  window too low for one more button it stands over the list. `spots(...)`: where a button is now, for the guided tours.
 - **`aside`** (Library's *Keep folders in Tagged*) stands beside the status, in `status_row`, and is a line of the menu in Minimal.
 - **A Classic page with many buttons** (Library) says what gives way in a narrow window in `narrow_top` and `narrow_foot`; the
   layout then owns those `OneLine`s (`buttons.narrow`), because the buttons leave their rows in the other layouts. `scrolls=True`:

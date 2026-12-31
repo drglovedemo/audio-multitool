@@ -185,4 +185,8 @@ STOPPED_WITH = 'Stopped: {reason}'
 STOPPED_FAILED = 'the job failed'
 STOPPED_SUMMARY = '{reason}: {saved} saved, {failed} failed, {not_done} not converted.'
 
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Convert'
+TOUR_TEXT = 'Turns songs into other formats, such as MP3 or FLAC. Add songs, choose a format here, then press “{convert}”.'
+
 language.register(__name__)

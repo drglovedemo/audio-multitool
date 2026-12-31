@@ -46,6 +46,7 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 
 | Area | Texts module |
 |---|---|
+| Guided tours: the card and the steps about the window (`app/tour/texts.py`); each tool's steps are `TOUR_*` in its own texts, with the buttons' names filled in | `app/tour/texts.py` |
 | Setup window (language step, programs, installer messages and log lines) | `app/setup/texts.py` |
 | Settings page (every group, row, note, button, tooltip, screen-reader name; Run tests and its messages, `app/selftest.py`) | `app/texts.py` |
 | Updates (Settings → General → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
@@ -120,6 +121,7 @@ SoundCloud, GitHub, Camelot, BPM, file extensions (.mp3, .flac…), key names (C
 | link / video | enlace / video |
 | queue | cola |
 | Send to / Play / Pause / Shuffle / Repeat / Volume | Enviar a / Reproducir / Pausa / Aleatorio / Repetir / Volumen |
+| guided tour / Show me around | recorrido / Muéstrame la app |
 | Open with (Windows, Mac menus) | Abrir con; Windows: Elegir otra aplicación, Siempre; Mac: Cambiar todo… |
 | Explorer / Finder | el Explorador de archivos / Finder |
 

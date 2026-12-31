@@ -119,6 +119,10 @@ Player panel, mini player); status line with icon, red error block, problem row 
 32 px with 46×32 window buttons. Library's list starts with eight columns (Album Artist, Disc, Explicit and Cover
 hidden; all in the editor, Columns… shows them). New component or colour? Add it to `PALETTE` and here first.
 
+**Guided tour (v.8.41.0):** everything is dimmed (`VEIL` in `core/theme.py`, 46 % over light, 62 % over dark) but the real control, 6 px of light round it
+with a 2 px line; controls side by side share one field. The card is a panel, 344 px, no shadow or arrow: title, one or two sentences, the
+step's number ("3 of 10"), Back quiet, Next as the main key, × at the top. Never over what it is about. No movement between steps.
+
 **Button layouts (v.8.16.0, Settings → Look → Button layout; Download v.8.17.0):** Classic, Top bar, Side column, Minimal (`core/buttonlayout.py`). In every
 one: the main key is in sight (in the column and in Minimal at the bottom right, as in Classic), Cancel stands beside it, the
 kinds of buttons stay the same, thin lines part the groups; in the column icons and words line up on the left, the main key's

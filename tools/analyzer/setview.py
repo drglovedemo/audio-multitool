@@ -32,9 +32,17 @@ PAGE_MARGIN = 28
 LEAST_LIST = 430                # px the list keeps beside the Swap panel; with less, the panel takes its place
 PIN_KEYS, SWAP_KEYS, ORDER_KEYS = 'Ctrl+P', 'Ctrl+E', 'Ctrl+R'
 LISTEN_KEYS, SAVE_KEYS = 'Ctrl+T', 'Ctrl+S'
+TOUR_KEY = 'analyzer'           # the tour is asked for by the tool's id (tool.py, tour.py)
 KEEP_MS = 700                   # a changed set is remembered this long after the last change
 UP_KEYS, DOWN_KEYS, UNDO_KEYS = 'Alt+Up', 'Alt+Down', 'Ctrl+Z'
 CLASH = 0.6                     # more hard changes than this share: the songs do not go together at all
+
+
+def tour_buttons(ctx) -> list:
+    """The quiet button that starts the guided tour of DJ sets, on both views of the page; none where the app has no tours."""
+    if ctx.tours is None:
+        return []
+    return [button(texts.TOUR_NAME, lambda: ctx.tours.start(TOUR_KEY), 'ghost', texts.TOUR_TIP, icon='question')]
 
 
 def length_words(seconds: float) -> str:
@@ -49,15 +57,16 @@ class SetView(QWidget):
     new_wanted = Signal()       # … to choose songs for another set
     changed = Signal()          # the set became empty, or is not any more
 
-    def __init__(self, ctx, others=lambda: [], parent=None):
-        """``others()``: the page's songs with a result, as ``setlist.SetSong``s: Swap offers those not in the set."""
+    def __init__(self, ctx, others=lambda: [], parent=None, store: setstore.Store | None = None):
+        """``others()``: the page's songs with a result, as ``setlist.SetSong``s: Swap offers those not in the set. ``store``: where the
+        set is remembered (the guided tour's example gives one that keeps nothing)."""
         super().__init__(parent)
         page(self)
         self.ctx, self.others = ctx, others
         self.set = setlist.SetList()
         self.busy = False
         self._speeds_changed = False            # … since the set was ordered last
-        self.store = setstore.Store()
+        self.store = store or setstore.Store()
         self.set.songs, self.set.aside = self.store.current()       # as it was when the app closed
         self._restored = bool(self.set.everything())    # … its files were not looked for yet
         self._saved_name, self.last_saved = '', None
@@ -147,7 +156,7 @@ class SetView(QWidget):
         self.buttons = ButtonLayout(self, ctx.settings, 'analyzer', Groups(
             add=[self.back_button], edit=[self.new_button, self.saved_button],
             results=[self.pin_button, self.swap_button, self.out_button, self.listen_button, self.save_button, self.folder_button],
-            own=[self.undo_button, self.shape_box, self.order_button], choices={self.shape_box: self.shape_box}, finish=[self.play_button],
+            help=tour_buttons(ctx), own=[self.undo_button, self.shape_box, self.order_button], choices={self.shape_box: self.shape_box}, finish=[self.play_button],
             plain=[self.pin_button, self.swap_button, self.out_button, self.folder_button],
             short={self.save_button: texts.SAVE_SET_SHORT},
             narrow_top=[[self.undo_button], [self.new_button], [self.order_button]],

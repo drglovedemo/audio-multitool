@@ -109,9 +109,10 @@ def main(argv=None) -> int:
     files = [a for a in args[1:] if Path(a).exists()]
     hidden = '--background' in args[1:]
     queue = '--queue' in args[1:]              # right-click → Add to Audio Multitool queue (app.rightclick, v.8.7.0)        # started at sign-in (app.autostart): only the tray icon, no window
+    from . import handover, launch
+    tour = next((arg[len(launch.TOUR):] for arg in args[1:] if arg.startswith(launch.TOUR)), '')     # restarted for a tour (v.8.41.0)
     # A copy started to open a song while the app runs (Explorer starts one per song) hands it over and quits before
     # Qt is loaded (V5.95). If that does not work, single.claim below tries again the Qt way and may start listening.
-    from . import handover
     if handover.send(files, queue=queue):
         return 0
     if os.name == 'nt':
@@ -138,13 +139,13 @@ def main(argv=None) -> int:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
     try:
-        return open_window(app, incoming, files, queue=queue, hidden=hidden)
+        return open_window(app, incoming, files, queue=queue, hidden=hidden, tour=tour)
     except Exception:           # app.startfail says so and waits; a new start must not hand its songs to this copy
         incoming.stop_listening()
         raise
 
 
-def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -> int:
+def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, tour: str = '') -> int:
     """Build and show the window and run it until the app closes."""
     from . import single
     from core import startlog
@@ -204,7 +205,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
             # No language chosen yet (a first start; v.8.4.0) or a needed program is missing (one was removed): the
             # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
             # Settings → Advanced offers the same, and the language is asked once the window is first shown.
-            QTimer.singleShot(SETUP_MS, window.offer_setup_when_checked)
+            QTimer.singleShot(SETUP_MS, (lambda: window.start_with_tour(tour)) if tour else window.offer_setup_when_checked)
         QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).

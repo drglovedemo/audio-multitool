@@ -4,7 +4,7 @@ How the app is organized, so anyone can pick up the work without re-reading all 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.35.0 (30 December 2026).
+Last updated: v.8.41.0 (31 December 2026).
 
 ---
 
@@ -85,15 +85,16 @@ audio-multitool/
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
 │   │                        keys_window.py (F1), sidemenu.py (only icons), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
+│   ├── tour/                Guided tours: dimming, card, steps about the window (v.8.41.0). Can be deleted: the app then offers none
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
 │                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
 │                            blocked (a click on a window behind a question), net (web addresses: IPv6/IPv4 race, Cancel), rowdrag (dragging list rows), intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
-│                            skins/ (one file per skin) + skinpicker, picturecard, buttonlayout (where a page's buttons stand), icons/lucide (Lucide icons), language, texts*
+│                            skins/ (one file per skin) + skinpicker, picturecard, buttonlayout (where a page's buttons stand), tour (what a tour's step is), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
-│                            texts*.py, tests/, and a file per larger part (list: docs/layout.md)
+│                            texts*.py, tour.py (its steps of the guided tours), tests/, and a file per larger part (list: docs/layout.md)
 ├── tests/                   Tests for app/ and core/ (window, jobs, safety, tags, setup, update, language, layout...)
 ├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
 ├── assets/fonts/, icons/,   The app's own fonts (OFL, licences beside them; the skins' in fonts/skins), the drop-down arrow
@@ -174,6 +175,10 @@ Deliberate design decisions. Don't break them.
 - **Sidebar playback, status bar setting, main window frame, language switch, mini player:** the Player's sidebar panel and
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
   the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
+- **Guided tours (v.8.41.0):** a button → `ctx.tours.start(key)` (`app/tour/tours.py`) → the steps from `app/tour/general.py` and each tool's
+  `tour.py` (`core/tour.py`: `Step`, `Spot`, `Tour`) → `guide.py` opens the page, dims the rest and puts the card beside the control; at
+  the end the page, Activity and the keyboard are put back. The tour of DJ sets shows a second BPM & Key page with invented songs that can
+  save nothing (`tools/analyzer/tour_example.py`). In a new language the app restarts with `--tour=<key>`. `docs/app-and-core.md` 6.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path (flat EQ: the samples pass untouched). The next song is decoded ahead and joined without
   a gap. The sound thread ticks only while something plays; the output is closed 1 s after the last song. It plays on the

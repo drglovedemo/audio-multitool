@@ -168,6 +168,9 @@ def __getattr__(name: str):
     raise AttributeError(name)
 
 
+# A guided tour dims everything but what it points at (app/tour/veil.py): the same in every skin, stronger over a dark look
+VEIL, VEIL_LIGHT, VEIL_DARK = '#0e1011', 0.46, 0.62
+
 # The app's own fonts (core/fonts.py; which one: the skin). Sizes are in points; a Mac counts a point as
 # 1/72 inch and Windows as 1/96, so they are scaled there to look the same. The body font (BODY_SIZE) is the
 # application's font (app_font), not a rule of the style sheet: see app_font.

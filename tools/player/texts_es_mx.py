@@ -264,3 +264,9 @@ RATE_NOTE = Plural('La banda de {listed} es demasiado alta para esta salida de s
                    'Las bandas de {listed} son demasiado altas para esta salida de sonido ({rate}) y están '
                    'apagadas.')
 AND = ' y '
+
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Reproductor'
+TOUR_TEXT = 'Reproduce canciones y el sonido de los videos. Empieza con “{add}”.'
+TOUR_FIRST_TITLE = 'Empieza aquí'
+TOUR_FIRST_TEXT = 'En el Reproductor, presiona “{add}” y elige una carpeta con canciones.'

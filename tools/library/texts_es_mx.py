@@ -527,3 +527,7 @@ LENGTH_CHANGED = ('{name}: la duración decodificada cambió ({before:.3f} s →
 WRONG_COVER_COUNT = '{name}: portadas esperadas: {expected}, encontradas: {found}.'
 NOT_ID3V23 = '{name}: las etiquetas no se escribieron como ID3v2.3.'
 NAME_THE_FOLDER = 'Ponle un nombre a la carpeta de la exportación.'
+
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Biblioteca y etiquetas'
+TOUR_TEXT = 'Corrige títulos, artistas, portadas y números de pista. Agrega canciones y haz clic en una para editarla.'

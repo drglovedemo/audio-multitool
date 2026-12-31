@@ -7,5 +7,6 @@ TOOL = ToolSpec(
     title='Library & Tags',
     order=20,
     widget='tools.library.ui:LibraryTab',
+    tour='tools.library.tour',
     description=texts.DESCRIPTION,        # in the language in use: tool.py is read after the language is chosen
 )

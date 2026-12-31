@@ -20,6 +20,9 @@ CLOSE = 'Close'
 # ----- restarting for a new language (Settings → General → Language, the setup window's language step) -----
 BUTTON_RESTART = 'Restart now'
 RESTART_TIP = 'Close Audio Multitool and open it again.'
+RESTART_TOUR_TITLE = 'Restart first?'
+RESTART_TOUR = 'The app restarts first, to show the tour in {language}. Lists you have open are not kept.\n\nRestart now?'
+TOUR_FAILED = 'The tour could not start. Activity → Log says why.'
 RESTART_FAILED = 'Audio Multitool could not open again by itself ({reason}). Open it again yourself.'
 
 # ----- the app could not start (app/startfail.py): a system message box, before any window -----
@@ -64,7 +67,7 @@ FIND_SETTING_CLEAR = 'Clear the search'
 FIND_SETTING_NONE = 'No setting has “{text}”. Try another word, or fewer.'
 FIND_WORDS = {
     'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade automatic background download check',
-    'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
+    'tours': 'tour guide help tutorial introduction walkthrough learn dj set', 'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
     'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium yt-dlp age',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
     'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
@@ -115,6 +118,7 @@ LOCATE = 'Locate {name}'                             # the file window's title
 FILTER_PROGRAMS = 'Programs (*.exe)'
 FILTER_ALL = 'All files (*)'
 SETUP = 'Setup'
+TOURS = 'Guided tours'
 CHECKING = 'Checking…'
 CHECKING_NAME = '{name}: checking'
 FOUND_NAME = '{name}: found, {text}'

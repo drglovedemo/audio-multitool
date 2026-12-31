@@ -132,6 +132,8 @@ class SettingsPage(QWidget):
                                (self.start_with_windows, 'start'), (self.bring_forward, 'bring_forward'),
                                (self.parallel_downloads, 'downloads_at_once'), (self.parallel_files, 'files_at_once')):
             overview.also_found_by(control.parentWidget(), texts.FIND_WORDS[words])     # (the row it stands in)
+        if self.tours_row is not None:
+            overview.also_found_by(self.tours_row, texts.FIND_WORDS['tours'])
         for row in self.update_rows:
             overview.also_found_by(row, texts.FIND_WORDS['updates'])
         overview.finish()
@@ -174,6 +176,10 @@ class SettingsPage(QWidget):
         # The first questions again (until v.8.29.0 under Programs)
         setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, None, setup_texts.RUN_SETUP_AGAIN_TIP)
         group.add(SettingRow(texts.SETUP, setup_texts.RUN_SETUP_AGAIN_TIP, setup))
+        # The guided tours (v.8.41.0): the app's, then each tool's own
+        self.tour_buttons = {key: button(name, lambda _=False, key=key: ctx.tours.start(key))
+                             for key, name in (ctx.tours.names() if ctx.tours is not None else ())}
+        self.tours_row = group.add(SettingRow(texts.TOURS, '', *self.tour_buttons.values())) if self.tour_buttons else None
 
     def _make_look(self, group):
         """Light or dark, where the buttons are, what moves, the skins last: they are the tallest."""
@@ -674,6 +680,8 @@ class SettingsPage(QWidget):
             self.setup_window = SetupWindow(self.installs, self.window(), self.built_language, page=self)
             self.setup_window.language_chosen.connect(self.language_chosen)
             self.setup_window.restart_wanted.connect(self.restart_wanted)
+            if self.ctx.tours is not None:      # (its last step says already that a new language needs a restart)
+                self.setup_window.tour_wanted.connect(lambda: self.ctx.tours.start(restart=True))
         self.setup_window.begin(language_step)
         self.setup_window.show()
         self.setup_window.raise_()

@@ -12,6 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.41.0 — 31 December 2026
+
+- **Show me around:** a guided tour of every tool, in nine short steps. The real buttons light up one after another, and a card says what
+  each tool is for and what to press first. Setup offers it on its last step, beside Continue; later it is in Settings → General. If you chose
+  another language in setup, the app restarts first and then begins the tour in that language.
+- **How DJ sets work:** a tour of everything around DJ sets, on the BPM & Key page and in Settings → General. It shows a small example with
+  made-up songs: what the codes mean, making a set, fixing it, listening to it and saving it. Your own songs and your set stay as they are,
+  and it can run while songs are being analyzed.
+- **Next** (or Enter, or →) goes on, ← goes back, Esc closes. Afterwards everything is where you left it. A tour never starts by itself.
+
 ## v.8.40.0 — 30 December 2026
 
 - **The visualizer has one size,** the thick one, for bars, wave and dots. The choice between thin, normal and thick is gone from Settings.

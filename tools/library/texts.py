@@ -517,4 +517,8 @@ WRONG_COVER_COUNT = '{name}: expected {expected} cover, found {found}.'
 NOT_ID3V23 = '{name}: tags were not written as ID3v2.3.'
 NAME_THE_FOLDER = 'Give the export folder a name.'
 
+# ----- the guided tour (tour.py); names in braces are the buttons' own words -----
+TOUR_TITLE = 'Library & Tags'
+TOUR_TEXT = 'Corrects titles, artists, covers and track numbers. Add songs, then click one to edit it.'
+
 language.register(__name__)
