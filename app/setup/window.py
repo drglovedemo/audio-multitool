@@ -23,6 +23,7 @@ from core.widgets import Segmented, button, label, set_icon, set_role
 
 from .. import texts as app_texts
 from ..parts import StatusLabel, set_problem
+from ..moving.mover import MOVE_THEN
 from . import firstlanguage, runner, sources, texts
 from .layoutstep import LayoutStep
 from .options import OptionsStep
@@ -121,10 +122,18 @@ class SetupWindow(QDialog):
         installs.progress.connect(self.show_progress)
 
     # ----- the steps -----
-    def begin(self, language_step: bool = True, look_step: bool = False):
+    def begin(self, language_step: bool = True, look_step: bool = False, goes_on=None):
         """Start with the language (Run setup again), the skin (the first start: ``firstlanguage`` asked for the language already) or the
-        programs (a program is missing)."""
-        if look_step:
+        programs (a program is missing). ``goes_on``: the app has moved, and setup carries on after the options; or it could not, and says so there."""
+        if goes_on is not None and goes_on.why:
+            self.show_options()
+            self.options_step.stays(goes_on.why)
+        elif goes_on is not None:
+            self.show_programs()
+            if goes_on.then.get(MOVE_THEN) is True and self.page is not None:
+                self.opens_audio = True
+                self.page.set_up_open_with(choose=False)
+        elif look_step:
             self.show_look()
         elif language_step:
             self.show_language()

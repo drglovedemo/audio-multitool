@@ -16,7 +16,7 @@ from core import language, programs
 from core.language import Plural
 
 # Every texts module translated so far (docs/translation.md lists the ones still to come).
-TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.openwith.texts', 'app.update.texts', 'app.tour.texts',
+TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.openwith.texts', 'app.moving.texts', 'app.update.texts', 'app.tour.texts',
                 'tools.downloader.texts', 'tools.library.texts', 'tools.converter.texts',
                 'tools.analyzer.texts', 'tools.player.texts', 'tools.player.mini_texts']
 

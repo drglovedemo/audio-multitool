@@ -49,6 +49,9 @@ def pythonw() -> Path:
 
 def desktop_folder() -> Path:
     """The real Desktop (it can be renamed, e.g. 'Escritorio', or moved by OneDrive)."""
+    from . import trial
+    if (stand_in := trial.folder('Desktop')) is not None:
+        return stand_in
     result = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
                              "[Environment]::GetFolderPath('Desktop')"], capture_output=True, text=True,
                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))

@@ -50,6 +50,7 @@ def test_windows_answers_for_every_type_and_quickly():
 
 @real_windows
 def test_windows_own_name_for_the_app_counts_too(monkeypatch):
+    monkeypatch.delenv('AUDIO_MULTITOOL_TRIAL')
     monkeypatch.setattr(windows, 'opens_with', lambda types: dict.fromkeys(types, 'VLC') | {
         '.mp3': 'AudioMultitool.AudioFile.1', '.flac': r'Applications\Audio Multitool.exe', '.wav': 'AudioMultitool.AudioFile.10'})
     assert standard.now().ours == ('.mp3', '.flac')

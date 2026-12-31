@@ -16,6 +16,7 @@ from pathlib import Path
 
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app.moving import files  # noqa: E402
 from packager import check, recipe  # noqa: E402
 
 IS_MAC = sys.platform == 'darwin'
@@ -65,6 +66,8 @@ def main() -> int:
         print('The build is missing licence files:\n  ' + '\n  '.join(missing), flush=True)
         return 1
     print('Licence files: all there.', flush=True)
+    if not IS_MAC:                                      # what is the app's own, for the move to Programs (a Mac app's signature says the same)
+        files.write_list(recipe.DIST / recipe.NAME, recipe.version())
     print('Checking that the build starts and has everything...', flush=True)
     return check.main([str(built), '--times', '3'])
 

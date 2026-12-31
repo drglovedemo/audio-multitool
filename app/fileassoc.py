@@ -32,7 +32,7 @@ from urllib.parse import quote
 
 from core import media, system
 
-from . import launch
+from . import launch, trial
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_NAME = 'Audio Multitool'
@@ -166,7 +166,7 @@ class WindowsRegistry:
 
 
 def default_registry():
-    return WindowsRegistry()
+    return trial.registry() or WindowsRegistry()
 
 
 def notify_shell():
@@ -231,6 +231,8 @@ def default_apps_link(names: Names = Names()) -> str:
 
 def open_default_apps():
     """Windows' own page, where the person chooses. (In the tests nothing opens: conftest.py.)"""
+    if trial.folder('') is not None:                # never on the screen of somebody who only tries a build out
+        return
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
     QDesktopServices.openUrl(QUrl(default_apps_link()))

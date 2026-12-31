@@ -68,6 +68,8 @@ audio-multitool/
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
 │   ├── rightclick.py, rightclick_row.py   Explorer's right-click menu: a line per page (v.8.42.0), and its row in Settings → Windows
+│   ├── moving/              The app moves itself to Programs / Applications (v.8.42.0): place, files, note, work, arrive, entries (no Qt), mover, panel
+│   ├── trial.py             Testing only: a folder that stands in for Programs, the registry and the Recycle Bin
 │   ├── openwith/            Which audio types open with the app, asking Windows or macOS, the window beside Windows' page (v.8.42.0)
 │   ├── underpages.py        Smaller pages under a page in the sidebar (DJ sets), and the arrow that unfolds them (v.8.42.0)
 │   ├── tour/                Guided tours (v.8.41.0): tours.py (which there are, start, end, putting the window back), guide.py (from step to

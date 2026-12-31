@@ -23,7 +23,8 @@ LAYOUT_NOTES = {'classic': 'Buttons over and under the list.', 'top': 'All butto
 # ----- its fourth step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Choose your options'
 OPTIONS_INTRO = 'You can change these later in Settings.'
-START_MENU_NOTE = 'If you want to keep the app’s folder somewhere else, move it there first.'
+MOVE = 'Move the app to {place}'
+MOVE_NOTE = 'The app restarts. The old folder then goes to the {bin}.'
 TRAY_NOTE = 'To quit, use the tray icon’s menu.'
 RIGHT_CLICK = 'Add to queue from the right-click menu'
 RIGHT_CLICK_NOTE = 'In Explorer, under Show more options.'

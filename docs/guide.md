@@ -36,7 +36,7 @@ Converts between formats with ffmpeg: presets (also **Car or phone**, MP3 320) o
 
 ### BPM & Key
 
-Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`.
+Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"). Is one wrong? Right-click the song → **Right BPM** or **Right key**; the app remembers it. It has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`.
 
 **How DJ sets work**, at the top right of the page, shows all of the following step by step with example songs.
 

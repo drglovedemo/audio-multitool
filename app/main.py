@@ -121,6 +121,24 @@ def leave(code: int, window) -> int:
     return code
 
 
+def wait_while_moving(files, queue: bool, page: str = '') -> bool:
+    """The app is just moving to its place (``app.moving``, v.8.42.0): a second start would come between the two copies. It waits for the new one and
+    hands its files over. True: done, quit."""
+    import time
+
+    from . import handover
+    from .update import where
+    copy = where.this_copy()
+    if copy is None:
+        return False
+    from .moving import note
+    while note.under_way(copy.folder):
+        time.sleep(0.2)
+        if handover.send(files, queue=queue, to=page):
+            return True
+    return False
+
+
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
@@ -130,7 +148,7 @@ def main(argv=None) -> int:
     tour = next((arg[len(launch.TOUR):] for arg in args[1:] if arg.startswith(launch.TOUR)), '')     # restarted for a tour (v.8.41.0)
     # A copy started to open a song while the app runs (Explorer starts one per song) hands it over and quits before
     # Qt is loaded (V5.95). If that does not work, single.claim below tries again the Qt way and may start listening.
-    if handover.send(files, queue=queue, to=page):
+    if handover.send(files, queue=queue, to=page) or wait_while_moving(files, queue, page):
         return 0
     if os.name == 'nt':
         # Own taskbar icon instead of Python's.

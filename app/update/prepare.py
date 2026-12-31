@@ -39,7 +39,9 @@ from . import releases, texts
 from .where import NAME, Copy, program_in, this_copy  # noqa: F401  (this_copy: for the callers' convenience)
 
 WORK_PREFIX = '.Audio Multitool-update-'       # the temporary folder next to the app (hidden on a Mac)
+PROBE = '.update-probe-'                        # an empty file, made and deleted to see whether the app's folder can be written
 READY_FILE = 'ready.json'                      # in that folder once all checks passed: a later start may use it
+MOVING = 'moving'                              # in that folder when it is one of a move to Programs (app/moving/work.py), which clears its own away
 LEFTOVER_AFTER_S = 600                         # a temporary folder this old, with no update running, is a leftover
 MAX_UNPACKED = 1500 * 1024 * 1024              # the Windows app unpacks to ~250 MB
 CHECK_TIMEOUT_S = 180                          # a first start can be slow while a virus scanner looks at it
@@ -63,7 +65,7 @@ def cannot_write(copy: Copy) -> str | None:
     probe_folder = None
     try:
         probe_folder = Path(tempfile.mkdtemp(prefix=WORK_PREFIX, dir=copy.folder.parent))
-        inside = copy.folder / f'.update-probe-{uuid.uuid4().hex[:8]}'
+        inside = copy.folder / f'{PROBE}{uuid.uuid4().hex[:8]}'
         inside.write_bytes(b'')
         inside.unlink()
     except OSError as error:
@@ -443,7 +445,7 @@ def sweep(copy: Copy, keep: Path | None = None, busy=lambda: False, log=lambda t
         return []
     for leftover in leftovers:
         try:
-            if (not leftover.is_dir() or leftover.is_symlink() or (keep and leftover == keep)
+            if (not leftover.is_dir() or leftover.is_symlink() or (leftover / MOVING).exists() or (keep and leftover == keep)
                     or now - leftover.stat().st_mtime < LEFTOVER_AFTER_S):
                 continue
         except OSError:

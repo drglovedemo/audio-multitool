@@ -28,6 +28,9 @@ from .visualizer_settings import VisualizerSettings
 from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, startmenu, texts, tray
 from .rightclick_row import RightClickRow
 from .layout_rows import LayoutRows
+from .moving import texts as moving_texts
+from .moving.mover import Mover
+from .moving.panel import MoveRow
 from .openwith import standard
 from .parts import StatusLabel, set_problem
 from .settings_overview import Overview
@@ -112,6 +115,7 @@ class SettingsPage(QWidget):
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
         # The overview, its sections and the search (v.8.29.0, settings_overview.py). Until then one long list.
+        self.mover = Mover(ctx, self)                # the app moves itself to Programs (app/moving)
         self.overview = overview = Overview(scroll)
         layout.addWidget(overview)
         self._make_general(*overview.add_section('general', texts.GROUP_GENERAL, 'info', self._general_now, texts.GROUP_GENERAL))
@@ -135,6 +139,8 @@ class SettingsPage(QWidget):
                                (self.start_with_windows, 'start'), (self.bring_forward, 'bring_forward'),
                                (self.parallel_downloads, 'downloads_at_once'), (self.parallel_files, 'files_at_once')):
             overview.also_found_by(control.parentWidget(), texts.FIND_WORDS[words])     # (the row it stands in)
+        if self.move_row is not None:
+            overview.also_found_by(self.move_row, moving_texts.ROW_WORDS)
         if self.tours_row is not None:
             overview.also_found_by(self.tours_row, texts.FIND_WORDS['tours'])
         for row in self.update_rows:
@@ -341,6 +347,9 @@ class SettingsPage(QWidget):
     def _make_computer(self, opening, starting):
         """How the app and Windows (or macOS) work together."""
         ctx = self.ctx
+        self.move_row = None                # the app moves itself to Programs (app/moving): only in a copy that is not there
+        if self.mover.offered:
+            self.move_row = opening.add(MoveRow(self.mover))
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = StatusLabel()
         self.open_with_state, self.open_with_now = 'off', None      # registered? and which types open with the app (``openwith.standard.Now``)
@@ -675,10 +684,10 @@ class SettingsPage(QWidget):
                 edit.setText(configured.get(name, ''))
             self.check_programs()
 
-    def open_setup(self, language_step: bool = True, look_step: bool = False):
+    def open_setup(self, language_step: bool = True, look_step: bool = False, goes_on=None):
         """The setup window (Run setup again; at start-up when a program is missing or no language was chosen yet):
         made once, then shown again. ``language_step``: start with the language (v.8.4.0), else with the programs;
-        ``look_step``: with the skin (the first start, v.8.42.0)."""
+        ``look_step``: with the skin (the first start, v.8.42.0). ``goes_on``: the app has just moved, or could not (a ``moving.note.Note``)."""
         if self.setup_window is None:
             from .setup.window import SetupWindow
             self.setup_window = SetupWindow(self.installs, self.window(), self.built_language, page=self)
@@ -687,7 +696,7 @@ class SettingsPage(QWidget):
             self.setup_window.choose_wanted.connect(lambda: QTimer.singleShot(100, self, self._choose_when_set_up))
             if self.ctx.tours is not None:      # (its last step says already that a new language needs a restart)
                 self.setup_window.tour_wanted.connect(lambda: self.ctx.tours.start(restart=True))
-        self.setup_window.begin(language_step, look_step)
+        self.setup_window.begin(language_step, look_step, goes_on)
         self.setup_window.show()
         self.setup_window.raise_()
         self.setup_window.activateWindow()
@@ -959,5 +968,7 @@ class SettingsPage(QWidget):
             self.check_programs()
         self._show_switched_off()                  # it may have been changed in Task Manager meanwhile
         self.start_note.setVisible(bool(self.start_note.text()))
+        if self.move_row is not None:
+            self.move_row.shown()
         self.refresh()
         self._show_state()

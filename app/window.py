@@ -39,6 +39,7 @@ DEFAULT_SIZE = (1440, 900)
 HANDLE = 8                      # px, the strip above Activity that can be dragged
 SIDEBAR_WIDTH = 210             # px; a skin with wide letters may take more (Skin.sidebar_grows)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
+STAYS_MS = 1500                 # after a "no" to closing for a move: does a page save first, or does the app stay?
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
 CLOSE_WAIT_S = 15               # closing waits this long at most for the cancelled jobs to end, and
 SWAP_WAIT_S = 45                # this long while a song is being replaced (an update's helper waits 60 s for the app to close)
@@ -590,6 +591,8 @@ class MainWindow(QMainWindow):
         self.programs_tried.connect(self._programs_started)
         self.ctx.update_program = lambda *args, **more: self.settings_page.installs.update(*args, **more)
         self.update_question = None
+        self.move_strip = None                  # a line about the app's own place (app/moving/panel.py)
+        self._setup_goes_on = None              # setup was open when the app moved: it goes on in this copy (``moving.note.Note``)
         self.restart_strip = None               # the same question for an update made ready in the background
         self.bottom_bar.note_clicked.connect(self.show_updates)
         QTimer.singleShot(1500, self.sweep_temp_folders)
@@ -747,18 +750,26 @@ class MainWindow(QMainWindow):
         made.updates.ready.connect(self.ask_restart_for_update)
         made.updates.ready_quietly.connect(self.show_restart_strip)
         made.updates.restart_wanted.connect(self.restart_for_update)
+        # The app moves itself to Programs (app/moving, v.8.42.0)
+        made.mover.close_wanted.connect(self.restart_for_move, Qt.ConnectionType.QueuedConnection)
+        made.mover.said.connect(self.bottom_bar.show_message)
+        made.mover.tell.connect(self._tell_of_move)
         self.show_update_note()
         if self._updates_wanted:
             self._updates_wanted = False
             made.updates.startup()
+            made.mover.startup()
 
     def start_updates(self):
         """Self-update's start-up work (``app.main``): confirm a just-finished update, then the quiet check. Done as soon
         as the Settings page, which holds it, is there: it is built right after the tools' pages."""
+        from .moving import mover
+        self._setup_goes_on = mover.setup_waits()       # asked before the move is settled, which takes the note away
         if self._settings_page is None:
             self._updates_wanted = True
         else:
             self._settings_page.updates.startup()
+            self._settings_page.mover.startup()
 
     def build_rest(self, after_sound: bool = False):
         """Build the waiting pages, one per turn of the event loop, so the window never stops responding for long
@@ -1286,6 +1297,39 @@ class MainWindow(QMainWindow):
         self._quit_application()
         return True
 
+    def _tell_of_move(self, kind: str, what):
+        from .moving import panel
+        if kind == 'offer' and not self.isVisible():
+            return                              # started in the tray: nobody would see it, and it is said only once
+        if self.move_strip is None:
+            self.move_strip = panel.Strip()
+            self._content.insertWidget(self._content.indexOf(self.bottom_bar), self.move_strip)
+        panel.show(self.move_strip, self.settings_page.mover, kind, what)
+
+    def restart_for_move(self):
+        """A tested copy of the app waits beside its place (``app.moving``): close as Quit does, put it there and start it. This copy only ends once
+        that one says that it runs; else it comes back."""
+        mover = self.settings_page.mover
+        if not self.quit_app(again=self.restart_for_move):
+            QTimer.singleShot(STAYS_MS, self, self._did_not_move)
+            return False
+        if self.listener is not None:
+            self.listener.stop_listening()
+        if not mover.go():
+            launch.start_new_copy()
+        self._quit_application()
+        return True
+
+    def _did_not_move(self):
+        """The window stayed open. While a page saves first, it asks again when that is done (``close_again``)."""
+        mover = self.settings_page.mover
+        if mover.ready is None:
+            return
+        if self.jobs.active():
+            QTimer.singleShot(STAYS_MS, self, self._did_not_move)
+        else:
+            mover.stay()
+
     def _quit_application(self):
         QApplication.instance().quit()
 
@@ -1302,7 +1346,11 @@ class MainWindow(QMainWindow):
     def offer_setup_when_checked(self):
         """``app.main`` calls this a moment after the window is shown (never for a start hidden in the tray, or in the
         tests). The language step needs no search; otherwise it waits for the start-up program check's answer instead
-        of looking for the programs again on the window's thread (v.8.6.1)."""
+        of looking for the programs again on the window's thread (v.8.6.1). After a move setup goes on where it was."""
+        if self._setup_goes_on is not None:
+            said, self._setup_goes_on = self._setup_goes_on, None
+            self.settings_page.open_setup(goes_on=said)
+            return
         if language.saved(self.settings) is None or self._programs_missing is not None:
             self.offer_setup(self._programs_missing)
         else:

@@ -153,6 +153,13 @@ def fake_run_registry(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def stand_ins(tmp_path, monkeypatch):
+    """Programs, Downloads, the desktop and the Recycle Bin of every test are folders of its own (app/trial.py), also for a program it starts."""
+    monkeypatch.setenv('AUDIO_MULTITOOL_TRIAL', str(tmp_path / 'trial'))
+    return tmp_path / 'trial'
+
+
+@pytest.fixture(autouse=True)
 def fake_start_menu(tmp_path, monkeypatch):
     """No test puts a shortcut in the real Start menu (v.8.18.0)."""
     from app import startmenu

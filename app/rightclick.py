@@ -70,7 +70,7 @@ def _places(extensions=None, folders: bool = True) -> list[str]:
 
 
 def default_registry():
-    return fileassoc.WindowsRegistry()
+    return fileassoc.default_registry()
 
 
 def entries() -> list[Entry]:
@@ -252,6 +252,12 @@ def turn_off(registry=None, entry: str | None = None) -> None:
     registry = registry or default_registry()
     with _writing:
         _write(registry, set(_found(registry, entries())) - {entry} if entry else set())
+
+
+def commands(registry=None) -> set[str]:
+    """What the lines that are there start."""
+    registry = registry or default_registry()
+    return {command for _entry, _place, key, _listed in _lines(registry, entries()) if (command := registry.get(rf'{key}\command', ''))}
 
 
 def write_again(registry=None) -> None:

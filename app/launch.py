@@ -5,6 +5,7 @@ into Windows, so it must name whichever copy set them up. No Qt here.
 from __future__ import annotations
 
 import sys
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent      # the project folder (in a packaged build: its ``_internal`` folder)
@@ -35,15 +36,19 @@ def start_new_copy(*args: str):
     """Start another copy of the app the way the owner starts it, on its own (Restart now after a new language,
     v.8.4.0). The caller then quits; the new copy waits for nothing, so this copy must already have stopped listening
     for other copies (``single.Incoming.stop_listening``). ``args``: what the new copy is told, e.g. ``TOUR`` and a tour's key."""
-    import os
-    import subprocess
     program_path, script = program()
     bundle = mac_bundle()
     told = list(args)
     args = (['open', '-n', str(bundle)] + (['--args', *told] if told else []) if bundle
             else [str(program_path)] + ([str(script)] if script else []) + told)
-    options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                   cwd=str(ROOT))
+    return on_its_own(args, cwd=str(ROOT))
+
+
+def on_its_own(args, **options):
+    """Start a program that goes on after this one ends."""
+    import os
+    import subprocess
+    options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True) | options
     if os.name != 'nt':
         return subprocess.Popen(args, start_new_session=True, **options)
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -51,6 +56,23 @@ def start_new_copy(*args: str):
         return subprocess.Popen(args, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
     except OSError:
         return subprocess.Popen(args, creationflags=flags, **options)
+
+
+@cache
+def original_bundle(bundle: Path) -> Path | None:
+    """Where a Mac app really is that macOS runs from a random read-only place (it still has its download mark). Only asks: the mark stays. None when
+    this macOS does not say (the call is not in Apple's documentation)."""
+    try:
+        import ctypes
+
+        from core import objc
+        ask = objc.framework('Security').SecTranslocateCreateOriginalPathForURL
+        ask.restype, ask.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_void_p]
+        with objc.pool():
+            found = Path(objc.path_of(ask(objc.file_url(bundle), None)))
+        return found if found.suffix == '.app' and found.is_dir() else None
+    except (AttributeError, OSError):
+        return None
 
 
 def mac_bundle() -> Path | None:
