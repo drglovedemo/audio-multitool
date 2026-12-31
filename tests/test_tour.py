@@ -557,7 +557,7 @@ def test_the_card_finds_room_wherever_the_control_is():
 def test_the_side_column_is_not_given_up_for_the_tours_button(open_window, isolated_settings):
     """In a low window the button stands over the list instead; the column shows in every height it did before."""
     isolated_settings.set(BUTTON_LAYOUT, {'analyzer': LAYOUT_SIDE})
-    window = open_window((1280, 900))
+    window = open_window((1700, 900))       # wide enough in any letters: this is about the height
     page = window.tool_widgets['analyzer']
     window.show_tool('analyzer')
     for view in (page, page.set_view):
@@ -565,7 +565,7 @@ def test_the_side_column_is_not_given_up_for_the_tours_button(open_window, isola
         layout, button = view.buttons, view.buttons.groups.help[0]
         seen = set()
         for height in range(900, 590, -10):
-            window.resize(1280, height)
+            window.resize(1700, height)
             settle(window)
             without = layout._has_room()
             assert (layout.shown == LAYOUT_SIDE) == without, height
@@ -573,7 +573,7 @@ def test_the_side_column_is_not_given_up_for_the_tours_button(open_window, isola
             seen.add((layout.shown, layout.column.isAncestorOf(button)))
         assert (LAYOUT_SIDE, True) in seen
         for height in range(600, 900, 50):                      # and back up
-            window.resize(1280, height)
+            window.resize(1700, height)
             settle(window)
             assert button.isVisible()
 
