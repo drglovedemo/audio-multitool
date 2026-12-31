@@ -107,13 +107,13 @@ def leave(code: int, window) -> int:
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
-    hidden = '--background' in args[1:]
-    queue = '--queue' in args[1:]              # right-click → Add to Audio Multitool queue (app.rightclick, v.8.7.0)        # started at sign-in (app.autostart): only the tray icon, no window
+    hidden = '--background' in args[1:]     # started at sign-in (app.autostart): only the tray icon, no window
     from . import handover, launch
+    queue, page = handover.QUEUE in args[1:], handover.asked_page(args[1:])      # Explorer's right-click menu (app.rightclick)
     tour = next((arg[len(launch.TOUR):] for arg in args[1:] if arg.startswith(launch.TOUR)), '')     # restarted for a tour (v.8.41.0)
     # A copy started to open a song while the app runs (Explorer starts one per song) hands it over and quits before
     # Qt is loaded (V5.95). If that does not work, single.claim below tries again the Qt way and may start listening.
-    if handover.send(files, queue=queue):
+    if handover.send(files, queue=queue, to=page):
         return 0
     if os.name == 'nt':
         # Own taskbar icon instead of Python's.
@@ -134,18 +134,18 @@ def main(argv=None) -> int:
     # One running copy (V5.1): under a lock, hand over (if a copy started listening meanwhile) or start listening.
     # Done before the window is built.
     from . import single
-    handed_over, server = single.claim(files, queue=queue)
+    handed_over, server = single.claim(files, queue=queue, to=page)
     if handed_over:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
     try:
-        return open_window(app, incoming, files, queue=queue, hidden=hidden, tour=tour)
+        return open_window(app, incoming, files, queue=queue, page=page, hidden=hidden, tour=tour)
     except Exception:           # app.startfail says so and waits; a new start must not hand its songs to this copy
         incoming.stop_listening()
         raise
 
 
-def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, tour: str = '') -> int:
+def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, page: str = '', tour: str = '') -> int:
     """Build and show the window and run it until the app closes."""
     from . import single
     from core import startlog
@@ -158,6 +158,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, t
     from core import fonts
     from core.style import AppStyle
     from core import settings, theme
+    from .rightclick import keep_up_in_background
     from .window import MainWindow, install_excepthook
     startlog.note('window code loaded')
 
@@ -169,9 +170,9 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, t
     theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')
     from core import media, playlist
-    songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES for f in files)
+    songs = not page and any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES for f in files)
     # Only the page shown first is built before the window appears (v.8.6.2): the Player when songs were opened
-    window = MainWindow(lazy=True, first='player' if songs or (queue and files) else None)
+    window = MainWindow(lazy=True, first=page if page and page != 'play' and files else 'player' if songs or files and (queue or page) else None)
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)
     startlog.note('window built')
     install_excepthook(window)
@@ -193,8 +194,9 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, t
     incoming.ready.connect(lambda paths, more: window.warm_up())     # before open_paths: connected first, runs first
     incoming.ready.connect(window.open_paths)
     incoming.queued.connect(window.queue_paths)
+    incoming.sent.connect(window.send_paths)
     incoming.wake.connect(window.bring_forward)
-    incoming.add(files, queue=queue)                         # audio files go to the Player, anything else to Library & Tags
+    incoming.add(files, queue=queue, to=page)                         # audio files go to the Player, anything else to Library & Tags
     incoming.release()
     check = os.environ.get('AUDIO_MULTITOOL_CHECK')     # packager/check.py only (app/startcheck.py); never set otherwise
     if check:
@@ -207,6 +209,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, t
             # Settings → Advanced offers the same, and the language is asked once the window is first shown.
             QTimer.singleShot(SETUP_MS, (lambda: window.start_with_tour(tour)) if tour else window.offer_setup_when_checked)
         QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
+        QTimer.singleShot(TRY_PROGRAMS_MS, keep_up_in_background)      # the right-click menu follows a new language
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
         QTimer.singleShot(0, window.start_updates)

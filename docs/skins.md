@@ -2,7 +2,8 @@
 
 Eight complete looks, each with a light and a dark version. Same layout, same controls, same words: only colours, fonts,
 corners, line widths, row heights and textures change. Chosen in the setup window (after the language) and in Settings →
-App → Skin; saved as `skin` in the settings; changes at once. "Hi-fi silver" is the default and is unchanged.
+App → Skin; saved as `skin` in the settings; changes at once. A new copy of the app begins with Monochrome (v.8.42.0; Hi-fi silver before, and people
+  who used the app already keep the look they have). "Hi-fi silver" is what all others are made from and what shows when a skin has a fault.
 
 | Key | Name (English / Spanish) | Taken from | What makes it itself |
 |---|---|---|---|

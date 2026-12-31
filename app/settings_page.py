@@ -26,6 +26,7 @@ from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, 
 
 from .visualizer_settings import VisualizerSettings
 from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, startmenu, texts, tray
+from .rightclick_row import RightClickRow
 from .layout_rows import LayoutRows
 from .parts import StatusLabel, set_problem
 from .settings_overview import Overview
@@ -123,7 +124,7 @@ class SettingsPage(QWidget):
                                                   texts.GROUP_ADVANCED))
         for row, words in ((self.language_row, 'language'), (self.updates_box, 'updates'), (self.skin_row, 'skin'),
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
-                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'),
+                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.right_click_row, 'right_click'), (self.programs_row, 'programs'),
                            *zip(self.visualizer.rows, ('visualizer', 'visualizer_colour', 'visualizer_speed', 'visualizer_low'))):
             overview.also_found_by(row, texts.FIND_WORDS[words])
         for control, words in ((self.cover_place, 'cover_place'), (self.folder_rows, 'folder_rows'), (self.reopen_list, 'reopen_list'),
@@ -349,15 +350,11 @@ class SettingsPage(QWidget):
         self.open_with_remove.setVisible(system.IS_WINDOWS)
         self._show_open_with_state()
         self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
-        # Right-click → Add to queue (v.8.7.0, Windows only)
-        self.right_click = Switch()
-        self.right_click.setAccessibleName(texts.RIGHT_CLICK)
-        self.right_click_row = opening.add(SettingRow(texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE, self.right_click))
-        self.right_click_note = self.right_click_row.add_note(StatusLabel())
-        self._show_right_click_state()
-        self.right_click.toggled.connect(self.set_right_click)
+        # Explorer's right-click menu (v.8.7.0, a line per page v.8.42.0; Windows only)
+        self.right_click_row = opening.add(RightClickRow(ctx.settings, system.IS_WINDOWS))
+        self.right_click_row.placed()
         self.right_click_row.setVisible(system.IS_WINDOWS)
-        self.right_click_note.setVisible(bool(self.right_click_note.text()))
+        self.right_click = self.right_click_row.switches[rightclick.QUEUE_ID]      # setup offers this one
 
         # Bring the window forward when songs are opened from Explorer / Finder (v.8.7.1; on unless switched off)
         self.bring_forward = Switch(checked=focus.enabled(ctx.settings))
@@ -490,9 +487,11 @@ class SettingsPage(QWidget):
         return f"{self.ctx.settings.get('output_root')} · {texts.SAVE_ORIGINALS_NOW[self.save_originals.isChecked()]}", 'dim'
 
     def _computer_now(self) -> tuple[str, str]:
-        on = [words for switch, words in ((self.right_click, texts.RIGHT_CLICK_NOW), (self.start_menu, texts.START_MENU_NOW),
+        on = [words for switch, words in ((self.start_menu, texts.START_MENU_NOW),
                                           (self.start_with_windows, texts.START_NOW), (self.close_to_tray, texts.TRAY_NOW))
               if switch.isChecked()]
+        if self.right_click_row.on():
+            on.insert(0, texts.RIGHT_CLICK_NOW)
         text = ' · '.join(on) or texts.COMPUTER_NOW
         return text[:1].upper() + text[1:], 'dim'
 
@@ -775,36 +774,10 @@ class SettingsPage(QWidget):
     def option_problem(self, switch: Switch) -> str:
         """What went wrong when this switch was last used ('': nothing), for setup's options step."""
         notes = {self.start_menu: (self.start_menu_note, texts.START_MENU_FAILED),
-                 self.right_click: (self.right_click_note, texts.RIGHT_CLICK_FAILED),
+                 self.right_click: (self.right_click_row.note, texts.RIGHT_CLICK_FAILED),
                  self.start_with_windows: (self.start_note, texts.START_CHANGE_FAILED)}
         note, failed = notes.get(switch, (None, ''))
         return note.text() if note is not None and note.text().startswith(failed.split('{')[0]) else ''
-
-    # ----- right-click → Add to queue (v.8.7.0) -----
-    def _say_right_click(self, text: str, role: str = 'dim'):
-        self.right_click_note.setText(text)
-        set_role(self.right_click_note, role)
-        self.right_click_note.setVisible(bool(text))
-
-    def _show_right_click_state(self):
-        if not system.IS_WINDOWS:
-            return
-        try:
-            state = rightclick.state()
-        except OSError as error:
-            state = 'off'
-            self._say_right_click(texts.RIGHT_CLICK_FAILED.format(error=error), 'error')
-        self.right_click.setChecked(state != 'off')
-        if state == 'moved':
-            self._say_right_click(texts.RIGHT_CLICK_MOVED, 'warning')
-
-    def set_right_click(self, on: bool):
-        try:
-            rightclick.turn_on(label=texts.RIGHT_CLICK_LABEL) if on else rightclick.turn_off()
-        except OSError as error:
-            self._say_right_click(texts.RIGHT_CLICK_FAILED.format(error=error), 'error')
-            return
-        self._say_right_click('')
 
     # ----- start and close (V7.05) -----
     def _show_start_state(self):

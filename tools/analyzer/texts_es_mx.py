@@ -441,3 +441,6 @@ TOUR_SAVE_TEXT = ('“{save}” hace una carpeta en “{folder}” con copias nu
 TOUR_TAGS_TITLE = 'Solo el BPM y la tonalidad'
 TOUR_TAGS_TEXT = ('En la lista de canciones, esto escribe el BPM y la tonalidad en las etiquetas. Hace copias, a menos que elijas '
                   'los originales.')
+
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'BPM y tonalidad', 'BPM y tonalidad con Audio Multitool'

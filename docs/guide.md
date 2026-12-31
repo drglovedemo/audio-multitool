@@ -4,7 +4,7 @@ How every part of Audio Multitool works. To install it, see the [front page](../
 
 [Tools](#tools) · [Keyboard shortcuts](#keyboard-shortcuts) · [Output folder](#output-folder) · [Settings](#settings) · [Look and language](#look-and-language) ·
 [First start and updates](#first-start-and-updates) · [Browser sign-in for downloads](#browser-sign-in-for-downloads) ·
-[Open songs with the app](#open-audio-files-with-audio-multitool-instead-of-vlc) · [Problems](#if-something-goes-wrong)
+[Right-click menu](#the-right-click-menu-windows) · [Open songs with the app](#open-audio-files-with-audio-multitool-instead-of-vlc) · [Problems](#if-something-goes-wrong)
 
 **Your original files stay as they are** unless you choose otherwise: only the **Save to original** buttons (Library & Tags, BPM & Key) and Convert's **Convert next to originals** work in your own folders. They ask first (Library & Tags until you tick "Don't ask again") and keep the old version (Recycle Bin or Trash, else `Originals backup`). Everything else goes into the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
 
@@ -199,6 +199,13 @@ An **encrypted** sign-in error is a different problem; closing the browser may n
 Try signing in with Firefox and selecting it instead. The app does not bypass browser protections.
 To read a failed download's full error message, right-click its row and choose **Details…** (or select it and
 press Ctrl+I). The Details window can copy the message and, for sign-in problems, has an **Open Settings** button.
+
+## The right-click menu (Windows)
+
+**Settings → Windows → Right-click menu** puts the app into Explorer's right-click menu, on songs and on folders (up to 100 at once). Open the row and switch on
+what you want, or press **All on**: **Add to queue** (nothing that plays is interrupted), **Play**, **Library & Tags**, **Convert** and **BPM & Key**. The last two
+also show on videos: they use the sound. More than two stand together under “Audio Multitool”; **Group them in one submenu** changes that. On Windows 11
+they are under **Show more options** (or Shift + right-click).
 
 ## Open audio files with Audio Multitool (instead of VLC)
 

@@ -15,6 +15,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 ## v.8.42.0 — not released yet
 
 - **"Make a DJ set…" keeps its name** in every window width, as the messages call it. Play and Open folder give up their words first.
+- **The right-click menu in Explorer has a line for each page** (Settings → Windows → Right-click menu): Add to queue as before, and Play, Library &
+  Tags, Convert and BPM & Key. Switch on the ones you want, or all of them; more than two stand together in one submenu, unless you choose
+  otherwise. Each shows only on files its page can use, and on folders. Up to 100 files go together.
+- **Monochrome is the skin a new copy begins with.** If you use the app already, it looks as before.
 - **Setup:** the line about yt-dlp is no longer cut off while it is being installed.
 - **In Spanish** a DJ set with one such change says "1 posible, 1 difícil".
 

@@ -11,8 +11,9 @@ import logging
 
 from .base import Skin, weight  # noqa: F401  (weight: for theme.py)
 
-DEFAULT = 'silver'
-NAMES = ('silver', 'mono', 'tagger', 'playlist', 'jukebox', 'pocket', 'twoink', 'tracker')     # in the order the pickers show them
+DEFAULT = 'silver'      # the look all others are made from, and the one used when a skin cannot be loaded. A new copy of the app begins with
+                        # Monochrome: ``core.settings.DEFAULTS``
+NAMES = ('mono', 'silver', 'tagger', 'playlist', 'jukebox', 'pocket', 'twoink', 'tracker')     # in the order the pickers show them
 _loaded: dict[str, Skin | None] = {}
 
 

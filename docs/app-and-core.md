@@ -490,6 +490,20 @@ nothing else starts one. Starting the app loads only `tours.py` and the texts (a
   `restart_for_update` (start the helper, close like Quit; if the close is refused, stop the helper). Flow and helper
   steps: `docs/packaging.md` section 3.2.
 
+### `app/rightclick.py` and `app/rightclick_row.py` (v.8.7.0, v.8.42.0): Explorer's right-click menu
+
+Taken over from Video Multitool. A tool offers lines in `ToolSpec.explorer` (`core.toolkit.Line`: id, words in the submenu and on its own, a function that
+gives the file types, folders or not); no list is kept in `app`. The Player has two (`queue`, `play`; audio files only, on a video they would only play
+the sound), Library & Tags the types it can write tags in, Convert and BPM & Key every type they read, videos too.
+- **Written** per user, below `SystemFileAssociations\<ext>\shell` and `Directory\shell`: lines of their own (`AudioMultitool.Queue` as in v.8.7.0, so an old
+  switch stays on; `AudioMultitool.To.03.library`), or one `AudioMultitool.Menu` with all of them. The number is the place in the sidebar. More than two stand
+  together until the person chooses (`right_click_group`).
+- **Cut short at any moment** (closed, power gone) nothing is left that nobody knows: `Entries` names old and new lines first, `Going` those being taken
+  away, and `keep_up` (3 s after a start, on a thread) finishes it. It also follows a new language. Lines of another copy of the app are never touched;
+  Settings then offers **Put right**.
+- **Sent files:** `--to=<page>` is one word, so it is never taken for a file. A busy page says so in the bottom bar.
+- Tests: `tests/test_right_click.py` (every combination, a stop after any write), on a fake registry. Not tested: Explorer itself.
+
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
 No windows; Settings calls it. It never changes a default: it only makes the app a choice the user confirms.
 - **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID

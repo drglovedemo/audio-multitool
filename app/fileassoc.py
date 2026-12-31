@@ -140,6 +140,16 @@ class WindowsRegistry:
         except FileNotFoundError:
             pass
 
+    def delete_if_empty(self, key: str):
+        """Only a key without values and without other keys in it."""
+        try:
+            with self.reg.OpenKey(self.root, key) as handle:
+                keys, values, _changed = self.reg.QueryInfoKey(handle)
+            if not keys and not values:
+                self.reg.DeleteKey(self.root, key)
+        except FileNotFoundError:
+            pass
+
     def delete_tree(self, key: str):
         try:
             with self.reg.OpenKey(self.root, key, 0, self.reg.KEY_ALL_ACCESS) as handle:

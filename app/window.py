@@ -946,6 +946,21 @@ class MainWindow(QMainWindow):
         else:
             self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONGS, error=True)
 
+    def send_paths(self, page: str, paths: list):
+        """Right-click → a page (v.8.42.0): the files and folders go to it, and it comes to the front, as when songs are opened. "Play" on a folder
+        comes here too (on files it is the same as opening them)."""
+        self.sink.write(f'Asked to send {len(paths)} item(s) to {page}')
+        if page == 'play':
+            self._to_player('play_files', paths, True)
+            self.show_tool('player')
+        else:
+            refusal = self.bus.send(page, paths)
+            if refusal:                             # a busy page says so
+                self.show_tool(page)
+                self.bottom_bar.show_message(refusal, error=True)
+        if focus.enabled(self.ctx.settings):
+            self.bring_forward()
+
     # ----- tray (V7.05) -----
     def update_tray(self):
         """Show the tray icon while it is wanted and the desktop has a tray; remove it otherwise."""

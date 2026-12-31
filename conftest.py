@@ -120,6 +120,9 @@ class FakeRegistry:
     def delete_value(self, key, name):
         self.values.pop((key, name), None)
 
+    def delete_if_empty(self, key):
+        pass                    # (a dict has no keys without values)
+
     def delete_tree(self, key):
         for found in [k for k in self.values if k[0] == key or k[0].startswith(key + '\\')]:
             del self.values[found]

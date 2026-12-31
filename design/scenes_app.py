@@ -103,6 +103,21 @@ settings_general, settings_look, settings_player, settings_files, settings_compu
     _section(key) for key in ('general', 'look', 'player', 'files', 'computer'))
 
 
+def settings_right_click(window, temp):
+    """The right-click menu's switches, three of them on. Only shown: nothing is written for Explorer."""
+    from app import texts
+    from app.rightclick_row import _show
+    page = _section('computer')(window, temp) or window.settings_page
+    row = window.settings_page.right_click_row
+    for key, switch in row.switches.items():
+        _show(switch, key in ('queue', 'library', 'converter'))
+    _show(row.group, True)
+    row.summary.setText(texts.RIGHT_CLICK_ON.format(count=3))
+    row.all_off.setEnabled(True)
+    row.set_open(True)
+    return page if page is not window.settings_page else None
+
+
 def settings_search(window, temp):
     """Settings with something typed in the search."""
     _settings(window, ALL_FOUND).overview.box.setText('cover')
@@ -528,6 +543,7 @@ SCENES = {
     'app-settings-player': settings_player,
     'app-settings-files': settings_files,
     'app-settings-computer': settings_computer,
+    'app-settings-right-click': settings_right_click,
     'app-settings-search': settings_search,
     'app-settings-search-none': settings_search_none,
     'app-settings-folded': settings_folded,

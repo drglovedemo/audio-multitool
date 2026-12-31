@@ -276,4 +276,8 @@ TOUR_TEXT = 'Plays songs, and the sound of videos. Start with “{add}”.'
 TOUR_FIRST_TITLE = 'Start here'
 TOUR_FIRST_TEXT = 'In the Player, press “{add}” and choose a folder with songs.'
 
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER_QUEUE, EXPLORER_QUEUE_ALONE = 'Add to queue', 'Add to Audio Multitool queue'
+EXPLORER_PLAY, EXPLORER_PLAY_ALONE = 'Play', 'Play with Audio Multitool'
+
 language.register(__name__)

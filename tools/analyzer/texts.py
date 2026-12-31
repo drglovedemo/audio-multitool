@@ -440,4 +440,7 @@ TOUR_TAGS_TITLE = 'Only the BPM and key'
 TOUR_TAGS_TEXT = ('In the song list, this writes BPM and key into the songs’ tags. It makes copies unless you choose the '
                   'originals.')
 
+# ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
+EXPLORER, EXPLORER_ALONE = 'BPM & Key', 'BPM and key with Audio Multitool'
+
 language.register(__name__)

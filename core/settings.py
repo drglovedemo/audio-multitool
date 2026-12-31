@@ -52,7 +52,7 @@ DEFAULTS = {
     # Look of the window (core.theme, v.8.6.0): 'system' (follow Windows/macOS), 'light' or 'dark'.
     'appearance': 'system',
     # The skin (core/skins, v.8.9.0): one of skins.NAMES; an unknown one means the default.
-    'skin': 'silver',
+    'skin': 'mono',
     # The bottom bar with messages and Activity (redesign step 4). Off: messages pop up for 4 s in the window's
     # bottom-right corner, and Activity opens with Ctrl+J (Cmd+J on a Mac).
     STATUS_BAR: True,
@@ -159,6 +159,8 @@ class Settings:
             saved = {key: value for key, value in saved.items() if value is not None or DEFAULTS.get(key) is None}
             wrong = [key for key, value in saved.items() if not _fits(DEFAULTS.get(key), value)]
             self._data = _merge(DEFAULTS, {key: value for key, value in saved.items() if key not in wrong})
+            if 'skin' not in saved:         # used since before there were skins: it keeps the look it had (v.8.42.0, a new copy begins with another)
+                self._data['skin'] = 'silver'
             if wrong:
                 self.problem = ('values', None, ', '.join(wrong))
 

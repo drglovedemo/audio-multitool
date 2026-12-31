@@ -39,7 +39,7 @@ class OptionsStep(QWidget):
         self.close_to_tray = self._add(page.close_to_tray, app_texts.TRAY, texts.TRAY_NOTE)
         if system.IS_WINDOWS:
             self.start_with_windows = self._add(page.start_with_windows, app_texts.START_WITH_WINDOWS)
-            self.right_click = self._add(page.right_click, app_texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE)
+            self.right_click = self._add(page.right_click, texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE)
         self.reopen_list = self._add(page.reopen_list, app_texts.REOPEN_LIST)
         self.visualizer = Switch(checked=page.visualizer.on())
         self.visualizer.setAccessibleName(app_texts.VISUALIZER)

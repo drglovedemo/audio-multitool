@@ -81,7 +81,7 @@ audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, dialogbar.py (the title bar of every window that opens), fullscreen.py (F11 as a movement), registry.py (finds tools), activity.py,
 │   │                        settings_page.py, settings_overview.py (its overview and search), visualizer_settings.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
-│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
+│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py + rightclick_row.py (Explorer's right-click menu, its row in Settings), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
 │   │                        keys_window.py (F1), sidemenu.py (only icons), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
@@ -157,9 +157,10 @@ Deliberate design decisions. Don't break them.
 
 ## 5. Main flows
 
-- **Add to queue (v.8.7.0, Windows):** `rightclick` writes per-user verbs (audio extensions' `SystemFileAssociations`,
-  `Directory`) that run `run.pyw --queue "%1"`; the copy hands the item over with `"queue": true`, `single.Incoming`
-  gathers a selection (`queued` signal) and `MainWindow.queue_paths` → Player `queue_files` appends without playing.
+- **Explorer's right-click menu (v.8.7.0, a line per page v.8.42.0; Windows):** a tool says in `ToolSpec.explorer` which lines it has and on which files;
+  `rightclick` writes them per user (`SystemFileAssociations`, `Directory`), each on its own or in one submenu. They run `run.pyw --queue "%1"` or
+  `--to=<page> "%1"` ("Play" on a file is the same as opening it); the copy hands the item over, `single.Incoming` gathers a selection (`queued`,
+  `sent`), and `MainWindow.queue_paths` / `send_paths` give it to the page.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`; the packaged
   Windows program does that even earlier, `packager/hooks/first_hand_over.py`, v.8.13.4), else create
   `QApplication`, claim the single copy (`single`), choose the language, build `MainWindow` (tools found by `registry`), show
