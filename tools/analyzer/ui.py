@@ -32,6 +32,7 @@ from .setview import SetView, tour_buttons
 from .tag_window import TagSaver
 
 MIX_KEYS = 'Ctrl+Shift+M'
+LONGEST_NAME = 32           # letters of a set's name over the page
 SETS = 'dj_sets'            # the smaller page (``tool.py``)
 PAGE_MARGIN = 28            # px left and right of the page
 COLUMN_KEYS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']     # remembered under these, whatever the language
@@ -207,12 +208,12 @@ class AnalyzerTab(QWidget):
         foot.addWidget(self.status)
         page_box.addWidget(strip)
         self.set_view = SetView(ctx, self._for_a_set, store=store)
-        self.set_view.new_wanted.connect(self._choose_for_new_set)
         self.set_view.pick_wanted.connect(self._choose_more)
         self.set_view.files_wanted.connect(self._files_for_set)
         self._for_set: list | None = None   # files and folders that go into the set as soon as they are analyzed
         self.set_view.changed.connect(self._set_enabled)
-        self._new_set = False               # New set was pressed: the button makes one, though there is a set
+        self._set_name = self.set_view.set.name
+        self.set_view.changed.connect(self._name_changed)
         self.pages.currentChanged.connect(lambda _index: self.under_shown.emit(self.shown_under()))
         self.pages.addWidget(self.set_view)
         self.buttons = ButtonLayout(self.list_page, ctx.settings, 'analyzer', Groups(
@@ -784,7 +785,7 @@ class AnalyzerTab(QWidget):
 
     # ----- the DJ set (setview.py) -----
     def _has_set(self) -> bool:
-        return bool(self.set_view.set.everything()) and not self._new_set
+        return bool(self.set_view.set.everything())
 
     def _chosen_for_set(self) -> list:
         """The selected songs, else every one shown. Without a result they are in it too, and it says why they have no place."""
@@ -815,6 +816,22 @@ class AnalyzerTab(QWidget):
     # ----- the smaller page in the sidebar -----
     def shown_under(self) -> str:
         return SETS if self.pages.currentWidget() is self.set_view else ''
+
+    def under_title(self) -> str:
+        """What stands over the page: the set's own name, if it has one ('': the page's)."""
+        name = self.set_view.set.name if self.shown_under() == SETS else ''
+        return name if len(name) <= LONGEST_NAME else name[:LONGEST_NAME - 1].rstrip() + '…'
+
+    def _name_changed(self):
+        name = self.set_view.set.name
+        if name != self._set_name:
+            self._set_name = name
+            if self.shown_under() == SETS:
+                self.under_shown.emit(SETS)
+
+    def heading_menu(self, menu: QMenu):
+        """Behind the set's name (app/headingmenu.py)."""
+        self.set_view.fill_menu(menu)
 
     def show_under(self, key: str):
         """The sidebar: the DJ sets, or the songs ('')."""
@@ -865,7 +882,6 @@ class AnalyzerTab(QWidget):
         if self._busy or not chosen:
             self.status.setText(texts.SET_NEEDS)
             return
-        self._new_set = False
         logic.save_options(set_made=True)
         self._show_page(self.set_view)
         self.set_view.make([self._set_song(entry) for entry in chosen])
@@ -884,12 +900,6 @@ class AnalyzerTab(QWidget):
     def show_list(self):
         self._show_page(self.list_page)
         self.table.setFocus()
-
-    def _choose_for_new_set(self):
-        self._new_set = True
-        self._set_enabled()
-        self.show_list()
-        self.status.setText(texts.SET_PICK)
 
     def _choose_more(self):
         self.show_list()

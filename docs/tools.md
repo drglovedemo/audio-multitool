@@ -633,6 +633,11 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
   text says all of it, for screen readers. Songs not placed follow after a line that says so. Dragging: `core/rowdrag.py`.
 - **Find a better song…** (`better_for`): songs that lower the cost of the whole set at that place, from the set (the two change places) or from the page. The
   panel takes the place of the song's own, in the same width.
+- **Which set it is (v.8.43.0):** `SetList.name` ('' for a new one) is part of every step of Undo and is remembered with the set. *New set* (`begin_new`) empties
+  set and name, *Clear list* (`clear`) only the songs; both stay on the page. The name is the page's heading (`AnalyzerTab.under_title`), and
+  `app/headingmenu.py` shows a menu behind it, which `SetView.fill_menu` fills.
+- **Songs whose result is from an older version** (`memory.outdated`: nothing of what v.8.42.0 hears) are analyzed again when the page is first shown or a saved
+  set is opened (`_bring_up_to_date`, quietly); a speed chosen by hand stays (`SetList.new_results`).
 - **One line at the bottom says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well. Its button
   does it (`_do_hint`).
 - **The panel for a song** (`SongPanel`) holds `SetView`'s own keys and shows only those that fit what is selected. **The energy** (`EnergyLine`) shows when

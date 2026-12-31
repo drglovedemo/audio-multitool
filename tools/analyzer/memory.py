@@ -121,6 +121,11 @@ def _put_right(result: Result, songs: dict) -> Result:
     return logic.with_choice(result, bpm if isinstance(bpm, (int, float)) and bpm > 0 else None, key if isinstance(key, str) and logic.camelot_of(key) else '')
 
 
+def outdated(result: Result) -> bool:
+    """From before v.8.42.0, which hears more: a DJ set keeps its songs' results, and those know nothing of it."""
+    return not (result.beat_steady or result.key_votes or result.octave_sure or result.bpm_chosen or result.key_chosen)
+
+
 class Remembered:
     """The remembered results. Read it on a background thread (a full one takes a moment); any thread may use it."""
 

@@ -30,6 +30,7 @@ from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, Message
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
 from .sidemenu import SideMenu
+from .headingmenu import HeadingMenu
 from .underpages import UnderPages
 from .setup import sources as setup_sources, texts as setup_texts
 from .update import texts as update_texts
@@ -542,6 +543,9 @@ class MainWindow(QMainWindow):
         self.tabs.blend_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.shown_title(i)))
         self.tabs.heading.connect(self.page_title.setText)
+        self.heading_menu = HeadingMenu(self.page_title, self.tabs)
+        for changed in (self.tabs.changed, self.tabs.heading):
+            changed.connect(lambda _what: self.heading_menu.look())
         self.under_pages = UnderPages(self.tabs, self.settings)
         self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')

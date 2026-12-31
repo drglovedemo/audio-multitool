@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QHBoxLayout, QInputDialog, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from core import icons, motion, safety, theme
 from core.bus import play_note
@@ -56,8 +56,7 @@ def length_words(seconds: float) -> str:
 
 
 class SetView(QWidget):
-    new_wanted = Signal()       # to the list of songs, to choose some for another set
-    pick_wanted = Signal()      # … for this one
+    pick_wanted = Signal()      # to the list of songs, to choose some for this set
     files_wanted = Signal(bool) # songs from the computer for this set (True: a folder)
     changed = Signal()          # the set became empty, or is not any more
 
@@ -73,7 +72,8 @@ class SetView(QWidget):
         self.store = store or setstore.Store()
         self.set.songs, self.set.aside = self.store.current()       # as it was when the app closed
         self._restored = bool(self.set.everything())    # … its files were not looked for yet
-        self._saved_name, self.last_saved = '', None
+        self.set.name = self.store.name
+        self.last_saved: Path | None = None     # the folder this set was saved in, or opened from
         self._keep = QTimer(self)
         self._keep.setSingleShot(True)
         self._keep.setInterval(KEEP_MS)
@@ -100,7 +100,8 @@ class SetView(QWidget):
         top = FlowRow(spacing=6)
         layout.addLayout(top)
         self.add_button = MenuButton(texts.SET_ADD, None, texts.SET_ADD_TIP)
-        self.new_button = button(texts.SET_NEW, self.new_wanted.emit, 'ghost', texts.SET_NEW_TIP, icon='plus')
+        self.new_button = button(texts.SET_NEW, self.new_set, 'ghost', texts.SET_NEW_TIP, icon='plus')
+        self.clear_button = button(texts.SET_CLEAR, self.clear_list, 'ghost', texts.SET_CLEAR_TIP, icon='clear')
         self.undo_button = button(texts.SET_UNDO, self.undo, 'ghost', texts.SET_UNDO_NONE, icon='undo')
         self.saved_button = MenuButton(texts.SAVED_SETS, 'ghost', texts.SAVED_SETS_TIP)
         self.shape_box = QComboBox()
@@ -168,12 +169,13 @@ class SetView(QWidget):
         foot.addWidget(says)
         page_box.addWidget(strip)
         self.buttons = ButtonLayout(self.work, ctx.settings, 'analyzer', Groups(
-            add=[self.add_button], edit=[self.new_button, self.saved_button], results=[self.folder_button],
+            add=[self.add_button], edit=[self.new_button, self.clear_button, self.saved_button], results=[self.folder_button],
             help=tour_buttons(ctx), own=[self.undo_button, self.shape_box, self.order_button], choices={self.shape_box: self.shape_box},
-            finish=[self.play_button, self.save_button], narrow_top=[[self.undo_button], [self.new_button], [self.order_button]], narrow_foot=[[self.play_button]]),
+            finish=[self.play_button, self.save_button], narrow_top=[[self.undo_button], [self.new_button, self.clear_button], [self.order_button], [self.saved_button]],
+            short={self.saved_button: texts.SAVED_SHORT}, narrow_foot=[[self.play_button]]),
             across=across, top=top, foot=actions, foot_box=foot, status=says, margins=2 * PAGE_MARGIN, one_line=True)
         self.empty_undo = button(texts.SET_UNDO, self.undo, None, icon='undo')
-        first = MenuButton(texts.EMPTY_CHOOSE, 'primary', texts.SET_ADD_TIP)
+        self.first = first = MenuButton(texts.EMPTY_CHOOSE, 'primary', texts.SET_ADD_TIP)
         saved = MenuButton(texts.SAVED_SETS, None, texts.SAVED_SETS_TIP)
         self.empty = EmptySet([first, saved, self.empty_undo], tour_buttons(ctx))
         page(self.empty)
@@ -199,6 +201,50 @@ class SetView(QWidget):
         theme.bind(self, self._draw_hint_sign)
         self.refresh()
         QApplication.instance().aboutToQuit.connect(self._leave)
+
+    # ----- which set it is -----
+    def new_set(self):
+        """An empty set without a name, here on the page. The one before comes back with Undo."""
+        self._empty(self.set.begin_new)
+
+    def clear_list(self):
+        """Every song out of this set. Undo brings them back."""
+        self._empty(self.set.clear)
+
+    def _empty(self, change):
+        if self.busy:
+            return
+        self.clip.stop()
+        self.close_swap()
+        change()
+        self._speeds_changed = self._restored = False
+        self.refresh('')
+        self.first.setFocus()
+
+    def ask_name(self) -> QInputDialog:
+        """Ask what the set is called, without waiting."""
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle(texts.SET_RENAME_TITLE)
+        dialog.setLabelText(texts.SET_RENAME_LABEL)
+        dialog.setTextValue(self.set.name)
+        dialog.setOkButtonText(texts.SET_RENAME_DO)
+        dialog.setCancelButtonText(texts.CANCEL)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.textValueSelected.connect(self.rename)
+        dialog.open()
+        return dialog
+
+    def rename(self, name: str):
+        if not self.busy and self.set.rename(name):
+            self.refresh('')
+
+    def fill_menu(self, menu: QMenu):
+        """The menu behind the set's name."""
+        for words, slot, on in ((texts.SET_RENAME, self.ask_name, True), (texts.SET_NEW, self.new_set, bool(self.set.everything() or self.set.name)),
+                                (texts.SET_CLEAR, self.clear_list, bool(self.set.everything())), (texts.SAVE_SET, self.save_set, bool(len(self.set)))):
+            menu.addAction(words, slot).setEnabled(on and not self.busy)
+        menu.addSeparator()
+        self._add_saved(menu)
 
     # ----- making a set, and ordering it again: in the background -----
     def make(self, songs: list[setlist.SetSong]):
@@ -248,6 +294,32 @@ class SetView(QWidget):
     def _shape_chosen(self, *_):
         logic.save_options(set_shape=self.shape())
         self.order_again()
+
+    def _bring_up_to_date(self):
+        """Songs whose result is from an older version of the app are heard again, quietly; the set can be used meanwhile. Then the energies."""
+        paths = sorted({one.path for one in self.set.songs if not one.missing and memory.outdated(one.found)})
+        if not paths:
+            self._find_energy()
+            return
+        results = {}
+
+        def work(job):
+            def finished(index, outcome):
+                if isinstance(outcome, logic.Result):
+                    results[paths[index]] = outcome
+                job.report(len(results) / len(paths) * 100)
+            memory.analyze_many(paths, cancel=job.token, on_known=lambda known: [finished(*each) for each in known.items()], on_result=finished)
+            return True
+
+        def done(_result):
+            shown = {path: logic.in_range(result, logic.options()['bpm_range']) for path, result in results.items()}
+            before = [(one.id, one.result.bpm, one.result.camelot) for one in self.set.songs]
+            if self.set.new_results(shown):
+                if before != [(one.id, one.result.bpm, one.result.camelot) for one in self.set.songs]:
+                    self._speeds_changed = True         # the order was made with the old ones
+                self.refresh()
+            self._find_energy()
+        self.ctx.jobs.submit(texts.JOB_AGAIN.format(count=len(paths)), 'BPM & Key', work, on_done=done, ask_before_close=False)
 
     def _find_energy(self):
         """The energy of songs that were analyzed before the app knew it: found quietly, the set can be used meanwhile."""
@@ -350,13 +422,13 @@ class SetView(QWidget):
         def done(there):
             self.set.know({one.id: {'missing': not here} for one, here in zip(songs, there or ()) if one.missing == here})
             self.refresh()
-            self._find_energy()
+            self._bring_up_to_date()
         self.ctx.jobs.submit(texts.JOB_SET.format(count=len(songs)), 'BPM & Key', lambda job: [one.path.is_file() for one in songs],
                              on_done=done, ask_before_close=False)
 
     def _remember(self):
         try:
-            if self.store.keep(self.set.songs, self.set.aside):
+            if self.store.keep(self.set.songs, self.set.aside, self.set.name):
                 self.store.save()
         except OSError as error:
             self.ctx.log(texts.SET_NOT_KEPT.format(reason=error))
@@ -374,7 +446,7 @@ class SetView(QWidget):
         if self.busy or not len(self.set):
             return
         guard = self.ctx.guard()
-        window = savewindow.SaveWindow(self, self.set.songs, len(self.set.aside), guard.root, self._saved_name)
+        window = savewindow.SaveWindow(self, self.set.songs, len(self.set.aside), guard.root, self.set.name)
         accepted = window.exec() == QDialog.DialogCode.Accepted
         window.deleteLater()
         if accepted and not self.busy:
@@ -382,7 +454,6 @@ class SetView(QWidget):
 
     def save_as(self, name: str, items: list, key_style: str):
         guard = self.ctx.guard()
-        self._saved_name = name
         failed, made = [], []
 
         def work(job):
@@ -399,8 +470,7 @@ class SetView(QWidget):
             if saved is None:
                 self._say(failed[0] if failed else texts.SAVESET_STOPPED, error=bool(failed))
                 return
-            self.last_saved = saved.folder
-            self.folder_button.setVisible(True)
+            self.last_saved, self.set.name = saved.folder, name
             self.store.add(name, saved.folder, saved.files)
             try:
                 self.store.save()
@@ -411,8 +481,8 @@ class SetView(QWidget):
                 words += texts.SAVESET_FAILED.format(count=len(saved.failed), first=f'{saved.failed[0][0].name} ({saved.failed[0][1]})')
             if saved.notes:
                 words += texts.SAVESET_NOTES.format(count=len(saved.notes))
+            self.refresh()
             self._say(words, error=bool(saved.failed))
-            self._set_enabled()
         self._set_busy(True)
         self._say(texts.SAVESET_SAVING.format(count=len(items)))
         self.ctx.jobs.submit(texts.SAVESET_JOB.format(count=len(items)), 'BPM & Key', work, on_done=done,
@@ -424,6 +494,9 @@ class SetView(QWidget):
 
     def _fill_saved(self, menu: QMenu):
         menu.clear()
+        self._add_saved(menu)
+
+    def _add_saved(self, menu: QMenu):
         saved = self.store.saved()
         for name, when, folder, count in saved[:20]:
             action = menu.addAction(texts.SAVED_LINE.format(name=name, count=count).replace('&', '&&'))
@@ -443,11 +516,10 @@ class SetView(QWidget):
             if not songs or all(one.missing for one in songs):
                 self._say(texts.SAVED_GONE.format(name=name), error=True)
                 return
-            self.set.put(songs)
-            self._saved_name, self.last_saved = name, folder
-            self.folder_button.setVisible(True)
+            self.set.put(songs, name=name)
+            self.last_saved, self._speeds_changed = folder, False
             self.refresh(texts.SAVED_OPENED.format(name=name))
-            self._find_energy()
+            self._bring_up_to_date()
         self.close_swap()
         self._run(1, work, done)
 
@@ -617,6 +689,9 @@ class SetView(QWidget):
             self.aside.ensurePolished()
             set_words(self.aside, self.aside.fontMetrics().elidedText(words_aside, Qt.TextElideMode.ElideRight, swappanel.WIDTH - 96).replace('&', '&&'))
         self.front.setCurrentWidget(self.work if self.set.everything() else self.empty)
+        self.empty.show_again(logic.options()['set_made'] or bool(self.store.saved()))
+        self.folder_button.setVisible(self.last_saved is not None and self.last_saved in {folder for name, _when, folder, _count in self.store.saved()
+                                                                                        if name == self.set.name})
         what = self.set.last_change
         self.empty_undo.setVisible(bool(what))
         self.undo_button.setToolTip(texts.SET_UNDO_TIP.format(what=texts.SET_UNDO_WHAT[what]) if what else texts.SET_UNDO_NONE)
@@ -714,6 +789,7 @@ class SetView(QWidget):
         self.undo_button.setEnabled(free and bool(self.set.last_change))
         self.order_button.setEnabled(free and len(self.set) > 1)
         self.new_button.setEnabled(free)
+        self.clear_button.setEnabled(free and bool(self.set.everything()))
         self.pin_button.setEnabled(free and bool(placed))
         self.swap_button.setEnabled(free and len(placed) == 1 and len(self.set) > 1)
         self.out_button.setEnabled(free and bool(ids))

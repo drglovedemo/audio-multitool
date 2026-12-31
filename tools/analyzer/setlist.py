@@ -88,7 +88,8 @@ class SetList:
     def __init__(self):
         self.songs: tuple[SetSong, ...] = ()
         self.aside: tuple[SetSong, ...] = ()
-        self._undos: list[tuple[str, tuple, tuple]] = []     # (what was done, the set before it)
+        self.name = ''                  # as it was named or saved; '' for a new one
+        self._undos: list[tuple[str, tuple, tuple, str]] = []     # (what was done, the set before it, its name)
 
     # ----- reading -----
     def __len__(self) -> int:
@@ -114,24 +115,25 @@ class SetList:
         return sum(one.seconds or 0 for one in self.songs)
 
     # ----- changing it: each is one step of Undo -----
-    def _become(self, what: str, songs: Iterable[SetSong], aside: Iterable[SetSong] | None = None) -> bool:
-        songs, aside = tuple(songs), self.aside if aside is None else tuple(aside)
-        if songs == self.songs and aside == self.aside:
+    def _become(self, what: str, songs: Iterable[SetSong], aside: Iterable[SetSong] | None = None, name: str | None = None) -> bool:
+        songs, aside, name = tuple(songs), self.aside if aside is None else tuple(aside), self.name if name is None else name
+        if (songs, aside, name) == (self.songs, self.aside, self.name):
             return False
-        self._undos.append((what, self.songs, self.aside))
+        self._undos.append((what, self.songs, self.aside, self.name))
         del self._undos[:-MOST_UNDOS]
-        self.songs, self.aside = songs, aside
+        self.songs, self.aside, self.name = songs, aside, name
         return True
 
     @property
     def last_change(self) -> str:
-        """What Undo takes back ('' for nothing): 'new', 'order', 'move', 'pin', 'out', 'swap', 'speed' or 'add'."""
+        """What Undo takes back ('' for nothing): 'new', 'order', 'move', 'pin', 'out', 'swap', 'speed', 'add', 'clear' or
+        'name'."""
         return self._undos[-1][0] if self._undos else ''
 
     def undo(self) -> str:
         if not self._undos:
             return ''
-        what, self.songs, self.aside = self._undos.pop()
+        what, self.songs, self.aside, self.name = self._undos.pop()
         return what
 
     def start(self, songs: Iterable[SetSong], order: list[int] | None = None):
@@ -140,14 +142,23 @@ class SetList:
         songs = list(songs)
         placed = [one for one in songs if one.can_be_placed]
         order = propose(placed) if order is None else order
-        self._become('new', [placed[n] for n in order], [one for one in songs if not one.can_be_placed])
+        name = '' if self.everything() else self.name       # (one that was emptied, or named first, keeps its name)
+        self._become('new', [placed[n] for n in order], [one for one in songs if not one.can_be_placed], name)
 
-    def put(self, songs: Iterable[SetSong], aside: Iterable[SetSong] = ()):
+    def put(self, songs: Iterable[SetSong], aside: Iterable[SetSong] = (), name: str = ''):
         """A set exactly as it was saved, also with songs that somebody placed without a BPM or key."""
-        self._become('new', songs, aside)
+        self._become('new', songs, aside, name)
+
+    def begin_new(self):
+        """An empty one without a name."""
+        self._become('new', (), (), '')
 
     def clear(self):
-        self._become('new', (), ())
+        """Every song out; it is still this set."""
+        self._become('clear', (), ())
+
+    def rename(self, name: str) -> bool:
+        return self._become('name', self.songs, None, name.strip())
 
     def order(self, order: list[int]) -> bool:
         """The set in another order (``propose(self.songs)``)."""
@@ -226,7 +237,7 @@ class SetList:
         def new(songs):
             return tuple(replace(one, **facts[one.id]) if one.id in facts else one for one in songs)
         self.songs, self.aside = new(self.songs), new(self.aside)
-        self._undos = [(what, new(songs), new(aside)) for what, songs, aside in self._undos]
+        self._undos = [(what, new(songs), new(aside), name) for what, songs, aside, name in self._undos]
 
     def new_results(self, results: dict[Path, logic.Result]) -> bool:
         """Songs were analyzed again, or somebody put them right. A speed chosen in this set stays, unless the new one was chosen as well."""

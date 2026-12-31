@@ -62,7 +62,8 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 - **Listen** (or the sign between two songs) plays just that change: the end of the first song, both together with the beats matched, then the beginning of the next. It is a listening help, not a finished mix.
 - **Order:** slow to fast, energy that rises, or a peak near the end. The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
 - **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
-- **Saved sets** opens one again.
+- **Saved sets** opens one again. The set's name stands over the page; the arrow behind it has **Rename…** and the rest.
+- **New set** starts an empty one, **Clear list** takes every song out of this one. Undo brings back what was there.
 
 The set is still there after a restart. To add songs later, press **Add songs**, or right-click them on BPM & Key and choose **Add to the DJ set**.
 

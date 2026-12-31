@@ -58,12 +58,16 @@ SET_HAS_THEM = 'Estas canciones ya están en el set de DJ.'
 SETS_TITLE = 'Sets de DJ'
 SETS_TIP = 'Canciones en un buen orden para mezclar.'
 SET_NEW = 'Set nuevo'
-SET_NEW_TIP = 'Deshacer recupera este.'
+SET_NEW_TIP = 'Empieza uno vacío. Deshacer recupera este.'
+SET_CLEAR, SET_CLEAR_TIP = 'Vaciar lista', 'Quita todas las canciones. Deshacer las recupera; no se borra ningún archivo.'
+SET_RENAME, SET_RENAME_TITLE, SET_RENAME_LABEL, SET_RENAME_DO = 'Cambiar nombre…', 'Nombre del set', 'Nombre:', 'Aceptar'
+JOB_AGAIN = Plural('Volver a escuchar {count} canción del set de DJ', 'Volver a escuchar {count} canciones del set de DJ')
 SET_UNDO = 'Deshacer'
 SET_UNDO_TIP = 'Deshacer: {what}'
 SET_UNDO_NONE = 'Todavía no hay nada que deshacer.'
 SET_UNDO_WHAT = {'new': 'el set nuevo', 'order': 'el orden nuevo', 'move': 'mover canciones', 'pin': 'fijar canciones', 'out': 'quitar canciones',
-                 'swap': 'el cambio de canción', 'speed': 'la otra velocidad', 'add': 'agregar canciones'}
+                 'swap': 'el cambio de canción', 'speed': 'la otra velocidad', 'add': 'agregar canciones', 'clear': 'vaciar la lista',
+                 'name': 'el nombre nuevo'}
 SET_ORDER = 'Ordenar otra vez'
 SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan.'
 SET_PIN = 'Fijar'
@@ -164,7 +168,7 @@ SAVESET_NOTES = Plural(' {count} quedó un poco distinta; mira Actividad.', ' {c
 SAVESET_STOPPED = 'Se detuvo. No se guardó nada.'
 SAVESET_OPEN = 'Abrir carpeta'
 SAVESET_OPEN_TIP = 'Abre la carpeta del último set que guardaste.'
-SAVED_SETS = 'Sets guardados'
+SAVED_SETS, SAVED_SHORT = 'Sets guardados', 'Guardados'
 SAVED_SETS_TIP = 'Abre un set que guardaste antes. Deshacer recupera este.'
 SAVED_NONE = 'Todavía no hay sets guardados'
 SAVED_LINE = Plural('{name}  ({count} canción)', '{name}  ({count} canciones)')
@@ -187,6 +191,7 @@ PANEL_LISTEN = 'Escuchar el cambio'
 ENERGY_WORD = 'Energía'
 ENERGY_LINE = 'Energía desde la primera canción hasta la última'
 EMPTY_TITLE = 'Haz tu primer set de DJ'
+EMPTY_TITLE_AGAIN = 'Set de DJ nuevo'
 EMPTY_CHOOSE = 'Elegir canciones'
 EMPTY_STEPS = ('1. Elige canciones', '2. Revisa el orden', '3. Guárdalo')
 EMPTY_STEPS_MORE = ('De BPM y tonalidad, o directo de tus carpetas.', 'La app las ordena. Ves qué cambios quedan bien.',
