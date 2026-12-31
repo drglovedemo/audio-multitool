@@ -2,7 +2,8 @@
 one, and back, while the rest goes over from the one view into the other (``core.motion.blend``, which paints it).
 
 Turned round half-way, it goes on from where it is. Where the page shows no cover (the taller list), the large one grows a
-little in its own place instead. The bars beside the cover come back when it has arrived.
+little in its own place instead. The bars beside the cover travel with it (v.8.39.0) and go on moving; where only one
+of the two views has them, they fade.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ class CoverFlight:
             before.quiet = True             # the picture taken now must not have it: it goes on from there
         else:
             self.start, self.old = self._seen_at(), self._shown()._seen() if self._seen_at() else None
+        self.bars_from = before.bars_at() if before is not None and before.end is not None else tab.visualizer.places()
+        self.bars_to = [None, None]
         self.end = self.new = self.view = None
         self.fades = 0                      # 1: it appears, -1: it goes away (the page shows no cover)
         self._away(True)
@@ -41,6 +44,7 @@ class CoverFlight:
         for view in (self.tab.cover, self.tab.big_cover):
             view.away = away
             view.update()
+        self.tab.visualizer.set_away(away)
 
     # ----- called by the blend -----
     def arrive(self):
@@ -53,20 +57,28 @@ class CoverFlight:
             self.start, self.fades = _less(self.end), 1
         self.new = self.view._seen(whole=True) if self.fades >= 0 else self.old
         self.old = self.old or self.new
-        self.tab.visualizer.arrange()       # away until the cover is there
+        self.tab.visualizer.arrange()
+        self.bars_to = self.tab.visualizer.places()
 
     def taken(self):
         """The pictures without it are made."""
         self._away(False)
 
     def place(self) -> QRectF:
-        a, b, part = self.start, self.end, self.part
-        return QRectF(*(x + (y - x) * part for x, y in zip(a.getRect(), b.getRect())))
+        return _between(self.start, self.end, self.part)
+
+    def bars_at(self) -> list[QRectF | None]:
+        """Where the bars of each side are now."""
+        return [_between(a, b, self.part) if a and b else a or b for a, b in zip(self.bars_from, self.bars_to)]
 
     def paint(self, painter: QPainter):
         if self.quiet or self.start is None or self.end is None:
             return
         part = self.part
+        for bars, a, b, at in zip(self.tab.visualizer.sides, self.bars_from, self.bars_to, self.bars_at()):
+            if at:
+                painter.setOpacity(1.0 if a and b else part if b else 1 - part)
+                bars.paint_at(painter, at)
         whole = 1.0 if not self.fades else part if self.fades > 0 else 1 - part
         place = self.place()
         painter.setOpacity(whole)
@@ -82,7 +94,11 @@ class CoverFlight:
         if self.tab.flight is self:         # (not when the next one has taken over)
             self.tab.flight = None
             self._away(False)
-            self.tab.visualizer.begin()
+            self.tab.visualizer.arrange()
+
+
+def _between(a: QRectF, b: QRectF, part: float) -> QRectF:
+    return QRectF(*(x + (y - x) * part for x, y in zip(a.getRect(), b.getRect())))
 
 
 def _less(place: QRectF) -> QRectF:

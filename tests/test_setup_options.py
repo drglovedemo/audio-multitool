@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from PySide6.QtWidgets import QToolTip
 
 from app import autostart, launch, rightclick, startmenu, texts
 from app.setup import texts as setup_texts
@@ -132,3 +133,21 @@ def test_saving_into_the_originals_can_be_chosen_in_setup_and_follows_in_setting
     assert not page.ask_originals.isChecked()
     page.ask_originals.click()
     assert page.ctx.settings.get(ASK_ORIGINALS) is True
+
+
+def test_the_visualizer_can_be_switched_in_setup_and_keeps_its_shape(page):
+    player = lambda: page.ctx.settings.section('player')    # noqa: E731
+    page.ctx.settings.update_section('player', visualizer_shape='wave')
+    _setup, step = options(page)
+    assert step.visualizer.isChecked()                      # on, as in the app
+    step.where.click()
+    assert QToolTip.text() == step.where.toolTip() and texts.LAYOUT_CHOICES['side'] in QToolTip.text()
+    step.visualizer.click()
+    assert page.visualizer.on()                             # not before Continue
+    step.continue_button.click()
+    assert player()['visualizer'] is False and page.visualizer.shape.currentData() == 'off'
+    _setup, step = options(page)
+    assert not step.visualizer.isChecked()
+    step.visualizer.click()
+    step.continue_button.click()
+    assert player()['visualizer'] is True and page.visualizer.shape.currentData() == 'wave'

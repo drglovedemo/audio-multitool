@@ -65,12 +65,13 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Its folder rows** (v.8.23.0): the first cover found inside. Compact: like a song's row. Roomy (every row, songs too, v.8.23.1): 46 px,
   cover 32 px, under a folder's name the number of songs (`ROOMY_*` in `core/theme.py`). Monochrome has no stripes there (`Skin.plain_queue`), only faint lines.
 - **Its size grip** (v.8.33.0): in the header before "Title", 24 px, the two corner lines of the page cover's grip in the header's own colour
-  (`Skin.header_ink`); under the mouse a panel with a line round it. Covers 20-96 px, corners never rounder than 10 px, letters up to 20 % bigger
-  (pixel letters never), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
+  (`Skin.header_ink`); under the mouse a panel with a line round it. Covers 20-96 px, corners never rounder than 10 px, letters as much bigger as the row from
+  46 px on (v.8.39.0; pixel letters in whole steps), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
 - **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 4 px wide with round ends, one every 10 px, 18 px from the cover or the song's name; the first up to 92 % of the
   cover's height and 55 % opaque in the colour for what plays, the last 12 % and 5 %. Both sides alike. Still: a 2 px line. Never behind words or
   buttons, and quieter than the title and the Play key. Other looks by choice (v.8.37.0, `core/visuals.py`): wave or dots, thin or thick; with the person's
   or the cover's colours it is stronger (85-95 %), and a gradient keeps 45 % at the end, so its last colour is seen.
+  Low beside the cover by choice (v.8.39.0): never over half the height, a quarter beside the cover.
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
   corners 7 px). `SEARCH_*` and `LIST_COVER*` in `core/theme.py`.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,

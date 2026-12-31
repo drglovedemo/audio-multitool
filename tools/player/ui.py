@@ -14,7 +14,7 @@ import threading
 from collections import deque
 from pathlib import Path
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QMenu, QScrollArea, QSlider, QVBoxLayout, QWidget)
@@ -49,7 +49,7 @@ from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
 from .rowbuttons import RowButtons
-from .rowlook import QueueTree, SongDelegate
+from .rowlook import QueueTree, SongDelegate, text_growth
 from .rowsize import RowSize
 from .sleep import SleepTimer
 from .visualizer import Visualizer
@@ -75,8 +75,17 @@ class _Content(QWidget):
     it prefers (192 px) down to its minimum (170 px) and the page scrolled on a small window (2 px on Windows' taller
     controls). This makes the page ask only for the height its parts need at their minimum."""
 
+    placed = None           # called when everything on the page has its new place, before any of it is drawn
+
     def heightForWidth(self, width: int) -> int:
         return self.layout().totalMinimumHeightForWidth(width)
+
+    def event(self, event):
+        done = super().event(event)
+        if self.placed is not None and event.type() in (QEvent.Type.Resize, QEvent.Type.LayoutRequest):
+            self.layout().activate()
+            self.placed()
+        return done
 
 
 class _Relay(QObject):
@@ -310,7 +319,7 @@ class PlayerTab(QWidget):
         # the list
         self.table = QueueTree(list(texts.COLUMNS), texts.LIST_NAME)
         self.table.setItemDelegate(SongDelegate(self.table))
-        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 140, ALBUM: 140, LENGTH: 80},
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 140, ALBUM: 140, LENGTH: self._length_width},
                                identity=(TITLE,), weights={TITLE: 2, ARTIST: 1, ALBUM: 1}, right=(LENGTH,), fill=ALBUM,
                                key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
         self.eq_panel.toggle_button.clicked.connect(self._keep_list_room)
@@ -334,7 +343,7 @@ class PlayerTab(QWidget):
         self.row_drag = RowDrag(self)
         self.row_buttons = RowButtons(self)
         self.follower = Follower(self)
-        self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, how long it lasts
+        self.list_head = ListHead(self, self.finder, self.follower)     # the search bar; how long the list is
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.list_menu.show)
         info = add_shortcut(self, fileinfo.KEYS, self.list_menu.file_info, what=texts.INFO_TITLE)
@@ -343,7 +352,7 @@ class PlayerTab(QWidget):
             add_shortcut(self.table, keys, lambda step=step: self.list_menu.move(step), what=what).setContext(
                 Qt.ShortcutContext.WidgetShortcut)
 
-        self.foot_row = QWidget()                   # the message, and at most one thing to do about it (Undo)
+        self.foot_row = _Content()                  # the message, and at most one thing to do about it (Undo)
         foot = QHBoxLayout(self.foot_row)
         foot.setContentsMargins(0, 0, 0, 0)
         foot.setSpacing(8)
@@ -357,8 +366,10 @@ class PlayerTab(QWidget):
         foot.addStretch()
         self.sleep = SleepTimer(self)
         foot.addWidget(self.sleep.button)
+        foot.addWidget(self.list_head.times)        # how long the list is, under its right end
         self.status_button.setVisible(False)
         self._status_action = None
+        self.foot_row.placed = self.list_head.fit_times
         for part in (self.bar_box, self.add_row, self.big_panel, self.cover, self.now_words, self.head_box, self.transport_row,
                      self.no_volume, self.volume_part, self.output_button, self.seek_row, self.sound_row, self.list_head,
                      self.table, self.foot_row, self.add_files_button, self.add_folder_button, self.bar_line,
@@ -396,6 +407,10 @@ class PlayerTab(QWidget):
         self.finder.retheme()
         self._update_buttons()
         self._mark_all()
+
+    def _length_width(self) -> int:
+        """The Length column: wider for the bigger letters of bigger rows."""
+        return round(80 * text_growth(getattr(self.table.itemDelegate(), 'cover', None)))
 
     def _drop_scroll_bar(self):
         """Take the page's scroll bar away when everything fits without it. Qt keeps it if the page is too tall only

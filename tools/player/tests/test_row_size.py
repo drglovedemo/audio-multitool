@@ -5,8 +5,9 @@ import time
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QFontMetrics, QImage, QPixmap
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QStyleOptionViewItem
 
 from core import theme
 from tools.player import covers, logic
@@ -142,11 +143,27 @@ def test_kept_covers_are_limited_by_memory(tab, monkeypatch):    # noqa: F811
     assert (songs[-1], 96) in thumbs._done and (songs[0], 96) not in thumbs._done and songs[0] not in thumbs._sizes
 
 
-def test_letters_grow_a_little_and_pixel_letters_never(monkeypatch):
-    assert text_growth(None) == text_growth(24) == text_growth(32) == 1 < text_growth(64) < text_growth(96) == pytest.approx(1.2)
+def test_letters_grow_with_the_rows_and_pixel_letters_in_whole_steps(monkeypatch):
+    assert text_growth(None) == text_growth(24) == text_growth(32) == 1 < text_growth(41) < text_growth(64)
+    assert all(text_growth(side) == pytest.approx(row_height(side) / theme.ROOMY_ROW) for side in range(32, 97))
     from dataclasses import replace
     monkeypatch.setattr(theme, 'skin', lambda real=theme.skin(): replace(real, text_step=12))
-    assert text_growth(96) == 1
+    assert text_growth(64) == 1 and text_growth(96) == 2
+
+
+def test_bigger_letters_fit_their_rows_and_the_length_column(tab):    # noqa: F811
+    tab.columns.own.clear()
+    before = tab.table.columnWidth(3)
+    tab.row_size.choose(96)
+    title = tab.titles
+    option = QStyleOptionViewItem()
+    option.initFrom(tab.table)
+    title.initStyleOption(option, tab.table.model().index(0, 0))
+    letters = QFontMetrics(option.font)
+    assert 2 * letters.height() <= row_height(96)               # a folder's two lines
+    assert before * 1.9 < tab.table.columnWidth(3) and letters.horizontalAdvance('83:45') < tab.table.columnWidth(3) - 16
+    tab.row_size.reset()
+    assert tab.table.columnWidth(3) == before
 
 
 def test_dragging_in_a_long_list_is_quick(tab):    # noqa: F811

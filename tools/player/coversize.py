@@ -196,6 +196,7 @@ class CoverSize(QObject):
     def choose(self, side: int):
         self.wanted = self.fitting(side, self.place)
         self.fit()
+        motion.settle(self.tab.cover)           # everything moves in the same picture
 
     def choose_place(self, place: str):
         if place != self.wanted_place:

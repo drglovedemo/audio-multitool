@@ -64,6 +64,7 @@ FIND_WORDS = {
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
     'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras',
     'visualizer_colour': 'degradado portada carátula', 'visualizer_size': 'delgado grueso ancho', 'visualizer_speed': 'velocidad tranquilo suave',
+    'visualizer_low': 'bajo altura alto parejo',
     'cover_place': 'carátula imagen centro lado izquierda derecha posición', 'folder_rows': 'portada tamaño grandes chicas compactas amplias carpetas',
     'reopen_list': 'recordar canciones continuar cola inicio', 'media_keys': 'reproducir pausa siguiente anterior atajos',
     'status_bar': 'mensajes actividad', 'animations': 'movimiento efectos',
@@ -176,6 +177,7 @@ VISUALIZER_SIZE = 'Tamaño del visualizador'
 VISUALIZER_SIZES = {'thin': 'Delgado', 'normal': 'Mediano', 'thick': 'Grueso'}
 VISUALIZER_SPEED = 'Movimiento del visualizador'
 VISUALIZER_SPEEDS = {'calm': 'Tranquilo', 'normal': 'Medio', 'lively': 'Animado'}
+VISUALIZER_LOW = 'Visualizador más pequeño junto a la portada'
 VISUALIZER_PREVIEW = 'Vista previa del visualizador'
 REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
 MEDIA_KEYS = 'Usar las teclas multimedia del teclado para el Reproductor'

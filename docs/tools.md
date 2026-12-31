@@ -993,9 +993,10 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   folder. `ListMenu.move_to(parent, at)` does the move: a song in the middle of another folder gets `folder = None`, which splits
   that folder's row in two (the one way left to do that); back in its own folder (`belongs`) it joins it again. Undo step: `Moved` (the order and the
   songs' folders). Off while finding. A drop in 5,000 songs: ~80 ms. The shuffled order never changes by it (the message says so).
-- **The line above the list (v.8.20.0; `listhead.py`, `ListHead`):** the search bar, the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).
-  `refresh()` runs in `_look_ahead` and `_update_buttons` (~0.1 ms at 5,000 songs); the position only changes the time left. In a
-  narrow window the times give way first, and a search takes the whole line. Folder rows show their length (`_folder_lengths`).
+- **The line above the list (v.8.20.0; `listhead.py`, `ListHead`):** the search bar, the button to the playing song and the one for a taller list.
+  Its `times`, "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on), stand in the page's last line under the list (v.8.39.0).
+  `refresh()` runs in `_look_ahead` and `_update_buttons` (~0.1 ms at 5,000 songs); the position only changes the time left. The times
+  give way to a message there (`fit_times`); in a narrow window a search takes the whole line above. Folder rows show their length (`_folder_lengths`).
 - **How the rows look (v.8.21.0; `rowlook.py`, `QueueTree`, `SongDelegate`):** the playing row's tint is decided while drawing, so a song
   change touches no other row (songs that are past were dimmed until v.8.25.0: they looked unplayable). `_show_order()` (from
   `_look_ahead` and `_update_buttons`) tells the list. `TINT` stays lighter than a selected row; a test checks the words on it in every skin.
@@ -1009,7 +1010,9 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   45 Hz to 13 kHz, evenly spaced in octaves, +3.2 dB an octave from 200 Hz; the volume is taken out again. `Visualizer._rooms` cuts the free room beside the
   cover from what stands there; two `Bars` widgets lie exactly in it, so nothing else is redrawn but the page's ground. 30 pictures a second; after a late one
   the next is left out. Hidden page, minimized, switched off, no animations: no timer and no tap. Option `visualizer`.
-  **Its looks (v.8.37.0):** `core/visuals.py` holds the choices (`look_of`: `visualizer_shape`, `_colour`, `_size`, `_speed`, `_colours` in the section `player`; the
+  **In the same picture as the cover (v.8.39.0):** `_Content.placed` calls `arrange` when the page's layout stands and before it is drawn (a timer came one picture
+  late), and another number of bars takes over the levels (`visuals.resampled`) instead of beginning at zero. A test looks at every picture drawn while resizing.
+  **Its looks (v.8.37.0):** `core/visuals.py` holds the choices (`look_of`: `visualizer_shape`, `_colour`, `_size`, `_speed`, `_low`, `_colours` in the section `player`; the
   usual ones are exactly the look of v.8.35.0), the colours (`Paint`: three stops and how they fade) and the drawing (`Side`). `core/covercolours.py` finds up to three
   colours of a cover: 40 × 40 pixels, grouped by hue and brightness, at least `APART` from each other, `readable` on the page's ground (about 4 ms, once a song and
   only with "Cover colors"). `Visualizer.set_cover` lets them go over as the cover does. The preview in Settings (`app/visualizer_settings.py`) uses the same `Side` with
@@ -1019,8 +1022,8 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
 - **The size grip (v.8.33.0; `rowsize.py`, `RowSize`):** a child of the list's header; `ListHeader.lead` moves the word "Title" aside for it. Option
   `row_cover` (px, 20-96; None: `folder_rows` decides, which is what a double-click and choosing in Settings or the setup set it to). It sets `cover` on
   both of the list's delegates (`rowlook.row_height`: one rule for all sizes; Qt gives every row the height of the first) and lays the list out again,
-  with the row that was at the top when the drag began back at the top. Pictures of the rows on their way (`rowfold`, `rowshift`) are ended first. While dragging,
-  `Thumbs.hold` keeps covers from being read again at every size: those at hand are stretched, and read once it is let go. About 6 ms a step with 5,000 songs.
+  with the row that was at the top when the drag began back at the top. Pictures of the rows on their way (`rowfold`, `rowshift`) are ended first. The letters grow with the row
+  (`text_growth`), the Length column with them. While dragging, `Thumbs.hold` keeps covers from being read again at every size: those at hand are stretched, and read once it is let go. About 6 ms a step with 5,000 songs.
 - **File info (v.8.25.0; `fileinfo.py`):** right-click → File info…, Ctrl+I (nothing selected: the playing song). `facts` words what ffprobe
   says (tested without a window), `FileInfo` reads on a helper thread. A bit rate the file does not state is the whole file's, as "about".
 - **Buttons on the row under the mouse (v.8.21.0; `rowbuttons.py`, `RowButtons`):** one pair for the whole list, over the end of the title.
@@ -1145,8 +1148,8 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   the page 118 px wider than a 960×600 window). A `LinesLabel` that is not on screen holds its whole text (no width yet).
 - **Into the big view and back (v.8.36.0, `coverflight.py`):** `set_big_view` gives `motion.blend` a `CoverFlight` (`moving=`): both covers are left
   out of the two pictures (`CoverView.away`) and the flight draws the one cover from place to place over them, 350 ms (`motion.COVER`). Turned
-  round, the next flight begins where the last one is. `tab.flight` is None when nothing moves. The bars (`visualizer.py`) are away meanwhile and
-  begin at zero afterwards (`Visualizer.begin`); in the big view their room is what is free beside `CoverView.square()`.
+  round, the next flight begins where the last one is. `tab.flight` is None when nothing moves. The bars (`visualizer.py`) travel with it (v.8.39.0): the flight
+  draws them between their two places (`Side.paint_at`), still moving with the sound; in the big view their room is what is free beside `CoverView.square()`.
 - **Mini player (V7.55, `mini.py`, every text in `mini_texts.py`):** `MiniPlayer(tab)`, a `QWidget` with no parent and
   `Qt.Tool | WindowStaysOnTopHint` (off the taskbar/Dock, stays while the main window is minimised or in the tray;
   `WA_MacAlwaysShowToolWindow` so a Mac does not hide it when another app is in front). V7.65: also

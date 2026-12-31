@@ -26,6 +26,7 @@ OPTIONS_INTRO = 'You can change these later in Settings.'
 START_MENU_NOTE = 'If you want to keep the app’s folder somewhere else, move it there first.'
 TRAY_NOTE = 'To quit, use the tray icon’s menu.'
 RIGHT_CLICK_NOTE = 'In Explorer, under Show more options.'
+VISUALIZER_WHERE = 'Some button layouts, such as {layout}, have no room for it. Big view shows it in all of them.'
 SAVE_ORIGINALS_NOTE = 'Old versions go to the Recycle Bin (Trash on a Mac). Off: edits are saved as copies.'
 OPEN_WITH_NOTE = 'Adds it to "Open with". You then choose it yourself.'
 

@@ -69,6 +69,7 @@ FIND_WORDS = {
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
     'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
     'visualizer_colour': 'colour gradient cover artwork', 'visualizer_size': 'thin thick width', 'visualizer_speed': 'speed calm lively smooth',
+    'visualizer_low': 'low short height tall even',
     'cover_place': 'artwork picture middle side left right position', 'folder_rows': 'cover size bigger smaller compact roomy folders',
     'reopen_list': 'remember songs resume queue startup', 'media_keys': 'play pause next previous shortcuts',
     'status_bar': 'messages activity bottom', 'animations': 'motion movement effects',
@@ -181,6 +182,7 @@ VISUALIZER_SIZE = 'Visualizer size'
 VISUALIZER_SIZES = {'thin': 'Thin', 'normal': 'Normal', 'thick': 'Thick'}
 VISUALIZER_SPEED = 'Visualizer movement'
 VISUALIZER_SPEEDS = {'calm': 'Calm', 'normal': 'Normal', 'lively': 'Lively'}
+VISUALIZER_LOW = 'Smaller visualizer next to the cover'
 VISUALIZER_PREVIEW = 'Preview of the visualizer'
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
 MEDIA_KEYS = 'Use the keyboard’s media keys for the Player'

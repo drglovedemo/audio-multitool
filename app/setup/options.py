@@ -3,14 +3,15 @@ nobody has to find them there.
 
 Nothing is decided here: every switch is a copy of the one in Settings (``SettingsPage``), and Continue sets that one, which
 does the work. Until then nothing changes, so closing the window changes nothing. The Start menu's switch starts on the first
-time (the owner's choice); all others show how things are."""
+time (the owner's choice); all others show how things are. The visualizer (v.8.39.0) is a drop-down in Settings: its switch here is only
+on or off, and on brings back the shape chosen there."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QHBoxLayout, QToolTip, QVBoxLayout, QWidget
 
-from core import system
-from core.widgets import SettingGroup, SettingRow, Switch, button, label, set_role
+from core import motion, system
+from core.widgets import SettingGroup, SettingRow, Switch, button, label, set_icon, set_role
 
 from .. import startmenu
 from .. import texts as app_texts
@@ -40,6 +41,13 @@ class OptionsStep(QWidget):
             self.start_with_windows = self._add(page.start_with_windows, app_texts.START_WITH_WINDOWS)
             self.right_click = self._add(page.right_click, app_texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE)
         self.reopen_list = self._add(page.reopen_list, app_texts.REOPEN_LIST)
+        self.visualizer = Switch(checked=page.visualizer.on())
+        self.visualizer.setAccessibleName(app_texts.VISUALIZER)
+        words = texts.VISUALIZER_WHERE.format(layout=app_texts.LAYOUT_CHOICES['side'])
+        self.where = button('', self._say_where, 'icon', words)     # the tooltip, also on a click
+        set_icon(self.where, 'info')
+        self.where.setAccessibleName(words)
+        self.group.add(SettingRow(app_texts.VISUALIZER, '' if motion.enabled() else app_texts.VISUALIZER_NOTE, self.where, self.visualizer))
         self.save_originals = self._add(page.save_originals, app_texts.SAVE_ORIGINALS, texts.SAVE_ORIGINALS_NOTE)
         if system.IS_WINDOWS or system.IS_MAC:
             self.open_with_note = StatusLabel()
@@ -66,6 +74,9 @@ class OptionsStep(QWidget):
         self.switches[switch] = original, problem
         return switch
 
+    def _say_where(self):
+        QToolTip.showText(self.where.mapToGlobal(QPoint(0, self.where.height())), self.where.toolTip(), self.where)
+
     def _open_with_said(self, text: str, role: str):
         try:
             self.open_with_note.setText(text)
@@ -87,6 +98,8 @@ class OptionsStep(QWidget):
             set_role(problem, 'error')
             problem.setVisible(bool(wrong))
             failed = failed or bool(wrong)
+        if self.visualizer.isChecked() != self.page.visualizer.on():
+            self.page.visualizer.set_on(self.visualizer.isChecked())
         self.page.ctx.settings.set(startmenu.OFFERED, True)
         if failed:
             self.window().fit()

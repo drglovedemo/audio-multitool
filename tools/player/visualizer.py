@@ -1,7 +1,7 @@
 """The bars (or wave, or dots: ``core/visuals.py``) beside the page's cover that move with the music (v.8.35.0), as in the logo: the bass next to the cover, the treble
 at the edges, where they get lower and paler.
 
-In the big view too (v.8.36.0), beside the large cover.
+In the big view too (v.8.36.0), beside the large cover; on the way there they go with it (v.8.39.0, ``coverflight.py``).
 
 They show the real sound after the equalizer (``soundtap.py``), lined up with what is heard now. ``Visualizer`` finds the free
 room on both sides of the cover (one side when the song's name or the page's edge is on the other, none when there is too little), and runs only
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSizeF, Qt, QTimer
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QWidget
 
@@ -53,6 +53,7 @@ class Visualizer(QObject):
         self._soon.setSingleShot(True)
         self._soon.setInterval(0)
         self._soon.timeout.connect(self.arrange)
+        content.placed = self.arrange       # with the cover, not a picture later (v.8.39.0)
         for part in (content, tab.cover, tab.big_cover, tab):
             part.installEventFilter(self)
         tab.ctx.settings.on_change(self._setting_changed)
@@ -63,7 +64,7 @@ class Visualizer(QObject):
 
     # ----- when -----
     def wanted(self) -> bool:
-        return self.on and motion.enabled() and self.tab.flight is None and self.tab.queue.current is not None
+        return self.on and motion.enabled() and self.tab.queue.current is not None
 
     def seen(self) -> bool:
         return self.tab.isVisible() and not self.tab.window().isMinimized() and any(not bars.isHidden() for bars in self.sides)
@@ -140,14 +141,20 @@ class Visualizer(QObject):
         if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.Resize, QEvent.Type.Move, QEvent.Type.Show, QEvent.Type.Hide,
                             QEvent.Type.ParentChange):
             self._soon.start()
+            if part in (self.tab.cover, self.tab.big_cover) and event.type() in (QEvent.Type.Resize, QEvent.Type.Move):
+                self.arrange()                  # it may be drawn before the page is told
         return False
 
-    def begin(self):
-        """The cover has arrived in the other view: the bars rise beside it."""
-        self._levels = None
+    def set_away(self, away: bool):
+        """They travel with the cover into the other view (coverflight.py), which draws them meanwhile."""
         for bars in self.sides:
-            bars.show_levels(())
-        self.arrange()
+            bars.away = away
+            bars.update()
+
+    def places(self) -> list[QRectF | None]:
+        """Where each side is on the tab now (None: it is not shown)."""
+        return [None if bars.isHidden() or not bars.isVisible() else
+                QRectF(QPointF(bars.mapTo(self.tab, QPoint())), QSizeF(bars.size())) for bars in self.sides]
 
     def look_soon(self):
         self._soon.start()
@@ -163,7 +170,25 @@ class Visualizer(QObject):
                 bars.raise_()
             if bars.isHidden() != (room is None):
                 bars.setVisible(room is not None)
+        if self._levels is not None and self._count() and self._as_many(self._count()):     # as high in the new width at once
+            self._show_levels()
         self.refresh()
+
+    def _count(self) -> int:
+        return max((side.count for side in self.sides if not side.isHidden()), default=0)
+
+    def _as_many(self, bars: int) -> bool:
+        """The levels for this number of bars. Were they for another?"""
+        if self._levels is not None and len(self._levels) == bars:
+            return False
+        import numpy as np
+        self._levels = np.zeros(bars) if self._levels is None else np.array(visuals.resampled(self._levels, bars))
+        return True
+
+    def _show_levels(self):
+        for side in self.sides:
+            if not side.isHidden():
+                side.show_levels(self._levels)
 
     def _rooms(self) -> list[QRect | None]:
         """The free room left and right of the cover, on the page."""
@@ -221,12 +246,11 @@ class Visualizer(QObject):
         self._move()
 
     def _move(self):
-        bars = max((side.count for side in self.sides if not side.isHidden()), default=0)
+        bars = self._count()
         if not bars:
             return
         import numpy as np
-        if self._levels is None or len(self._levels) != bars:
-            self._levels = np.zeros(bars)
+        self._as_many(bars)
         rise, fall, sink = visuals.MOVES[self.look.speed]
         wanted, down = np.zeros(bars), sink
         if self.playing:
@@ -239,9 +263,7 @@ class Visualizer(QObject):
         self._levels = self._levels + (wanted - self._levels) * np.where(wanted > self._levels, rise, down)
         if not self.playing and not self._up():
             self._levels = np.zeros(bars)
-        for side in self.sides:
-            if not side.isHidden():
-                side.show_levels(self._levels)
+        self._show_levels()
 
 
 def _beside(room: QRect, taken: QRect, towards: int) -> QRect:
