@@ -12,7 +12,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.44.0 — not released yet
+## v.8.44.0 — 31 December 2026
 
 - **Play the set is a live set now.** It has a player of its own at the bottom right of the DJ sets page:
   - **Songs go over into each other on the beat.** The next one comes in at the speed of the one that ends, its pitch unchanged, and then glides to its own.
