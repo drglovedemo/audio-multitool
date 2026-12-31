@@ -507,6 +507,7 @@ class AnalyzerTab(QWidget):
                 self.entries[entry_id].result = result
         self._queued -= results.keys()
         self._refresh_rows(results)
+        self._tell_set(results)
         self._set_enabled()
 
     def _show_result(self, entry_id, outcome):
@@ -529,6 +530,7 @@ class AnalyzerTab(QWidget):
         late, self._late = self._late, set()
         if late:
             self._refresh_rows(late)
+            self._tell_set(late)
             self._set_enabled()
 
     def _analyzed(self, counts, total):
@@ -654,8 +656,14 @@ class AnalyzerTab(QWidget):
             self.status.setText(texts.NOT_REMEMBERED.format(reason=error))
         entry.result = logic.with_choice(entry.result, bpm, key)
         self._refresh_rows([entry.id])
+        self._tell_set([entry.id])
         self.mix_bar.refresh()
         self._set_enabled()
+
+    def _tell_set(self, ids):
+        """Songs that are in the DJ set too have another result now: the set shows and saves that one."""
+        results = {self.entries[i].path: self.shown_result(self.entries[i]) for i in ids if i in self.entries and self.entries[i].result is not None}
+        self.set_view.new_results(results)
 
     def let_app_decide(self, entry):
         try:

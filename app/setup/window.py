@@ -128,6 +128,8 @@ class SetupWindow(QDialog):
         if goes_on is not None and goes_on.why:
             self.show_options()
             self.options_step.stays(goes_on.why)
+            if goes_on.then.get(MOVE_THEN) is True and hasattr(self.options_step, 'open_with'):
+                self.options_step.open_with.setChecked(True)            # it was chosen, and not done yet
         elif goes_on is not None:
             self.show_programs()
             if goes_on.then.get(MOVE_THEN) is True and self.page is not None:

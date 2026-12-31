@@ -143,10 +143,42 @@ def test_when_somebody_says_no_to_closing_the_app_stays(qtbot, running, closes, 
     qtbot.waitUntil(lambda: not [p for p in place.programs_folder().iterdir()], timeout=5000)
 
 
+def test_no_to_closing_gives_the_move_up_though_another_job_runs(qtbot, running, closes, monkeypatch):
+    """A download of hours is no page that saves first."""
+    import threading
+    window, held = window_with(qtbot), threading.Event()
+    monkeypatch.setattr(type(window), 'quit_app', lambda self, again=None: False)
+    monkeypatch.setattr('app.window.STAYS_MS', 50)
+    moves = window.settings_page.mover
+    moves.close_wanted.disconnect()
+    moves.start()
+    qtbot.waitUntil(lambda: moves.ready is not None, timeout=20000)
+    window.jobs.submit('a download', 'downloader', lambda job: held.wait(20))
+    try:
+        assert not window.restart_for_move()
+        qtbot.waitUntil(lambda: moves.ready is None, timeout=5000)
+        assert not window.restart_for_move() and closes == []                   # given up: nothing to restart for
+    finally:
+        held.set()
+
+
+@windows
+def test_open_audio_files_switched_off_together_with_the_move(qtbot, running, closes, monkeypatch):
+    fileassoc.set_up_windows()
+    window, _setup, step = options_of(qtbot)
+    window.settings_page._show_open_with_state()
+    _window, _setup, step = options_of(qtbot)
+    assert step.open_with.isChecked()
+    step.open_with.click()
+    step.continue_button.click()
+    qtbot.waitUntil(lambda: bool(closes), timeout=20000)
+    assert fileassoc.windows_state() == 'off' and closes[0][2]['open_with'] is False
+
+
 def test_a_failed_change_brings_this_copy_back_with_the_reason(qtbot, running, monkeypatch):
     window = window_with(qtbot)
     moves_ = window.settings_page.mover
-    moves_.ready, moves_.then = object(), {'setup': True}
+    moves_.ready, moves_.then = object(), {'setup': True, 'open_with': True}
 
     def refuses(ready, then):
         raise work.CannotMove('Something is using this folder: X')
@@ -157,6 +189,7 @@ def test_a_failed_change_brings_this_copy_back_with_the_reason(qtbot, running, m
     setup = window.settings_page.open_setup(goes_on=said)
     assert setup.options_step.move_said.text() == 'The app was not moved. Something is using this folder: X'
     assert not setup.options_step.move.isChecked()
+    assert not system.IS_WINDOWS or setup.options_step.open_with.isChecked()    # chosen before, and not forgotten
 
 
 def test_after_the_move_setup_goes_on_with_the_downloads(qtbot, running, stand_ins, monkeypatch):
@@ -215,6 +248,16 @@ def test_the_line_moves_it(qtbot, running, closes):
     line_at_start(qtbot, window).buttons[0].click()
     qtbot.waitUntil(lambda: bool(closes), timeout=20000)
     assert closes == [('go', __version__, {}), 'quit']
+
+
+def test_why_the_line_could_not_move_it_is_said(qtbot, running, closes, monkeypatch):
+    window, said = window_with(qtbot), []
+    monkeypatch.setattr(window.bottom_bar, 'show_message', lambda words, **more: said.append((words, more.get('error'))))
+    line = line_at_start(qtbot, window)
+    monkeypatch.setattr(work, 'prepare', lambda *_args, **_more: (_ for _ in ()).throw(work.CannotMove(texts.DRIVE_FULL)))
+    line.buttons[0].click()
+    qtbot.waitUntil(lambda: (texts.STAYS.format(reason=texts.DRIVE_FULL), True) in said, timeout=20000)
+    assert closes == []
 
 
 def test_a_stick_gets_no_line_but_the_row_in_settings(qtbot, running, monkeypatch):

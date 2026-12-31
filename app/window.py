@@ -754,6 +754,7 @@ class MainWindow(QMainWindow):
         made.mover.close_wanted.connect(self.restart_for_move, Qt.ConnectionType.QueuedConnection)
         made.mover.said.connect(self.bottom_bar.show_message)
         made.mover.tell.connect(self._tell_of_move)
+        made.mover.failed.connect(self._move_failed)
         self.show_update_note()
         if self._updates_wanted:
             self._updates_wanted = False
@@ -1306,12 +1307,20 @@ class MainWindow(QMainWindow):
             self._content.insertWidget(self._content.indexOf(self.bottom_bar), self.move_strip)
         panel.show(self.move_strip, self.settings_page.mover, kind, what)
 
+    def _move_failed(self, why: str):
+        """Said here too: the line that was pressed is gone, and the row in Settings is not in sight."""
+        if why:
+            from .moving import texts as moving_texts
+            self.bottom_bar.show_message(moving_texts.STAYS.format(reason=why), error=True)
+
     def restart_for_move(self):
         """A tested copy of the app waits beside its place (``app.moving``): close as Quit does, put it there and start it. This copy only ends once
         that one says that it runs; else it comes back."""
-        mover = self.settings_page.mover
+        mover, before = self.settings_page.mover, set(self.jobs.active())
+        if mover.ready is None:                 # it was given up meanwhile
+            return False
         if not self.quit_app(again=self.restart_for_move):
-            QTimer.singleShot(STAYS_MS, self, self._did_not_move)
+            QTimer.singleShot(STAYS_MS, self, partial(self._did_not_move, before))
             return False
         if self.listener is not None:
             self.listener.stop_listening()
@@ -1320,13 +1329,13 @@ class MainWindow(QMainWindow):
         self._quit_application()
         return True
 
-    def _did_not_move(self):
-        """The window stayed open. While a page saves first, it asks again when that is done (``close_again``)."""
+    def _did_not_move(self, before: set):
+        """The window stayed open. While a page saves first (a job that was not there ``before``), it asks again when that is done (``close_again``)."""
         mover = self.settings_page.mover
         if mover.ready is None:
             return
-        if self.jobs.active():
-            QTimer.singleShot(STAYS_MS, self, self._did_not_move)
+        if set(self.jobs.active()) - before:
+            QTimer.singleShot(STAYS_MS, self, partial(self._did_not_move, before))
         else:
             mover.stay()
 

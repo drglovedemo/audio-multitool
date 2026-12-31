@@ -11,7 +11,9 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from dataclasses import fields, replace
+from datetime import datetime
 from pathlib import Path
 
 from core import parallel, settings
@@ -62,11 +64,34 @@ def _chosen_path() -> Path:
 
 
 def chosen() -> dict[str, dict]:
+    """For showing: nothing, when it cannot be read just now."""
     try:
-        stored = json.loads(_chosen_path().read_bytes())
-    except (OSError, ValueError):
+        return _read_chosen()
+    except OSError:
         return {}
-    return {key: value for key, value in stored.items() if isinstance(value, dict)} if isinstance(stored, dict) else {}
+
+
+def _read_chosen() -> dict[str, dict]:
+    """OSError when another program holds the file: then nothing may be written over it. A damaged one is set aside."""
+    path = _chosen_path()
+    for wait in (0.05, 0.15, None):         # a virus scanner lets go of it in a moment
+        try:
+            data = path.read_bytes()
+            break
+        except FileNotFoundError:
+            return {}
+        except OSError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+    try:
+        stored = json.loads(data)
+        if not isinstance(stored, dict):
+            raise ValueError('no list of songs')
+    except ValueError:
+        os.replace(path, path.with_name(f'bpm-key-chosen.broken-{datetime.now():%Y-%m-%d-%H%M%S}.json'))
+        return {}
+    return {key: value for key, value in stored.items() if isinstance(value, dict)}
 
 
 def _write_chosen(songs: dict):
@@ -79,13 +104,13 @@ def _write_chosen(songs: dict):
 
 def choose(path, *, bpm: float | None = None, key: str = ''):
     """Remember it for this song. Raises OSError when it cannot be written."""
-    songs = chosen()
+    songs = _read_chosen()
     songs.setdefault(_key(path), {}).update({**({'bpm': bpm} if bpm else {}), **({'key': key} if key else {})})
     _write_chosen(songs)
 
 
 def forget_choice(path):
-    songs = chosen()
+    songs = _read_chosen()
     if songs.pop(_key(path), None) is not None:
         _write_chosen(songs)
 

@@ -675,6 +675,18 @@ def test_every_entry_follows_and_nothing_new_is_made(downloaded, entries_of):
 
 
 @windows
+def test_what_windows_wrote_down_for_a_program_picked_by_hand_follows(downloaded, entries_of):
+    """Explorer's "Choose another app", then the program's file: else those songs would open nothing any more."""
+    key = rf'{fileassoc.CLASSES}Applications\{NAME}.exe\shell\open\command'
+    make_app(there().folder)
+    entries_of.as_copy(there().program)
+    assert entries.follow(str(downloaded.program)) == []                        # nothing new is made
+    fileassoc.default_registry().set(fileassoc.Value(key, '', f'"{downloaded.program}" "%1"'))
+    assert entries.follow(str(downloaded.program)) == ['chosen by hand']
+    assert fileassoc.default_registry().get(key, '') == f'"{there().program}" "%1"'
+
+
+@windows
 def test_the_entries_of_a_third_copy_stay_and_those_that_lead_nowhere_follow(downloaded, stand_ins, entries_of):
     third = make_app(stand_ins / 'Third' / NAME)
     entries_of(third.program)

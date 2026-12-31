@@ -452,12 +452,18 @@ class SetView(QWidget):
         self._run(1, work, done)
 
     # ----- listening to one change -----
+    def new_results(self, results: dict):
+        """From the list of songs: {path: result}."""
+        if results and self.set.new_results(results):
+            self.refresh()
+
     def listen(self, number: int | None = None):
         """The change after song ``number`` (counted from 0), or after the selected one; again: stop."""
-        if self.clip.playing and number in (None, False, self.table.heard):
+        number = None if number is False else number         # (a button's click says False, and the first change is 0)
+        if self.clip.playing and number in (None, self.table.heard):
             self.clip.stop()
             return
-        if number is None or number is False:
+        if number is None:
             number = self.set.place(self.table.current_id() or 0)
         if self.busy or number is None or number + 1 >= len(self.set):
             self._say(texts.LISTEN_NEEDS)

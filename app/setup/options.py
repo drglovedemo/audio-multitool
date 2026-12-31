@@ -111,6 +111,8 @@ class OptionsStep(QWidget):
         if self.page.mover.offered:
             self.page.ctx.settings.set(SAID_KEY, True)      # asked here: the window does not ask again
         opens = hasattr(self, 'open_with') and self.open_with.isChecked() != self.open_with_was
+        if opens and not self.open_with.isChecked() and system.IS_WINDOWS:      # (a Mac has nothing to take back)
+            self.page.remove_open_with()
         if self.move is not None and self.move.isChecked():
             self._move(opens and self.open_with.isChecked())
             return
@@ -118,8 +120,6 @@ class OptionsStep(QWidget):
             self.opens_audio = self.open_with.isChecked()
             if self.opens_audio:
                 self.page.set_up_open_with(choose=False)
-            elif system.IS_WINDOWS:                     # (a Mac has nothing to take back)
-                self.page.remove_open_with()
         self.go_on()
 
     # ----- moving: what was switched on above follows the app there; the new copy goes on after this step -----

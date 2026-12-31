@@ -632,6 +632,28 @@ def test_listening_to_one_change(qtbot, view, tab, heard):
     assert not view.listen_button.isEnabled()                                   # nothing comes after the last one
 
 
+def test_the_first_change_is_played_while_another_one_plays(qtbot, view, heard):
+    view.listen(2)
+    qtbot.waitUntil(lambda: view.clip.playing, timeout=10000)
+    view.listen(0)
+    qtbot.waitUntil(lambda: heard == ['c>d', 'a>b'], timeout=10000)
+    view.listen(0)
+    assert not view.clip.playing
+
+
+def test_what_is_put_right_in_the_list_counts_in_the_set(view, tab):
+    entry = next(each for each in tab.entries.values() if each.path.stem == 'b')
+    tab.put_right(entry, bpm=60.5)
+    tab.put_right(entry, key='C major')
+    song = view.set.songs[1]
+    assert (song.name, song.result.bpm, song.result.camelot) == ('b', 60.5, '8B') and not song.unsure_bpm and not song.unsure_key
+    view.count_as(view.set.songs[2].id, 244)                                    # a speed chosen in this set …
+    other = next(each for each in tab.entries.values() if each.path.stem == 'c')
+    other.result = found(other.path, 122.1, '3A')                               # … stays when the song is analyzed again
+    tab._tell_set([other.id])
+    assert view.set.songs[2].result.bpm == pytest.approx(244.2)
+
+
 def test_one_change_is_said_in_the_singular(fill, qtbot):
     """v.8.42.0: "1 posibles, 1 difíciles"."""
     tab = fill(a=(120, '1A'), b=(121, '3A'), c=(122, '9B'))

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from core import applog, system
 
-from .. import autostart, fileassoc, rightclick, shortcut, startmenu
+from .. import autostart, fileassoc, launch, rightclick, shortcut, startmenu
 from . import place
 
 _PROGRAM = re.compile(r'\s*"([^"]+)"')
@@ -39,7 +39,7 @@ def follow(old_program: str) -> list[str]:
     """Returns the names of what was written anew. One that fails does not hold up the others: Settings shows it as it is."""
     done = []
     steps = {'start menu': lambda: _link(startmenu.folder(), old_program), 'desktop': lambda: _link(shortcut.desktop_folder(), old_program),
-             'open with': lambda: _open_with(old_program), 'right click': lambda: _right_click(old_program), 'start': lambda: _start(old_program)} \
+             'open with': lambda: _open_with(old_program), 'chosen by hand': lambda: _chosen_by_hand(old_program), 'right click': lambda: _right_click(old_program), 'start': lambda: _start(old_program)} \
         if system.IS_WINDOWS else {'open with': lambda: _launch_services(old_program)} if system.IS_MAC else {}
     for name, step in steps.items():
         try:
@@ -54,6 +54,15 @@ def _open_with(old: str) -> bool:
     if fileassoc.windows_state() != 'moved' or not _astray(fileassoc.default_registry().get(fileassoc.OPEN_KEY, ''), old):
         return False
     fileassoc.set_up_windows()
+    return True
+
+
+def _chosen_by_hand(old: str) -> bool:
+    """What Windows itself writes down when somebody picks the program's file for a type ("Choose another app", then the file)."""
+    registry, key = fileassoc.default_registry(), rf'{fileassoc.CLASSES}{fileassoc.ours()[1]}\shell\open\command'
+    if not _astray(registry.get(key, ''), old):
+        return False
+    registry.set(fileassoc.Value(key, '', fileassoc.open_command(*launch.program())))
     return True
 
 
@@ -73,7 +82,6 @@ def _start(old: str) -> bool:
 
 def _launch_services(old: str) -> bool:
     """The Mac learns where the app is now, and forgets the old place."""
-    from .. import launch
     bundle = launch.mac_bundle()
     if bundle is None:
         return False

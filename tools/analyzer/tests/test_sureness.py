@@ -105,6 +105,25 @@ def test_a_damaged_list_of_choices_changes_nothing(tmp_path, content):
     assert memory.Remembered().put_right(found) == found
 
 
+def test_choices_are_not_lost_to_a_damaged_or_a_held_file(tmp_path, monkeypatch):
+    for name in 'abc':
+        memory.choose(tmp_path / name, bpm=100.0)
+    with monkeypatch.context() as held:
+        held.setattr(memory.Path, 'read_bytes', lambda self: (_ for _ in ()).throw(PermissionError('held')))
+        with pytest.raises(PermissionError):
+            memory.choose(tmp_path / 'd', bpm=100.0)
+        assert memory.chosen() == {}
+    assert len(memory.chosen()) == 3
+
+
+def test_a_damaged_file_of_choices_is_kept_aside(tmp_path):
+    memory.choose(tmp_path / 'a', bpm=100.0)
+    path = memory._chosen_path()
+    path.write_bytes(path.read_bytes()[:-5])
+    memory.choose(tmp_path / 'b', bpm=90.0)
+    assert len(memory.chosen()) == 1 and len(list(path.parent.glob('bpm-key-chosen.broken-*.json'))) == 1
+
+
 @pytest.mark.gui
 def test_putting_a_song_right_on_the_page(qtbot, isolated_settings, tmp_path, monkeypatch):
     from core.bus import Bus
