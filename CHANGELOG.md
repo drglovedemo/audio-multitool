@@ -12,7 +12,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.42.0 — not released yet
+## v.8.42.0 — 31 December 2026
 
 - **DJ sets have a page of their own**, under BPM & Key: the arrow beside BPM & Key shows it. A set is a chain now: a card per song, and between
   two songs how well one goes into the next. Hard changes stand out as a broken line.
