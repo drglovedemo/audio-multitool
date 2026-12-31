@@ -12,6 +12,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.40.0 — 30 December 2026
+
+- **The visualizer has one size,** the thick one, for bars, wave and dots. The choice between thin, normal and thick is gone from Settings.
+- **Same height next to the cover** (Settings → Player; was "Smaller visualizer next to the cover") now does what it should: only the tall
+  bars right beside the cover come down to the size of the others, and the rest stays as it is. It used to make the whole visualizer
+  smaller. Still off unless you switch it on.
+
 ## v.8.39.0 — 30 December 2026
 
 - **Setup asks about the visualizer too:** a switch among the options, on unless you turned it off. Its shape and colors stay in

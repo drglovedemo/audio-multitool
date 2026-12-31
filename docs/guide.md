@@ -69,7 +69,7 @@ When the app starts, your last list is back with the song paused where you left 
 
 **Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The visualizer moves on both sides of it.
 
-The **visualizer** beside the cover can be bars, a wave or dots, in the skin's color, the colors of the cover, or one or two of your own; its size and movement can be changed too, it can stay lower next to the cover, and it can be off (Settings → Player, with a preview). The Player remembers which view you used.
+The **visualizer** beside the cover can be bars, a wave or dots, in the skin's color, the colors of the cover, or one or two of your own; its movement can be changed too, it can stay as low next to the cover as further out, and it can be off (Settings → Player, with a preview). The Player remembers which view you used.
 
 **Mini player** (Ctrl+Shift+M, or the tray icon's menu) opens a small window that stays on top of other windows, also while the main window is minimised or in the tray: cover, title and artist, previous / play-pause / next, a seek bar and the volume, and a button back to the full window. Drag it by any empty spot to move it; × closes it. It opens where you left it.
 

@@ -296,7 +296,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Use the keyboard's media keys* (v.8.10.0,
    `MEDIA_KEYS`, default on; the row is hidden on a Mac). *Cover on the Player page*
    (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does), Row height in the Player's list (v.8.23.0: compact, roomy; `folder_rows`, and `row_cover` back to None: `choose_rows`).
-   *Visualizer* (v.8.37.0, `app/visualizer_settings.py`: a drop-down with Off and the shapes, a moving preview, rows for color, size and
+   *Visualizer* (v.8.37.0, `app/visualizer_settings.py`: a drop-down with Off and the shapes, a moving preview, rows for color and
    movement, disabled while it is off; the color window is Qt's own, followed live, Cancel puts the color back).
    *Animations* (V5.2,
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).

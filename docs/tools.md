@@ -1012,8 +1012,8 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   the next is left out. Hidden page, minimized, switched off, no animations: no timer and no tap. Option `visualizer`.
   **In the same picture as the cover (v.8.39.0):** `_Content.placed` calls `arrange` when the page's layout stands and before it is drawn (a timer came one picture
   late), and another number of bars takes over the levels (`visuals.resampled`) instead of beginning at zero. A test looks at every picture drawn while resizing.
-  **Its looks (v.8.37.0):** `core/visuals.py` holds the choices (`look_of`: `visualizer_shape`, `_colour`, `_size`, `_speed`, `_low`, `_colours` in the section `player`; the
-  usual ones are exactly the look of v.8.35.0), the colours (`Paint`: three stops and how they fade) and the drawing (`Side`). `core/covercolours.py` finds up to three
+  **Its looks (v.8.37.0):** `core/visuals.py` holds the choices (`look_of`: `visualizer_shape`, `_colour`, `_speed`, `_low`, `_colours` in the section `player`; the
+  one size is the former "Thick", since v.8.40.0; `_low` brings the bars beside the cover down to the size of the rest, `visuals.evened`), the colours (`Paint`: three stops and how they fade) and the drawing (`Side`). `core/covercolours.py` finds up to three
   colours of a cover: 40 × 40 pixels, grouped by hue and brightness, at least `APART` from each other, `readable` on the page's ground (about 4 ms, once a song and
   only with "Cover colors"). `Visualizer.set_cover` lets them go over as the cover does. The preview in Settings (`app/visualizer_settings.py`) uses the same `Side` with
   made-up sound and runs only while it is seen. Measured, 1920 × 1030, share of one core: bars 9-12 %, wave 6-10 %, dots 11-17 %.
