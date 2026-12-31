@@ -89,6 +89,9 @@ def main() -> int:
             print(f'{passed} tests passed, but these failed, also on their own:\n  ' + '\n  '.join(failed_in(again.stdout) or failed))
             return 1
         print('Passed only on the second try, on their own (the computer was busy, or the order matters):\n  ' + '\n  '.join(failed))
+        for _code, text in outputs:                 # what went wrong the first time: else nobody can find out why
+            if failed_in(text) and '= FAILURES =' in text:
+                print(text[text.index('= FAILURES ='):][:6000])
         passed += len(failed)
     print(f'All {passed} tests passed in {minutes:.1f} minutes.')
     return 0

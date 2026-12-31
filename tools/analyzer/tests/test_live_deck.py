@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QLabel
 from core.bus import Bus
 from tools.analyzer import logic, setlist, texts
 from tools.analyzer.live import column, deck, heard, panel, plan, wave
+from tools.analyzer.live.knobs import How
 from tools.analyzer.live.tone import Knobs
 from tools.analyzer.tests import live_sounds as sounds
 from tools.analyzer.tests.test_setview import fill, found, names, pick, ready, tab, view    # noqa: F401  (fixtures)
@@ -129,9 +130,9 @@ def test_a_change_of_the_set_while_it_plays(qtbot, player, songs):
 
 def test_how_a_change_is_made_can_be_chosen(qtbot, player, songs):
     chosen = {}
-    player.how = lambda one, other: chosen.get(one.id, '')
+    player.how = lambda one, other: chosen.get(one.id, How())
     going(qtbot, player, songs)
-    chosen[songs[0].id] = plan.CUT
+    chosen[songs[0].id] = How(plan.CUT)
     player.plan_again()
     until(qtbot, lambda: player.mix is not None and player.mix.kind == plan.CUT)
 
@@ -218,7 +219,7 @@ def test_the_panel_shows_the_song_and_what_comes(qtbot, player, songs, shown):
     player.next()
     until(qtbot, lambda: player.current == songs[3].id)
     until(qtbot, lambda: shown.soon.text() == texts.DECK_LAST)
-    assert not shown.next_button.isEnabled() and not shown.how.isEnabled()
+    assert not shown.next_button.isEnabled() and not shown.mix_key.isVisibleTo(shown)
     shown.close_button.click()
     assert not player.active
 
@@ -269,29 +270,36 @@ def test_the_player_opens_on_the_page_with_the_set(qtbot, view, monkeypatch):   
     assert not view.player.active
 
 
-def test_the_kind_of_a_change_is_chosen_in_the_list(qtbot, view, tab, isolated_settings):    # noqa: F811
+def test_what_was_chosen_for_a_transition(qtbot, view, tab, isolated_settings):    # noqa: F811
     view.resize(1000, 600)
     asked = []
-    monkey = view.table.how_wanted
-    monkey.disconnect()
-    monkey.connect(lambda number, _at: asked.append(number))
+    view.table.how_wanted.disconnect()
+    view.table.how_wanted.connect(asked.append)
     QTest.mouseClick(view.table.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, view.table.how_place(1).center())
-    assert asked == [1] and view.table.kinds == [''] * 4
+    assert asked == [1] and view.table.kinds == [How()] * 4
     one, other = view.set.songs[1:3]
-    view.set_how(one.id, plan.CUT)
-    assert view.table.kinds == ['', plan.CUT, '', ''] and view.set.last_change == 'mix'
+    view.set_how(one.id, How(plan.FILTER, 64))
+    assert view.table.kinds == [How(), How(plan.FILTER, 64), How(), How()] and view.set.last_change == 'mix'
     view._leave()
     from tools.analyzer import setstore
     again = setstore.Store().current()[0]
-    assert again[1].into == (plan.CUT, str(other.path)) and again[0].into == ('', '')
+    assert again[1].into == (plan.FILTER, str(other.path), 64) and again[0].into == setlist.NOT_CHOSEN
     view.move([other.id], 0)                                                    # another song follows now: what was chosen does not count for it
-    assert view.table.kinds == [''] * 4
+    assert view.table.kinds == [How()] * 4
     view.undo()
-    assert view.table.kinds[1] == plan.CUT
+    assert view.table.kinds[1] == How(plan.FILTER, 64)
     view.undo()
-    assert view.table.kinds == [''] * 4
-    view.set_how(view.set.songs[-1].id, plan.CUT)                               # nothing follows the last one
-    assert view.set.songs[-1].into == ('', '')
+    assert view.table.kinds == [How()] * 4
+    view.set_how(view.set.songs[-1].id, How(plan.CUT))                          # nothing follows the last one
+    assert view.set.songs[-1].into == setlist.NOT_CHOSEN
+
+
+def test_a_choice_from_version_8_44_is_understood():
+    from tools.analyzer import setstore
+    record = {'path': 'a.mp3', 'found': {}, 'into': ['blend', 'b.mp3']}
+    assert setstore._song(record).into == ('blend', 'b.mp3', 0)
+    for broken in (['nonsense', 'b.mp3', 0], ['blend', 'b.mp3', 5], ['blend', 3, 8], 'blend', ['blend']):
+        assert setstore._song({**record, 'into': broken}).into == setlist.NOT_CHOSEN
 
 
 def test_who_has_room_in_the_column(qtbot, shown):

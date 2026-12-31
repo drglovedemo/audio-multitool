@@ -35,6 +35,7 @@ CLEAR = 0.07                        # the pattern explains this share of the ons
 ONSET_LATE = 558                    # samples: measured with clicks at known places (``test_heard``)
 KICK_ON, SLIP = 0.5, 0.1            # kick against snare, and how much better the other half of the beat must be to be taken
 KICK_SNARE = (1.0, 0.5, 0.0)        # low, middle, high: what says where the beats are …
+BASS_UNDER = 150.0                  # Hz
 BANDS = np.array([1.5, 1.2, 0.6])   # … and what counts when two bars are compared
 
 
@@ -67,6 +68,13 @@ class Beat:
         turns = np.exp(2j * np.pi * np.arange(1, HARMONICS + 1)[:, None] * (first + np.arange(BAR) / BAR))
         kick, snare = (self.pattern[:2] @ turns).real
         return float(KICK_ON * kick.sum() + max(snare[0] + snare[2], snare[1] + snare[3]))
+
+
+@dataclass(frozen=True)
+class Piece:
+    """A few bars of a song."""
+    bass: float                     # dB beside all of it
+    softer: float                   # dB softer than the song usually is
 
 
 @dataclass(frozen=True, eq=False)
@@ -114,6 +122,23 @@ class Heard:
         near = beat.first + round((place - beat.first) * BAR) / BAR
         return replace(beat, one=near % 1.0) if abs(place - near) < COUNT_WITHIN / BAR else beat
 
+
+    def ending(self, seconds: float) -> Piece:
+        """What its last ``seconds`` at its usual level are like."""
+        upto = max(1, int((self.full_to - self.tail_at) * dsp.RATE))
+        return self._piece(self.tail[max(0, upto - int(seconds * dsp.RATE)):upto])
+
+    def opening(self, seconds: float) -> Piece:
+        """The same of its first ones."""
+        start = int(self.begins * dsp.RATE)
+        return self._piece(self.head[start:start + int(seconds * dsp.RATE)])
+
+    def _piece(self, sound: np.ndarray) -> Piece:
+        if len(sound) < dsp.RATE:
+            return Piece(-60.0, 0.0)
+        power, hz = np.abs(np.fft.rfft(sound)) ** 2, np.fft.rfftfreq(len(sound), 1 / dsp.RATE)
+        share = float(power[hz < BASS_UNDER].sum()) / (float(power.sum()) + 1e-12)
+        return Piece(10 * math.log10(share + 1e-9), self.loud - 10 * math.log10(float(np.mean(np.square(sound))) + 1e-12))
 
     def beat_near(self, bpm: float | None, at: float, *, cancel=None) -> Beat | None:
         """The beat around a place in the middle. Where the beats of both ends are the same ones, they are counted on to it (surer than

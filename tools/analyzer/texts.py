@@ -102,8 +102,25 @@ DECK_PLACE = 'Place in the song'
 DECK_IN, DECK_MIXING, DECK_LAST, DECK_WAIT = 'Mix in {time}', 'Mixing…', 'Last song', 'Getting ready…'
 DECK_COMES = 'Next'
 MIX_NAME = 'Into the next song'
-MIX_KINDS = {'': 'Auto', 'blend': 'Blend', 'fade': 'Fade', 'cut': 'Cut'}
-MIX_TIPS = {'': 'The app chooses.', 'blend': 'A long mix on the beat.', 'fade': 'A short one.', 'cut': 'Straight over, on the beat.'}
+MIX_KINDS = {'': 'Auto', 'blend': 'Bass swap', 'filter': 'Filter out', 'open': 'Open up', 'layers': 'Layers', 'drop': 'Drop', 'echo': 'Echo out', 'fade': 'Fade', 'cut': 'Cut'}
+MIX_TIPS = {'': 'The app chooses.', 'blend': 'The next song comes in without its bass. Halfway the basses change over.',
+            'filter': 'The song gets thinner from the bass up, until it is gone.', 'open': 'The next song starts muffled and opens up.',
+            'layers': 'Highs, then middle, then bass move over one by one.', 'drop': 'The bass goes, a beat of silence, then the next song with everything.',
+            'echo': 'The last beat echoes away under the next song.', 'fade': 'One gets softer while the other gets louder.', 'cut': 'Straight over, on the beat.'}
+MIX_AUTO = 'The app chooses: {kind}.'
+MIX_NOT = {'beat': 'Needs a clear beat in both songs.', 'speed': 'The speeds are too far apart.'}
+MIX_SUGGESTED = 'Suggested: {kind}. {why}'
+MIX_WHY = {'beat': 'There is no clear beat to go by.', 'speed': 'The speeds are too far apart to mix on the beat.', 'keys': 'The keys clash.',
+           'thin_start': 'The next song starts softly.', 'energy': 'The next song has more energy.', 'quiet_end': 'This song ends quietly.',
+           'bass': 'Both songs have heavy bass.', 'steady': 'Both songs keep going steadily.'}
+MIX_INTO = 'Into {number}'
+MIX_LENGTH = 'Length'
+MIX_BEATS, MIX_BEATS_AUTO = '{beats} beats · {time}', 'Auto: {beats} beats · {time}'
+MIX_LENGTH_TIP = 'Double-click: the app chooses.'
+MIX_ROOM = 'There is no room for more.'
+MIX_LISTEN, MIX_BACK = 'Listen', 'Back to Auto'
+MIX_GROW, MIX_SHRINK, MIX_CLOSE = 'Show it bigger, in the list', 'Show it smaller', 'Close'
+MIX_READING = 'Listening to both songs…'
 SET_UP = 'Move up'
 SET_DOWN = 'Move down'
 SET_COUNT_AS = 'Count as {bpm} BPM'
@@ -223,8 +240,12 @@ EMPTY_STEPS_MORE = ('From BPM & Key, or straight from your folders.', 'The app o
                     'A folder with numbered songs for your stick or DJ program.')
 
 SHAPE_NAME = 'Order'
-SHAPES = {'tempo': 'Slow to fast', 'rising': 'Energy rises', 'peak': 'Peak near the end'}
-SHAPE_TIP = 'Slow to fast goes by BPM, the other two by energy.'
+SHAPES = {'tempo': 'Slow to fast', 'falling_tempo': 'Fast to slow', 'smooth': 'Smoothest mixes', 'keys': 'Around the keys', 'artists': 'Mix up the artists',
+          'rising': 'Energy rises', 'peak': 'Peak near the end', 'waves': 'Waves', 'ends': 'Strong start and finish'}
+SHAPE_TIPS = {'tempo': 'By BPM.', 'falling_tempo': 'By BPM.', 'smooth': 'Only how well each song goes into the next.', 'keys': 'Step by step through the keys.',
+              'artists': 'The same artist never twice in a row, where that can be.', 'rising': 'By energy.', 'peak': 'By energy.',
+              'waves': 'Energy up and down, about every six songs.', 'ends': 'Calmer in the middle.'}
+SHAPE_TIP = 'How “Order again” puts the songs.'
 ENERGY_TIP = 'Energy {energy} of 10, the app’s own estimate'
 ENERGY_NONE = 'Energy not known yet'
 ENERGY_FINDING = Plural('Listening for the energy of {count} song…', 'Listening for the energy of {count} songs…')

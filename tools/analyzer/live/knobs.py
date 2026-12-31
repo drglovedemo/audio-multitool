@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import NamedTuple
 
-AUTO, BLEND, FADE, CUT = '', 'blend', 'fade', 'cut'
-KINDS = (AUTO, BLEND, FADE, CUT)
+# the presets of a transition (``recipes.py``); BLEND is the bass swap, called so since v.8.44.0 (the names are saved with the sets)
+AUTO, BLEND, FILTER, OPEN, LAYERS, DROP, ECHO, FADE, CUT = '', 'blend', 'filter', 'open', 'layers', 'drop', 'echo', 'fade', 'cut'
+KINDS = (AUTO, BLEND, FILTER, OPEN, LAYERS, DROP, ECHO, FADE, CUT)
+LENGTHS = (4, 8, 16, 32, 64)        # beats that can be chosen
 
 MOST = 6.0                          # dB: a knob turned up all the way …
 OFF = -26.0                         # … and nearly down: at -1 the band is gone
 FILTER_LOW, FILTER_HIGH = 90.0, 7000.0      # Hz: how far the filter goes, left and right
 DEAD = 0.03                         # a knob this close to its middle is in it
+
+
+class How(NamedTuple):
+    """What was chosen for one transition."""
+    kind: str = AUTO
+    beats: int = 0                  # 0: the app chooses the length
 
 
 @dataclass(frozen=True)

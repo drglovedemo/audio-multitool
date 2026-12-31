@@ -20,7 +20,7 @@ R = 48000
 
 
 def result(bpm, code='8A', key='A minor'):
-    return SimpleNamespace(bpm=bpm, camelot=code, key=key)
+    return SimpleNamespace(bpm=bpm, camelot=code, key=key, energy=None)
 
 
 def off(value, turn):

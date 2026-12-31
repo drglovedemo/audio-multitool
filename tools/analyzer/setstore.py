@@ -16,7 +16,7 @@ from pathlib import Path
 from core import settings
 
 from . import memory, setlist
-from .live.knobs import KINDS
+from .live.knobs import KINDS, LENGTHS
 from .logic import Result
 
 FILE_NAME = 'dj-sets.json'
@@ -45,7 +45,7 @@ def _record(song: setlist.SetSong, copy: Path | None = None) -> dict:
         record['seconds'] = round(float(song.seconds), 1)
     if song.times != 1:
         record['times'] = song.times
-    if song.into[0]:
+    if song.into != setlist.NOT_CHOSEN:
         record['into'] = list(song.into)
     if copy is not None:
         record['copy'] = copy.name
@@ -65,10 +65,12 @@ def _song(record, folder: Path | None = None) -> setlist.SetSong | None:
         texts = {name: value for name in _TEXTS if isinstance(value := record.get(name, ''), str)}
         times = record.get('times', 1)
         seconds, into = record.get('seconds'), record.get('into')
-        known = isinstance(into, list) and len(into) == 2 and into[0] in KINDS[1:] and isinstance(into[1], str)
+        if isinstance(into, list) and len(into) == 2:           # of v.8.44.0: without a length
+            into = [*into, 0]
+        known = isinstance(into, list) and len(into) == 3 and into[0] in KINDS and isinstance(into[1], str) and into[2] in (0, *LENGTHS)
         return setlist.song(path, Result(path, **found), **texts, **{name: record.get(name) is True for name in _CHOICES},
                             seconds=float(seconds) if isinstance(seconds, (int, float)) else None,
-                            times=times if times in (0.5, 1, 2) else 1, into=tuple(into) if known else ('', ''))
+                            times=times if times in (0.5, 1, 2) else 1, into=tuple(into) if known else setlist.NOT_CHOSEN)
     except (AttributeError, KeyError, TypeError, ValueError):
         return None
 

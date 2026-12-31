@@ -514,6 +514,7 @@ def _set(change=None, layout: str = 'classic', rows=None, after=None):
         view = tab.set_view
         view.close_swap()
         songs = [_set_song(temp, *row) for row in (SET_ROWS if rows is None else rows)]
+        view.transition.close()
         view.player._stopped()
         view.set.__init__()
         view._speeds_changed = False
@@ -554,6 +555,40 @@ def _playing(view):
     view._show_playing(str(view.set.songs[4].path))
 
 
+def _studied(plan, how, clear: bool = True):
+    """What the app would find out about two songs: (what can be chosen, what it would do, what was chosen)."""
+    from tools.analyzer.live import knobs
+    beat = 60 / 98
+    works = {kind: '' if clear or kind not in plan.ON_BEAT else plan.NO_BEAT for kind in knobs.KINDS[1:]}
+
+    def mix(kind, beats):
+        beats = beats or plan.USUAL.get(kind, 0)
+        return plan.Mix(kind, 197.0 - 19.0, 0.0, beats * beat or 0.06, 1.02, on_beat=True, beats=beats)
+    usual = mix(plan.BLEND if clear else plan.FADE, 0)
+    return plan.Look(works, 32, beat, plan.BLEND if clear else plan.FADE, 'bass' if clear else 'beat'), usual, mix(how[0] or usual.kind, how[1])
+
+
+def _transition(wide: bool, how=('filter', 32), at: float = 77.0, spread: float | None = None, mixing: bool = False, clear: bool = True):
+    """The card for one transition, small or wide, or half-way between (``spread``)."""
+    def shown(view):
+        from core import motion
+        view.transition.close()
+        _set_player(at, how=how, mixing=mixing)(view)
+        if not clear:
+            view.player.study = lambda _one, _other, chosen, answer: answer(*_studied(__import__('tools.analyzer.live.plan', fromlist=['plan']), chosen, False))
+        place, before = view.transition, motion.enabled
+        motion.enabled = lambda: False
+        place.wide = wide
+        place.show(4)
+        if spread is not None:                      # as in the middle of the change of its size
+            real, motion.tween = motion.tween, lambda _owner, _key, _start, _end, step, **_more: step(spread)
+            place.resize(not wide)
+            motion.tween = real
+        motion.enabled = before
+        place.follow_sound()
+    return shown
+
+
 def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: str = '', knobs=(0.5, 0, -0.35, 0), mixing: bool = False, real: bool = False):
     """The set's own player in the middle of a song. Nothing is heard and no file is read: what it knows is made up (``real``: the song's own
     shape and cover, for the pictures of the front page)."""
@@ -576,8 +611,10 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
         player.audio = type('Quiet', (), {'position': 0.0, 'state': state, **{name: (lambda *_a, **_k: None) for name in ('stop', 'pause', 'resume', 'seek', 'close', 'set_volume', 'set_output', 'play')}})()
         player.stream = type('Still', (), {'mixing': mixing, 'where': lambda _s, _t: mixer.Place(song.id, at, 1.0, following.id if mixing else 0, 4.0, 0.3), 'knobs': None})()
         player.plan_again = lambda: None
+        player.study = lambda _one, _other, chosen, answer: answer(*_studied(plan, chosen))
         if how:
-            view.set.set_how(song.id, how)
+            view.set.set_how(song.id, how if isinstance(how, tuple) else (how, 0))
+            player.mix = _studied(plan, view.set.how(song, following))[2]
         for knob, turn in zip((view.deck.low, view.deck.mid, view.deck.high, view.deck.filter), knobs):
             knob.setValue(round(turn * 100))
         from PySide6.QtGui import QImage
@@ -821,6 +858,12 @@ SCENES = {
     'set-player': _set(after=_set_player()),
     'set-player-mix': _set(_unsure, after=_set_player(181.0, how='fade', knobs=(-1, 0.4, 1, -0.6), mixing=True)),
     'set-player-paused': _set(_long_names, after=_set_player(3.0, 'paused', 1, 'cut', (0, 0, 0, 0))),
+    'mix-small': _set(after=_transition(False)),
+    'mix-wide': _set(after=_transition(True)),
+    'mix-half': _set(after=_transition(False, spread=0.5)),
+    'mix-auto': _set(after=_transition(True, ('', 0), 181.0, mixing=True)),
+    'mix-no-beat': _set(after=_transition(False, ('fade', 0), clear=False)),
+    'set-orders': _set(after=lambda view: view.shape_box.showPopup()),
     'set-swap': _set(after=_swap_open),
     'set-names': _set(_long_names),
     'set-missing': _set(after=_missing),

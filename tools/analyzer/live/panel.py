@@ -11,13 +11,14 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWi
 from core import icons, tags, theme
 from core.coverart import decode_cover, draw, rounded
 from core.volumeslider import VolumeSlider
-from core.widgets import Segmented, add_shortcut, button, divider, label, set_icon, shortcut_text
+from core.widgets import add_shortcut, button, divider, label, set_icon, shortcut_text
 
 from .. import texts
 from ..swappanel import WIDTH, Elided
 from . import deck
 from .knob import Knob
-from .knobs import AUTO, DEAD, Knobs, decibels, filter_hz
+from .knobs import DEAD, How, Knobs, decibels, filter_hz
+from .mixkey import MixKey
 from .wave import Wave, time_text
 
 COVER, NEXT_COVER, PLAY = 48, 28, 46        # px
@@ -55,7 +56,8 @@ class Cover(QWidget):
 
 
 class SetPlayerPanel(QFrame):
-    how_chosen = Signal(int, str)       # (song id, knobs.KINDS): how this song goes into the next one
+    mix_wanted = Signal()               # the card for the next transition
+    moved = Signal()                    # the place in the song was drawn anew
     _read = Signal(str, object)
 
     def __init__(self, player: deck.SetPlayer):
@@ -68,8 +70,8 @@ class SetPlayerPanel(QFrame):
         self._covers: dict[str, QImage] = {}
         self._read.connect(self._cover_read)
         column = QVBoxLayout(self)
-        column.setContentsMargins(15, 13, 15, 14)
-        column.setSpacing(9)
+        column.setContentsMargins(15, 12, 15, 13)
+        column.setSpacing(8)
 
         top = QHBoxLayout()
         top.setSpacing(11)
@@ -161,14 +163,10 @@ class SetPlayerPanel(QFrame):
         after.addWidget(label(texts.DECK_COMES, 'dim'))
         after.addWidget(self.next_name, 1)
         low.addLayout(after)
-        self.how = Segmented(list(texts.MIX_KINDS.items()), AUTO)
-        self.how.setAccessibleName(texts.MIX_NAME)
-        for kind, key in self.how.buttons.items():
-            key.setToolTip(texts.MIX_TIPS[kind])
-            key.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.how.group.buttonClicked.connect(lambda _key: self._choose())
-        low.addWidget(self.how)
         column.addWidget(self.coming)
+        self.mix_key = MixKey()                     # how the next transition is made: opens its card. Also in a low window
+        self.mix_key.clicked.connect(self.mix_wanted)
+        column.addWidget(self.mix_key)
 
         self._timer = QTimer(self)
         self._timer.setInterval(FRAME_MS)
@@ -192,10 +190,6 @@ class SetPlayerPanel(QFrame):
 
     def _draw_speaker(self):
         self.speaker.setPixmap(icons.line_icon('speaker' if self.volume.value() else 'speaker_off', theme.PALETTE['muted'], 16))
-
-    def _choose(self):
-        if self.player.current is not None:
-            self.how_chosen.emit(self.player.current, self.how.value())
 
     # ----- showing it -----
     def tall(self, all_of_it: bool) -> int:
@@ -228,8 +222,8 @@ class SetPlayerPanel(QFrame):
                         (self.mix_button, player.state == deck.PLAYING and player.mix is not None), (self.wave, ready)):
             key.setEnabled(on)
         self.next_name.say(following.name if following is not None else '—')
-        self.how.setEnabled(following is not None)
-        self.how.set_value(player.how(song, following) if following is not None else AUTO)
+        self.mix_key.setVisible(following is not None)
+        self.mix_key.show_mix(player.how(song, following) if following is not None else How(), player.mix)
         self._show_cover(self.cover, song)
         self._show_cover(self.next_cover, following)
         self._move()
@@ -259,6 +253,7 @@ class SetPlayerPanel(QFrame):
         else:
             words = texts.DECK_IN.format(time=time_text(mix.out_at - at + 0.5)) if mix is not None else ''
         self._say(self.soon, words)
+        self.moved.emit()
 
     @staticmethod
     def _say(where, words: str):

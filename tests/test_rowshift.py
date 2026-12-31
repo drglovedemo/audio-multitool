@@ -48,6 +48,12 @@ def at(tab, part):
     animation.setCurrentTime(round(animation.duration() * part))
 
 
+def hold(tab):
+    """The movement stands still until ``at`` moves it on. By the clock it lasts 250 ms, and on a busy computer one step of a test can
+    take longer: then it had ended by itself (v.8.42.0 to v.8.44.0, on the Mac)."""
+    motion.running(tab.table, 'shift').pause()
+
+
 def test_a_song_that_leaves_fades_and_the_ones_below_move_up(tab):
     before = tops(tab)
     high = before['3'] - before['2']
@@ -131,6 +137,7 @@ def test_an_emptied_list_goes_over_as_a_whole(tab):
 def test_the_scroll_bar_may_come_and_go(tab):
     """v.8.28.0, before its release: with a scroll bar that went, the list changed at once."""
     tab._loaded((loose(*(f'more {n}.mp3' for n in range(60))), []))
+    hold(tab)
     bar = tab.table.verticalScrollBar()
     wide = tab.table.viewport().width()
     QApplication.processEvents()                # (the bar comes a moment later)
@@ -138,10 +145,12 @@ def test_the_scroll_bar_may_come_and_go(tab):
     assert tab.table._shift.size() == tab.table.viewport().size()
     at(tab, 1)
     tab.clear_list()
+    hold(tab)
     QApplication.processEvents()
     assert not bar.isVisible() and tab.table._shift is not None
     at(tab, 1)
     tab.list_menu.undo()
+    hold(tab)
     QApplication.processEvents()
     assert bar.isVisible() and tab.table._shift is not None
     at(tab, 1)

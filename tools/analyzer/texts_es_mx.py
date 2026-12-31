@@ -95,8 +95,25 @@ DECK_PLACE = 'Lugar en la canción'
 DECK_IN, DECK_MIXING, DECK_LAST, DECK_WAIT = 'Mezcla en {time}', 'Mezclando…', 'Última canción', 'Preparando…'
 DECK_COMES = 'Sigue'
 MIX_NAME = 'Hacia la siguiente canción'
-MIX_KINDS = {'': 'Auto', 'blend': 'Mezcla', 'fade': 'Fundido', 'cut': 'Corte'}
-MIX_TIPS = {'': 'La app elige.', 'blend': 'Una mezcla larga, al ritmo.', 'fade': 'Una corta.', 'cut': 'Pasa directo, al ritmo.'}
+MIX_KINDS = {'': 'Auto', 'blend': 'Cambio de bajo', 'filter': 'Filtrar', 'open': 'Abrir', 'layers': 'Por capas', 'drop': 'Drop', 'echo': 'Con eco', 'fade': 'Fundido', 'cut': 'Corte'}
+MIX_TIPS = {'': 'La app elige.', 'blend': 'La siguiente canción entra sin su bajo. A la mitad se cambian los bajos.',
+            'filter': 'La canción se adelgaza desde el bajo hasta desaparecer.', 'open': 'La siguiente canción empieza apagada y se abre.',
+            'layers': 'Pasan una por una: agudos, medios y bajo.', 'drop': 'Se va el bajo, un golpe de silencio y entra la siguiente con todo.',
+            'echo': 'El último golpe se va en eco bajo la siguiente canción.', 'fade': 'Una baja mientras la otra sube.', 'cut': 'Pasa directo, al ritmo.'}
+MIX_AUTO = 'La app elige: {kind}.'
+MIX_NOT = {'beat': 'Necesita un ritmo claro en las dos canciones.', 'speed': 'Las velocidades son demasiado distintas.'}
+MIX_SUGGESTED = 'Sugerencia: {kind}. {why}'
+MIX_WHY = {'beat': 'No hay un ritmo claro que seguir.', 'speed': 'Las velocidades son muy distintas para mezclar al ritmo.', 'keys': 'Las tonalidades chocan.',
+           'thin_start': 'La siguiente canción empieza suave.', 'energy': 'La siguiente canción tiene más energía.', 'quiet_end': 'Esta canción termina suave.',
+           'bass': 'Las dos canciones tienen mucho bajo.', 'steady': 'Las dos canciones siguen parejas.'}
+MIX_INTO = 'Hacia la {number}'
+MIX_LENGTH = 'Duración'
+MIX_BEATS, MIX_BEATS_AUTO = '{beats} tiempos · {time}', 'Auto: {beats} tiempos · {time}'
+MIX_LENGTH_TIP = 'Doble clic: la app elige.'
+MIX_ROOM = 'No hay espacio para más.'
+MIX_LISTEN, MIX_BACK = 'Escuchar', 'Volver a Auto'
+MIX_GROW, MIX_SHRINK, MIX_CLOSE = 'Mostrar más grande, en la lista', 'Mostrar más pequeño', 'Cerrar'
+MIX_READING = 'Escuchando las dos canciones…'
 SET_UP = 'Subir'
 SET_DOWN = 'Bajar'
 SET_COUNT_AS = 'Contar como {bpm} BPM'
@@ -215,8 +232,12 @@ EMPTY_STEPS_MORE = ('De BPM y tonalidad, o directo de tus carpetas.', 'La app la
                     'Una carpeta con canciones numeradas para tu USB o programa de DJ.')
 
 SHAPE_NAME = 'Orden'
-SHAPES = {'tempo': 'De lento a rápido', 'rising': 'La energía sube', 'peak': 'Clímax casi al final'}
-SHAPE_TIP = 'De lento a rápido va por BPM; los otros dos, por energía.'
+SHAPES = {'tempo': 'De lento a rápido', 'falling_tempo': 'De rápido a lento', 'smooth': 'Las mezclas más suaves', 'keys': 'Por las tonalidades', 'artists': 'Alternar artistas',
+          'rising': 'La energía sube', 'peak': 'Clímax casi al final', 'waves': 'En olas', 'ends': 'Inicio y final fuertes'}
+SHAPE_TIPS = {'tempo': 'Por BPM.', 'falling_tempo': 'Por BPM.', 'smooth': 'Solo cuenta qué tan bien pasa una canción a la siguiente.', 'keys': 'Paso a paso por las tonalidades.',
+              'artists': 'Nunca el mismo artista dos veces seguidas, si se puede.', 'rising': 'Por energía.', 'peak': 'Por energía.',
+              'waves': 'La energía sube y baja, cada seis canciones más o menos.', 'ends': 'Más tranquilo a la mitad.'}
+SHAPE_TIP = 'Cómo acomoda las canciones “Ordenar otra vez”.'
 ENERGY_TIP = 'Energía {energy} de 10, estimación de la app'
 ENERGY_NONE = 'Todavía no se conoce la energía'
 ENERGY_FINDING = Plural('Escuchando la energía de {count} canción…', 'Escuchando la energía de {count} canciones…')
