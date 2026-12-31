@@ -102,3 +102,10 @@ def test_energy_still_tells_songs_apart_that_are_as_loud_as_can_be():
     full = np.tanh(12 * house)
     loudness = [20 * np.log10(np.sqrt(np.mean(np.square(one)))) for one in (bass, full)]
     assert min(loudness) > -9 and dsp.estimate_energy(full.astype(np.float32)) - dsp.estimate_energy(bass.astype(np.float32)) > 1
+
+
+def test_one_look_at_the_song_is_enough_for_tempo_and_energy():
+    from tools.analyzer.tests import patterns
+    sound = patterns.song(patterns.random_style('rock', 5), 124.0, 20)
+    heard = dsp.first_pass(sound)
+    assert dsp.estimate_tempo(sound, heard) == dsp.estimate_tempo(sound) and dsp.estimate_energy(sound, heard) == dsp.estimate_energy(sound)

@@ -67,7 +67,7 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 
 | Preset | What happens |
 |---|---|
-| **Auto** | The app chooses: a bass swap for Good and Possible, a short fade where the keys clash, a cut where the speeds are too far apart |
+| **Auto** | The app listens to both songs, takes the preset it suggests, and says why |
 | **Bass swap** | The next song comes in without its bass; halfway the basses change over |
 | **Filter out** | The song gets thinner from the bass up, until it is gone |
 | **Open up** | The next song starts muffled and opens up |
@@ -77,7 +77,7 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 | **Fade** / **Cut** | One gets softer while the other gets louder / straight over, on the beat |
 
 - **Length:** drag it to 4, 8, 16, 32 or 64 beats, or double-click to let the app choose. It ends where the songs have no more room.
-- **The dot** marks the preset the app suggests; the words below say why. It knows beat, speed, key, bass and loudness, not singing or taste.
+- **The dot** marks the preset the app suggests, the one Auto takes; the words below say why. It knows beat, speed, key, bass and loudness, not singing or taste.
 - **A grey preset** does not work for these two songs: it needs a clear beat, or their speeds are too far apart.
 - The key at the top of the card makes it bigger, in the list between the two songs, or small again. **Listen** plays just this transition (and pauses the set).
 

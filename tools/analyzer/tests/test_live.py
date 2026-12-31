@@ -97,9 +97,10 @@ def test_what_auto_takes():
     def kind(one, other, how=''):
         return plan.make(a, b, one, other, how).kind
     assert kind(result(120), result(124)) == plan.BLEND
-    assert kind(result(120), result(124, '3A')) == plan.FADE                    # the keys clash: together only for a moment
+    assert kind(result(120), result(124, '3A')) == plan.ECHO                    # the keys clash: hardly together
     far, _ = pair(150.0)
-    cut = plan.make(far, b, result(150), result(124))
+    assert plan.make(far, b, result(150), result(124)).kind == plan.ECHO
+    cut = plan.make(far, b, result(150), result(124), plan.CUT)
     assert cut.kind == plan.CUT and cut.tempo == 1 and cut.seconds == plan.CUT_S and cut.on_beat
     assert abs(off((0.6 - cut.in_at) + cut.out_at - 0.3, 240 / 150)) < 0.03     # the next song begins where a bar would
     for how in (plan.BLEND, plan.FADE, plan.CUT):

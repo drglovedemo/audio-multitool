@@ -100,7 +100,7 @@ MIX_TIPS = {'': 'La app elige.', 'blend': 'La siguiente canción entra sin su ba
             'filter': 'La canción se adelgaza desde el bajo hasta desaparecer.', 'open': 'La siguiente canción empieza apagada y se abre.',
             'layers': 'Pasan una por una: agudos, medios y bajo.', 'drop': 'Se va el bajo, un golpe de silencio y entra la siguiente con todo.',
             'echo': 'El último golpe se va en eco bajo la siguiente canción.', 'fade': 'Una baja mientras la otra sube.', 'cut': 'Pasa directo, al ritmo.'}
-MIX_AUTO = 'La app elige: {kind}.'
+MIX_AUTO = 'La app elige: {kind}. {why}'
 MIX_NOT = {'beat': 'Necesita un ritmo claro en las dos canciones.', 'speed': 'Las velocidades son demasiado distintas.'}
 MIX_SUGGESTED = 'Sugerencia: {kind}. {why}'
 MIX_WHY = {'beat': 'No hay un ritmo claro que seguir.', 'speed': 'Las velocidades son muy distintas para mezclar al ritmo.', 'keys': 'Las tonalidades chocan.',
@@ -213,6 +213,7 @@ SET_NOT_KEPT = 'No se pudo recordar el set para el próximo inicio: {reason}'
 SET_ADD, SET_ADD_TIP = 'Agregar canciones', 'Cada una va a donde mejor queda.'
 SET_ADD_LIST, SET_ADD_FILES, SET_ADD_FOLDER = 'De BPM y tonalidad…', 'Archivos…', 'Carpeta…'
 SET_PICK_MORE = 'Selecciona canciones, presiona “Hacer un set de DJ…” y elige “Agregar al set de DJ”.'
+SET_LISTENING = 'Escuchando las canciones: {done} de {total}'
 SET_FROM_FILES = 'Leyendo y analizando las canciones…'
 SET_NOTHING_NEW = 'No hay canciones nuevas que agregar.'
 ROW_INTO = 'Hacia la siguiente: {change}'

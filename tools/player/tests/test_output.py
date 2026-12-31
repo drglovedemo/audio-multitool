@@ -1615,3 +1615,19 @@ def test_the_sleep_fade_is_heard_evenly_with_a_boost_too(fakes):
     assert feeder.volume == 0.5
     before, after = rms(played_floats(backend.sink, 0.2, 0.35)), rms(played_floats(backend.sink, 0.6, 0.75))
     assert after == pytest.approx(before / 2, rel=0.02)
+
+
+def test_the_sound_goes_first_while_something_plays():
+    """v.9.0.1: beside long work of another thread the output ran dry."""
+    import sys
+    usual = sys.getswitchinterval()
+    one, other = object(), object()
+    try:
+        output._let_sound_go_first(one, True)
+        output._let_sound_go_first(other, True)
+        output._let_sound_go_first(one, False)
+        assert sys.getswitchinterval() == pytest.approx(output.SHORT_TURN)
+        output._let_sound_go_first(other, False)
+        assert sys.getswitchinterval() == pytest.approx(output.LONG_TURN)
+    finally:
+        sys.setswitchinterval(usual)

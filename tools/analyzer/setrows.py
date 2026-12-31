@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QAbstractItemView, QToolTip, QTreeWidget, QTreeWidgetItem
 
 from core import icons, rowdrag, skins, theme
+from core.rowshift import ShiftingRows
 from core.folders import songs_text
 
 from . import logic, setorder, texts
@@ -103,7 +104,7 @@ def draw_chip(painter, left: float, middle: float, words: str, font: QFont) -> f
     return chip.width()
 
 
-class SetRows(QTreeWidget):
+class SetRows(ShiftingRows, QTreeWidget):
     speed_chosen = Signal(int, float)       # song id, BPM
     moved = Signal(list, int)               # song ids, before which place
     listen_wanted = Signal(int)             # to the change after song number …
@@ -137,6 +138,20 @@ class SetRows(QTreeWidget):
         self.how_near: int | None = None        # the change whose kind is under the mouse
         self.playing = ''                       # the path of the song in the Player
         self.drag = _Drag(self)
+
+    # ----- rows that join and move smoothly (core/rowshift.py) -----
+    def row_key(self, item):
+        song = item.data(0, SONG_ROLE)
+        return song.id if song is not None else HEADING
+
+    def name_rows(self) -> set:
+        return {self.row_key(self.topLevelItem(number)) for number in range(self.topLevelItemCount())}
+
+    def forget_names(self):
+        """(songs keep their ids)"""
+
+    def end_slide(self, *_):
+        """(nothing folds here)"""
 
     # ----- filling it -----
     def show_set(self, songs, aside, changes, kinds=()):
@@ -456,13 +471,17 @@ class SetRows(QTreeWidget):
         palette, card = theme.PALETTE, self.card(item)
         chosen, placed = item.isSelected(), number < self.placed
         playing = self.is_playing(song)
-        painter.setPen(QPen(QColor(palette['playing' if playing else 'primary' if chosen else 'border']), 2 if playing else 1,
+        painter.setPen(QPen(QColor(palette['primary' if chosen or playing else 'border']), 2 if chosen else 1,
                             Qt.PenStyle.SolidLine if placed or chosen or playing else Qt.PenStyle.DashLine))
-        painter.setBrush(QColor(palette['primary' if chosen else 'list_ground']))
-        edge = 1 if playing else 0.5
+        painter.setBrush(QColor(palette['primary' if playing else 'list_ground']))         # filled: it plays; an outline: it was clicked
+        edge = 1 if chosen else 0.5
         painter.drawRoundedRect(QRectF(card).adjusted(edge, edge, -edge, -edge), theme.RADIUS_PANEL, theme.RADIUS_PANEL)
-        plain, quiet = ('on_primary', 'on_primary') if chosen else ('list_text', 'list_dim')
-        name = plain if chosen or not playing else 'playing'
+        if chosen and playing:                      # both: a line inside the fill
+            painter.setPen(QPen(QColor(palette['on_primary']), 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(QRectF(card).adjusted(3, 3, -3, -3), max(0, theme.RADIUS_PANEL - 2), max(0, theme.RADIUS_PANEL - 2))
+        plain, quiet = ('on_primary', 'on_primary') if playing else ('list_text', 'list_dim')
+        name = plain
         middle = card.center().y() + 0.5
         if song.pinned:
             painter.drawPixmap(QPointF(card.left() + 5, round(middle - 6)), icons.line_icon('pin', palette[plain], 12))
@@ -476,18 +495,18 @@ class SetRows(QTreeWidget):
         room.setLeft(room.left() + used + 9)
         if room.width() > 40:
             more = texts.SET_GONE if song.missing else song.artist if placed else why_aside(song)
-            self._words(painter, room, more, plain if chosen else 'danger' if song.missing else 'list_dim')
-        self._draw_bpm(painter, item, song, bpm, chosen, plain, quiet)
+            self._words(painter, room, more, plain if playing else 'danger' if song.missing else 'list_dim')
+        self._draw_bpm(painter, item, song, bpm, playing, plain, quiet, placed)
         found, left = song.found, card.right() - PAD - self._key_width() + 1
         if not found.camelot:
-            self._words(painter, QRectF(left, card.top(), 40, CARD), '—', quiet)
+            self._words(painter, QRectF(left, card.top(), 40, CARD), '…' if song.why == 'not_done' and placed else '—', quiet)
             return
         wide = draw_chip(painter, left, middle, found.camelot, self.font())
         key = logic.short_key(found.key) + (' ?' if song.unsure_key else '')
         if self._narrow():
             key = '?' if song.unsure_key else ''
         self._words(painter, QRectF(left + wide + 6, card.top(), card.right() - left - wide - 6, CARD), key,
-                    'warning' if song.unsure_key and not chosen else quiet)
+                    'warning' if song.unsure_key and not playing else quiet)
 
     def _bpm_free(self, _item, song, place: QRect) -> int:
         """px of the BPM's place a sure one leaves to the name."""
@@ -496,25 +515,25 @@ class SetRows(QTreeWidget):
         unit = 0 if self._narrow() else 5 + self._wide('BPM')
         return max(0, place.width() - unit - self._wide(song.result.bpm_text() or '—', heavy(self.font(), QFont.Weight.DemiBold)))
 
-    def _draw_bpm(self, painter, item, song, place: QRect, chosen: bool, plain: str, quiet: str):
+    def _draw_bpm(self, painter, item, song, place: QRect, filled: bool, plain: str, quiet: str, placed: bool):
         palette, unit = theme.PALETTE, 0 if self._narrow() else 5 + self._wide('BPM')
         if unit:
             self._words(painter, QRectF(place.right() + 1 - self._wide('BPM'), place.top(), self._wide('BPM') + 1, CARD), 'BPM', quiet)
         choices = self.choices(item)
         if not choices:
-            self._words(painter, QRectF(place.left(), place.top(), place.width() - unit, CARD), song.result.bpm_text() or '—', plain,
+            self._words(painter, QRectF(place.left(), place.top(), place.width() - unit, CARD), song.result.bpm_text() or ('…' if song.why == 'not_done' and placed else '—'), plain,
                         heavy(self.font(), QFont.Weight.DemiBold), right=True)
             return
         if song.to_decide:
             painter.drawPixmap(QPointF(choices[0][1].left() - 18, round(place.center().y() - 6)),
-                               icons.line_icon('question', palette['on_primary' if chosen else 'warning'], 14))
-        # the one that counts is filled: on a chosen (dark) card the other way round
-        full, words_full, empty, words_empty, edge = (('on_primary', 'primary', 'primary', 'on_primary', 'on_primary') if chosen else
+                               icons.line_icon('question', palette['on_primary' if filled else 'warning'], 14))
+        # the one that counts is filled: on a filled card the other way round
+        full, words_full, empty, words_empty, edge = (('on_primary', 'primary', 'primary', 'on_primary', 'on_primary') if filled else
                                                       ('primary', 'on_primary', 'field', 'text', 'control_border'))
         for number, (bpm, box) in enumerate(choices):
             on, under = abs(bpm - song.result.bpm) < 0.01, self.pointed == (song.id, number)
             painter.setPen(QPen(QColor(palette[edge]), 1))
-            painter.setBrush(QColor(palette[full if on else 'panel_hover' if under and not chosen else empty]))
+            painter.setBrush(QColor(palette[full if on else 'panel_hover' if under and not filled else empty]))
             painter.drawRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5))
             painter.setFont(small(self.font()))
             painter.setPen(QColor(palette[words_full if on else words_empty]))

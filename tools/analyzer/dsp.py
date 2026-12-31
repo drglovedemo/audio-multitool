@@ -122,16 +122,38 @@ def _snapped(bpm: float) -> float:
 # ---------------------------------------------------------------- tempo
 
 def onset_curves(signal: np.ndarray) -> np.ndarray:
-    """(3 × frames, FPS per second) how much new sound starts in each of the ONSET_REGIONS: mean 0, std 1 (or all 0).
+    """``first_pass`` without the push."""
+    return first_pass(signal)[0]
+
+
+def first_pass(signal: np.ndarray) -> tuple[np.ndarray, float]:
+    """(onset curves, push), both from one look at the spectrogram: it is most of the work, and tempo and energy need the same one.
+
+    Onset curves: (3 × frames, FPS per second) how much new sound starts in each of the ONSET_REGIONS: mean 0, std 1 (or all 0).
 
     Low (kick, bass), middle (snare, voices) and high sounds (hi-hats) each get an equal say.
     Otherwise hi-hats, which cover most of the bands, outvote the kick and snare that people
-    actually feel as the beat, and slow songs come out at double speed."""
+    actually feel as the beat, and slow songs come out at double speed.
+
+    Push: how much sound is added from frame to frame, on average, in dB: every band's increase, weighted as the ear hears it (A-weighting), so
+    deep bass does not drown the rest. A held chord adds nothing however loud it is; and unlike plain loudness, which is the same for most modern
+    songs, it still tells those apart."""
     bands, centers = _band_matrix(ONSET_SIZE)
-    energy = np.concatenate([np.log1p(100.0 * (block @ bands.T)) for block in _spectra(signal, ONSET_SIZE, ONSET_HOP)])
+    freqs = np.square(np.fft.rfftfreq(ONSET_SIZE, 1 / RATE))
+    ear = 1.2589 * 12194.0 ** 2 * freqs ** 2 / ((freqs + 20.6 ** 2) * np.sqrt((freqs + 107.7 ** 2) * (freqs + 737.9 ** 2)) * (freqs + 12194.0 ** 2))
+    weighted = (bands * ear).T.astype(np.float32)
+    logs, added, frames, last = [], 0.0, 0, None
+    for block in _spectra(signal, ONSET_SIZE, ONSET_HOP):
+        logs.append(np.log1p(100.0 * (block @ bands.T)))
+        levels = block @ weighted
+        steps = np.diff(levels, axis=0, **({} if last is None else {'prepend': last}))
+        added, frames, last = added + float(np.maximum(steps, 0.0).sum()), frames + len(steps), levels[-1:]
+    full = np.sqrt(np.square(np.hanning(ONSET_SIZE)).sum() * ONSET_SIZE / 2)       # so that the level does not depend on the frame's size
+    push = 20 * np.log10(max(1e-6, added / max(1, frames) / full))
+    energy = np.concatenate(logs)
     flux = np.maximum(np.diff(energy, axis=0), 0.0)
     if flux.sum(axis=1).mean() < MIN_FLUX:          # a steady tone or near-silence: nothing starts
-        return np.zeros((len(ONSET_REGIONS), len(flux)))
+        return np.zeros((len(ONSET_REGIONS), len(flux))), push
     width = int(FPS * 0.5) | 1
     curves = np.zeros((len(ONSET_REGIONS), len(flux)))
     for curve, (low, high) in zip(curves, ONSET_REGIONS):
@@ -141,7 +163,7 @@ def onset_curves(signal: np.ndarray) -> np.ndarray:
         std = part.std()
         if std > 1e-9:
             curve[:] = (part - part.mean()) / std
-    return curves
+    return curves, push
 
 
 def _together(curves: np.ndarray) -> np.ndarray:
@@ -258,9 +280,9 @@ def _changes(curve: np.ndarray, bpm: float) -> tuple[float, float, float] | None
     return min(agreed), sorted(agreed)[len(agreed) // 2], max(agreed)
 
 
-def estimate_tempo(signal: np.ndarray) -> Tempo:
-    """The tempo in BPM (50–220), refined to 0.01 BPM; whole numbers when within 0.05."""
-    curves = onset_curves(signal)
+def estimate_tempo(signal: np.ndarray, heard=None) -> Tempo:
+    """The tempo in BPM (50–220), refined to 0.01 BPM; whole numbers when within 0.05. ``heard``: ``first_pass`` of it, if there is one already."""
+    curves = (heard or first_pass(signal))[0]
     curve = _together(curves)
     if not curve.any():
         return Tempo(None, 0.0, None)
@@ -398,32 +420,17 @@ def estimate_key(signal: np.ndarray) -> Key:
 
 # ---------------------------------------------------------------- energy
 
-def estimate_energy(signal: np.ndarray) -> float:
+def estimate_energy(signal: np.ndarray, heard=None) -> float:
     """How much drive a song has, 1 (calm) to 10 (full power): the app's own estimate, there is no standard for it. It is how
-    hard new sounds hit (``_push``), and up to 30 % less where few of them start. Another formula: raise
+    hard new sounds hit (the push of ``first_pass``, which may be given as ``heard``), and up to 30 % less where few of them start. Another formula: raise
     ``memory.ENERGY_VERSION``."""
     if len(signal) < RATE:
         return 1.0
-    curve = _together(onset_curves(signal))
+    curves, push = heard or first_pass(signal)
+    curve = _together(curves)
     peaks = (curve[1:-1] > 1.0) & (curve[1:-1] >= curve[:-2]) & (curve[1:-1] > curve[2:])
     busy = peaks.sum() / (len(signal) / RATE)
-    return round(1 + 9 * _part(_push(signal), PUSH_LOW, PUSH_HIGH) * (0.7 + 0.3 * _part(busy, 0.5, 6.0)), 1)
-
-
-def _push(signal: np.ndarray) -> float:
-    """How much sound is added from frame to frame, on average, in dB: every band's increase, weighted as the ear hears it
-    (A-weighting), so deep bass does not drown the rest. A held chord adds nothing however loud it is; and unlike plain
-    loudness, which is the same for most modern songs, it still tells those apart."""
-    freqs = np.square(np.fft.rfftfreq(ONSET_SIZE, 1 / RATE))
-    ear = 1.2589 * 12194.0 ** 2 * freqs ** 2 / ((freqs + 20.6 ** 2) * np.sqrt((freqs + 107.7 ** 2) * (freqs + 737.9 ** 2)) * (freqs + 12194.0 ** 2))
-    bands = (_band_matrix(ONSET_SIZE)[0] * ear).T.astype(np.float32)
-    added, frames, last = 0.0, 0, None
-    for block in _spectra(signal, ONSET_SIZE, ONSET_HOP):
-        levels = block @ bands
-        steps = np.diff(levels, axis=0, **({} if last is None else {'prepend': last}))
-        added, frames, last = added + float(np.maximum(steps, 0.0).sum()), frames + len(steps), levels[-1:]
-    full = np.sqrt(np.square(np.hanning(ONSET_SIZE)).sum() * ONSET_SIZE / 2)       # so that the level does not depend on the frame's size
-    return 20 * np.log10(max(1e-6, added / max(1, frames) / full))
+    return round(1 + 9 * _part(push, PUSH_LOW, PUSH_HIGH) * (0.7 + 0.3 * _part(busy, 0.5, 6.0)), 1)
 
 
 def _part(value: float, low: float, high: float) -> float:

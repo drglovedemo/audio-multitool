@@ -107,7 +107,7 @@ MIX_TIPS = {'': 'The app chooses.', 'blend': 'The next song comes in without its
             'filter': 'The song gets thinner from the bass up, until it is gone.', 'open': 'The next song starts muffled and opens up.',
             'layers': 'Highs, then middle, then bass move over one by one.', 'drop': 'The bass goes, a beat of silence, then the next song with everything.',
             'echo': 'The last beat echoes away under the next song.', 'fade': 'One gets softer while the other gets louder.', 'cut': 'Straight over, on the beat.'}
-MIX_AUTO = 'The app chooses: {kind}.'
+MIX_AUTO = 'The app chooses: {kind}. {why}'
 MIX_NOT = {'beat': 'Needs a clear beat in both songs.', 'speed': 'The speeds are too far apart.'}
 MIX_SUGGESTED = 'Suggested: {kind}. {why}'
 MIX_WHY = {'beat': 'There is no clear beat to go by.', 'speed': 'The speeds are too far apart to mix on the beat.', 'keys': 'The keys clash.',
@@ -221,6 +221,7 @@ SET_NOT_KEPT = 'The set could not be remembered for the next start: {reason}'
 SET_ADD, SET_ADD_TIP = 'Add songs', 'Each goes where it fits best.'
 SET_ADD_LIST, SET_ADD_FILES, SET_ADD_FOLDER = 'From BPM & Key…', 'Files…', 'Folder…'
 SET_PICK_MORE = 'Select songs, then press “Make a DJ set…” and choose “Add to the DJ set”.'
+SET_LISTENING = 'Listening to the songs: {done} of {total}'
 SET_FROM_FILES = 'Reading and analyzing the songs…'
 SET_NOTHING_NEW = 'No new songs to add.'
 ROW_INTO = 'Into the next song: {change}'

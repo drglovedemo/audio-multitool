@@ -516,6 +516,7 @@ def _set(change=None, layout: str = 'classic', rows=None, after=None):
         songs = [_set_song(temp, *row) for row in (SET_ROWS if rows is None else rows)]
         view.transition.close()
         view.player._stopped()
+        view.coming = []
         view.set.__init__()
         view._speeds_changed = False
         view.set.start(change(songs, temp) if change else songs)
@@ -556,7 +557,7 @@ def _playing(view):
 
 
 def _studied(plan, how, clear: bool = True):
-    """What the app would find out about two songs: (what can be chosen, what it would do, what was chosen)."""
+    """What the app would find out about two songs: (what can be chosen, what will be done)."""
     from tools.analyzer.live import knobs
     beat = 60 / 98
     works = {kind: '' if clear or kind not in plan.ON_BEAT else plan.NO_BEAT for kind in knobs.KINDS[1:]}
@@ -564,8 +565,7 @@ def _studied(plan, how, clear: bool = True):
     def mix(kind, beats):
         beats = beats or plan.USUAL.get(kind, 0)
         return plan.Mix(kind, 197.0 - 19.0, 0.0, beats * beat or 0.06, 1.02, on_beat=True, beats=beats)
-    usual = mix(plan.BLEND if clear else plan.FADE, 0)
-    return plan.Look(works, 32, beat, plan.BLEND if clear else plan.FADE, 'bass' if clear else 'beat'), usual, mix(how[0] or usual.kind, how[1])
+    return plan.Look(works, 32, beat, plan.BLEND if clear else plan.FADE, 'bass' if clear else 'beat'), mix(how[0] or (plan.BLEND if clear else plan.FADE), how[1])
 
 
 def _transition(wide: bool, how=('filter', 32), at: float = 77.0, spread: float | None = None, mixing: bool = False, clear: bool = True,
@@ -615,7 +615,7 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
         player.study = lambda _one, _other, chosen, answer: answer(*_studied(plan, chosen))
         if how:
             view.set.set_how(song.id, how if isinstance(how, tuple) else (how, 0))
-            player.mix = _studied(plan, view.set.how(song, following))[2]
+            player.mix = _studied(plan, view.set.how(song, following))[1]
         for knob, turn in zip((view.deck.low, view.deck.mid, view.deck.high, view.deck.filter), knobs):
             knob.setValue(round(turn * 100))
         from PySide6.QtGui import QImage
@@ -632,6 +632,18 @@ def _set_player(at: float = 77.0, state: str = 'playing', number: int = 4, how: 
             wait(lambda: {str(song.path), str(following.path)} <= set(view.deck._covers), 20)
         view.table.go_to([view.set.songs[number + 1].id])
     return shown
+
+
+def _arriving(view):
+    """A folder is being read: some songs are known, the last ones are being listened to."""
+    from dataclasses import replace
+    from tools.analyzer import logic, texts
+    songs = list(view.set.songs)
+    view.set.__init__()
+    view._expecting, view.coming = True, [one if n < 5 else replace(one, found=logic.Result(one.path), why='not_done') for n, one in enumerate(songs[:9])]
+    view._set_busy(True)
+    view.refresh(texts.SET_LISTENING.format(done=5, total=9))
+    view._expecting, view.busy = False, False
 
 
 def _cleared(view):
@@ -865,6 +877,7 @@ SCENES = {
     'mix-auto': _set(after=_transition(True, ('', 0), 181.0, mixing=True)),
     'mix-no-beat': _set(after=_transition(False, ('fade', 0), clear=False)),
     'set-orders': _set(after=lambda view: view.shape_box.showPopup()),
+    'set-arriving': _set(after=_arriving),
     'set-swap': _set(after=_swap_open),
     'set-names': _set(_long_names),
     'set-missing': _set(after=_missing),

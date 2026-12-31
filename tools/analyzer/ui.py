@@ -80,6 +80,7 @@ class CamelotDelegate(TagDelegate):
 
 class _Relay(QObject):
     result = Signal(int, object)        # entry id, Result or MultitoolError (from the analysis thread)
+    started = Signal(int)               # entry id: it is being listened to
     known = Signal(object)              # {entry id: Result}: songs analyzed before
     stamps = Signal(object)             # {entry id: its file's stamp from before it was read}
 
@@ -115,6 +116,7 @@ class AnalyzerTab(QWidget):
         self.relay = _Relay()
         self.relay.result.connect(self._show_result)
         self.relay.known.connect(self._show_known)
+        self.relay.started.connect(self._show_started)
         self.relay.stamps.connect(self._keep_stamps)
         self.tag_saver = TagSaver(self)
         self._late: set[int] = set()        # songs with news that is not in the list yet
@@ -408,8 +410,6 @@ class AnalyzerTab(QWidget):
 
         if self._for_set is None:
             self._show_page(self.list_page)     # (songs dropped on the DJ set: they are analyzed in the list first)
-        else:
-            self.set_view.say(texts.SET_FROM_FILES)
         self.job = self.ctx.jobs.submit(texts.JOB_FIND.format(count=len(paths)), 'BPM & Key',
                                         work, on_done=self._loaded)
         self._set_busy(True)
@@ -488,6 +488,7 @@ class AnalyzerTab(QWidget):
                            texts.JOB_PROGRESS.format(done=len(done), total=len(paths), name=paths[index].name))
 
             return memory.analyze_many(paths, again=again, cancel=job.token, on_known=known, on_result=finished,
+                                       on_start=lambda index: relay.started.emit(ids[index]),
                                        on_problem=lambda error: job.log(texts.NOT_REMEMBERED.format(reason=error)))
 
         self.job = self.ctx.jobs.submit(texts.JOB_ANALYZE.format(count=len(paths)), 'BPM & Key', work,
@@ -507,9 +508,15 @@ class AnalyzerTab(QWidget):
             if entry_id in self.entries:
                 self.entries[entry_id].result = result
         self._queued -= results.keys()
+        if self._for_set is not None:
+            self.set_view.comes([self._set_song(self.entries[entry_id]) for entry_id in results if entry_id in self.entries])
         self._refresh_rows(results)
         self._tell_set(results)
         self._set_enabled()
+
+    def _show_started(self, entry_id):
+        if self._for_set is not None and entry_id in self.entries:
+            self.set_view.comes([self._set_song(self.entries[entry_id])])
 
     def _show_result(self, entry_id, outcome):
         entry = self.entries.get(entry_id)
@@ -519,6 +526,8 @@ class AnalyzerTab(QWidget):
             entry.result = outcome
         elif not isinstance(outcome, Cancelled):
             entry.error = str(outcome)
+        if self._for_set is not None:
+            self.set_view.comes([self._set_song(entry)])
         self._queued.discard(entry_id)
         self._late.add(entry_id)
         if not self._busy:
@@ -794,10 +803,11 @@ class AnalyzerTab(QWidget):
         return entries if any(entry.result is not None for entry in entries) else []
 
     def _set_song(self, entry) -> setlist.SetSong:
-        found = self.shown_result(entry)
+        found, tags = self.shown_result(entry), entry.in_tags
+        names = {'title': tags.title, 'artist': tags.artist} if tags is not None and tags.title else {}
         if found is None:
-            return setlist.song(entry.path, logic.Result(entry.path), why='failed' if entry.error else 'not_done')
-        return setlist.song(entry.path, found)
+            return setlist.song(entry.path, logic.Result(entry.path), why='failed' if entry.error else 'not_done', **names)
+        return setlist.song(entry.path, found, **names)
 
     def _for_a_set(self) -> list[setlist.SetSong]:
         return [self._set_song(entry) for entry in self.table.payloads() if entry.result is not None]
@@ -852,6 +862,7 @@ class AnalyzerTab(QWidget):
             self._for_set = self._choose_folder() if folder else self._choose_files()
             chosen = bool(self._for_set)
             if chosen:
+                self.set_view.expect()          # the page is there at once, the songs come as they are listened to
                 self.load(self._for_set)
         finally:
             if not self._for_set:
@@ -868,7 +879,8 @@ class AnalyzerTab(QWidget):
             path = os.path.normcase(os.path.realpath(entry.source))
             return any(path == place or path.startswith(place.rstrip(os.sep) + os.sep) for place in places)
         inside = {one.path for one in self.set_view.set.everything()}
-        new = [self._set_song(entry) for entry in map(lambda song: song.payload, self.table.songs()) if chosen(entry) and entry.path not in inside]
+        new = [self.set_view.as_seen(self._set_song(entry)) for entry in map(lambda song: song.payload, self.table.songs()) if chosen(entry) and entry.path not in inside]
+        self.set_view.arrived(bool(new))
         if not new:
             self.set_view.say(texts.SET_NOTHING_NEW)
         elif self.set_view.set.everything():

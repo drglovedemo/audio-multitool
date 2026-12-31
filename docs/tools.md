@@ -644,10 +644,13 @@ set is a smaller page in the sidebar (`ToolSpec.under`, `app/underpages.py`): `s
   two songs have one and the page is at least `LINE_FROM` px high. Without a set `EmptySet` stands in its place (`SetView.front`).
 - **Play** opens the set's own player (below). *Play in the Player* (the menu behind the name) goes through `Bus.play_in_order` → the Player's `play_set`:
   exactly this order, also with shuffle on, in place of the set sent before.
-- **What is heard is marked** (`SetRows.set_playing`, `EnergyLine.set_playing`): the set player's song, else the Player's (`Bus.playing`).
+- **Songs from the computer are seen while they are listened to (v.9.0.1):** `SetView.expect` shows the page at once, `comes` takes each song when its analysis begins and again
+  with its result (`memory.analyze_many`'s `on_start`, `on_result`), one joins every `ARRIVE_MS`. They are only in `coming`, not in the set, until `arrived`; then `make` or `add` puts
+  them in, with the same ids, so the rows glide (`SetRows` is a `ShiftingRows`).
+- **What is heard is marked** (filled; an outline is what was clicked; `SetRows.set_playing`, `EnergyLine.set_playing`): the set player's song, else the Player's (`Bus.playing`).
 - **Energy (v.8.27.0, new in v.9.0.0):** `dsp.estimate_energy`, 1 to 10: how hard new sounds hit, weighted as the ear hears them, up to 30 % less where few of them start. Our own
   measure, there is no standard. The one before was mostly loudness: 16 of 17 loud modern songs got 7.5 to 8.4, and a loud held chord 8.0; now they spread from 4.5 to 9.4, and both
-  halves of a song agree (0.93, was 0.48). Never compared with people's ears. It is part of an analysis; `memory.ENERGY_VERSION` stands beside each, and one from another version is only
+  halves of a song agree (0.93, was 0.48). It comes from the same look at the spectrogram as the tempo (`dsp.first_pass`), which is most of the work. Never compared with people's ears. It is part of an analysis; `memory.ENERGY_VERSION` stands beside each, and one from another version is only
   found again (`memory.fill_energy`), without a new BPM and key.
 - **The nine orders** (`setorder.SHAPES`, in the `GROUPS` of the box, `shapebox.py`): a price for each place (`tempo`, `falling_tempo`: the speed it should have; `rising`, `peak`, `waves`, `ends`:
   the energy, `_height`) or for each pair of songs (`keys`: round the wheel, `_wheel_cost`; `artists`: `SAME_ARTIST`, just under a hard change; `smooth`: none of both). Hard changes stay
@@ -675,7 +678,7 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
   ends with the other, never two basses, no clicks, and that the picture tells the truth. The bass swap keeps the name `blend` it had in saved sets.
 - **`plan.py` decides one change** (`Mix`): preset, where in both songs, how long, the next song's speed and its way back (`GLIDE_BEATS`). A mix ends where the song stops being loud. The app's
   own length is halved while it is longer than 24 s; one chosen by hand only ends where there is no room (`_Two.room`: 12 s of the song alone, 40 % of the next). "Mix now" is the same with a
-  place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass).
+  place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass). Auto is that suggestion, with its usual length (v.9.0.1; before, a simpler rule of speeds and keys).
 - **The echo** (`MixStream._last_beat`) is the last beat that was heard, without its bass, repeated and each time fainter (`ECHOES`).
 - **The card (`mixcard.py`)** has one set of parts with a place in each of its two sizes; `spread` (0 … 1) is how far it is between them, so everything glides. `mixplace.py` says where the card
   itself is: beside the player, or in the room `SetRows.set_gap` makes under a link, cut off at the edges of the list with a mask. It is always a child of the page, never moved to another
@@ -811,7 +814,8 @@ GitHub's Windows test computer) that starts the real one, and killing only the l
 `Decoder.details`, which the Feeder writes to the log. There is no "file exists?" check before ffmpeg: a missing ffmpeg
 must win (it affects every song), and ffmpeg's "No such file" says the same thing.
 
-**`output.py`:**
+**`output.py`:** (v.9.0.1: while something plays, Python's threads take turns every 0.5 ms, `_let_sound_go_first`: beside long work of another thread, such as ordering a set, the
+sound thread waited up to 5 ms for each of its many turns, and the output ran dry.)
 - `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
   (`play(path, start)`, `next(path, token)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
   `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread, while there is something to do) carries them out, looks at the outputs if a
