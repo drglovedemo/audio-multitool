@@ -24,7 +24,7 @@ from core.buttonlayout import ButtonLayout, Groups
 from core.flow import FlowRow
 from core.clip import ClipPlayer, good_rate
 from core.errors import MultitoolError
-from core.widgets import MenuButton, add_shortcut, button, expanding, footer, label, open_folder, page, set_icon, set_role, set_words
+from core.widgets import MenuButton, add_shortcut, Segmented, button, expanding, footer, label, open_folder, page, set_icon, set_role, set_words
 
 from . import logic, memory, savewindow, setlist, setorder, setsave, setstore, swappanel, tagging, texts, transition
 from .emptyset import EmptySet
@@ -82,11 +82,12 @@ class SetView(QWidget):
         self._arrive.setInterval(ARRIVE_MS)
         self._arrive.timeout.connect(self._next_arrives)
         self._waiting: list[setlist.SetSong] = []
+        self._hearing, self._settling = 0, None
         self._speeds_changed = False            # … since the set was ordered last
         self.store = store or setstore.Store()
         self.set.songs, self.set.aside = self.store.current()       # as it was when the app closed
         self._restored = bool(self.set.everything())    # … its files were not looked for yet
-        self.set.name = self.store.name
+        self.set.name, self.set.whole = self.store.name, self.store.whole
         self.last_saved: Path | None = None     # the folder this set was saved in, or opened from
         self._keep = QTimer(self)
         self._keep.setSingleShot(True)
@@ -123,11 +124,24 @@ class SetView(QWidget):
         self.shape_box.currentIndexChanged.connect(self._shape_chosen)
         self.order_button = button(texts.SET_ORDER, self.order_again, None, texts.SET_ORDER_TIP, icon='sort')
         self.summary = label('', 'dim', wrap=True)
-        layout.addWidget(self.summary)
+        self.parts_box = Segmented(list(texts.SET_PARTS.items()), 'dj')      # how much of each song is played
+        self.parts_box.setAccessibleName(texts.SET_PARTS_NAME)
+        self.parts_box.setToolTip(texts.SET_PARTS_TIP)
+        self.parts_box.on_change(self._parts_chosen)
+        self.about = QWidget()
+        about = QHBoxLayout(self.about)
+        about.setContentsMargins(0, 0, 0, 0)
+        about.setSpacing(12)
+        about.addWidget(self.summary, 1)
+        about.addWidget(self.parts_box)
+        head = QVBoxLayout()                    # (close together: in a low window every pixel is wanted below)
+        head.setSpacing(4)
+        head.addWidget(self.about)
+        layout.addLayout(head)
 
         self.line = EnergyLine()
         self.line.chosen.connect(lambda number: (self.table.go_to([number]), self.table.setFocus()))
-        layout.addWidget(self.line)
+        head.addWidget(self.line)
         self.table = SetRows()
         self.table.speed_chosen.connect(self.count_as)
         self.table.moved.connect(self.move)
@@ -283,7 +297,8 @@ class SetView(QWidget):
             looked = _look(songs, job.token)
             job.token.check()
             looked = _with_energy(looked, shape, job)
-            return looked, setlist.propose([one for one in looked if one.can_be_placed], shape)
+            placed = [one for one in looked if one.can_be_placed]
+            return looked, setlist.propose(placed, shape, _mixes(placed, False, job.token))      # (at once; ``_hear_songs`` makes it better soon)
 
         def done(found):
             self.player.stop()                  # it is another set
@@ -297,6 +312,7 @@ class SetView(QWidget):
                 self.refresh(words)
                 self.table.scrollToTop()
             self.table.setFocus()               # the arrow keys and Alt+arrow work at once
+            self._settling = [one.id for one in self.set.songs]
             self._find_energy()
         self._run(len(songs), work, done)
 
@@ -379,11 +395,11 @@ class SetView(QWidget):
     def order_again(self):
         if self.busy or len(self.set) < 2:
             return
-        songs, shape = self.set.songs, self.shape()
+        songs, shape, whole = self.set.songs, self.shape(), self.set.whole
 
         def work(job):
             known = _with_energy(songs, shape, job)
-            return known, setlist.propose(known, shape)
+            return known, _best_order(known, shape, whole, job)
 
         def done(found):
             known, order = found
@@ -394,6 +410,10 @@ class SetView(QWidget):
                 self.refresh(texts.SET_ORDERED if better else texts.SET_ORDERED_SAME)
             self.table.setFocus()
         self._run(len(songs), work, done)
+
+    def _parts_chosen(self, which: str):
+        if self.set.play_whole(which == 'whole'):
+            self.refresh('')
 
     def shape(self) -> str:
         return self.shape_box.currentData()
@@ -428,8 +448,35 @@ class SetView(QWidget):
             self._find_energy()
         self.ctx.jobs.submit(texts.JOB_AGAIN.format(count=len(paths)), 'BPM & Key', work, on_done=done, ask_before_close=False)
 
+    def _hear_songs(self):
+        """A set from before v.9.1.0, or songs that were added: until this is done their transitions are at their ends."""
+        songs, asked, shape, whole, settling = self.set.songs, self._hearing + 1, self.shape(), self.set.whole, self._settling == [one.id for one in self.set.songs]
+        self._hearing = asked
+
+        def work(job):
+            from .live import chain
+            planner = chain.planner()
+            if planner.knows(songs):
+                return None
+            planner.learn(songs, cancel=job.token, on_song=lambda share: job.report(share * 90))
+            return setlist.propose(songs, shape, _mixes(songs, whole, job.token)) if settling else []
+
+        def done(news):
+            if news and self._settling == [one.id for one in self.set.songs] and not self.busy and not self.player.active and shape == self.shape():
+                self._settling = None
+                self.set.settle(news)                       # nobody touched the new set yet: its songs glide to where they mix best
+                with self.table.shifting():
+                    self.refresh(texts.SET_SETTLED)
+            if news is not None and asked == self._hearing:
+                self.player.plan_again()
+                self.transition.refresh()
+        if songs:
+            self.ctx.jobs.submit(texts.JOB_HEAR.format(count=len(songs)), 'BPM & Key', work, on_done=done, ask_before_close=False)
+
     def _find_energy(self):
-        """The energy of songs that were analyzed before the app knew it: found quietly, the set can be used meanwhile."""
+        """The energy of songs that were analyzed before the app knew it, and how the songs are built (for the transitions): found quietly, the set can be used
+        meanwhile."""
+        self._hear_songs()
         wanted = {one.path for one in self.set.songs if one.energy is None and not one.missing}
         if not wanted:
             return
@@ -538,7 +585,7 @@ class SetView(QWidget):
 
     def _remember(self):
         try:
-            if self.store.keep(self.set.songs, self.set.aside, self.set.name):
+            if self.store.keep(self.set.songs, self.set.aside, self.set.name, self.set.whole):
                 self.store.save()
         except OSError as error:
             self.ctx.log(texts.SET_NOT_KEPT.format(reason=error))
@@ -557,11 +604,33 @@ class SetView(QWidget):
         if self.busy or not len(self.set):
             return
         guard = self.ctx.guard()
-        window = savewindow.SaveWindow(self, self.set.songs, len(self.set.aside), guard.root, self.set.name)
+        window = savewindow.SaveWindow(self, self.set.songs, len(self.set.aside), guard.root, self.set.name, self.set.whole)
         accepted = window.exec() == QDialog.DialogCode.Accepted
         window.deleteLater()
-        if accepted and not self.busy:
+        if accepted and window.as_mix:
+            self.save_mix(window.name, window.songs_there, window.kind, window.small)
+        elif accepted and not self.busy:
             self.save_as(window.name, window.plan.items, window.key_style)
+
+    def save_mix(self, name: str, songs: list, kind: str, small: bool = False):
+        """The set as one file (v.9.1.0). It takes a while, so the page stays free: what is made is the set as it is now."""
+        guard, hows, whole = self.ctx.guard(), [self.set.how(*pair) for pair in zip(songs, songs[1:])], self.set.whole
+        failed, made = [], []
+
+        def work(job):
+            from . import mixfile
+            made.append(mixfile.make(songs, hows, name, kind, guard, small=small, whole=whole, cancel=job.token, progress=lambda share, song: job.report(share * 100, song)))
+            return made[0]
+
+        def done(_result):
+            if not made:
+                self._say(failed[0] if failed else texts.SAVESET_STOPPED, error=bool(failed))
+                return
+            self.last_saved = made[0].folder
+            self.folder_button.setVisible(True)
+            self._say(texts.MIXFILE_DONE.format(folder=f'{safety.DJ_SETS}/{made[0].folder.name}'))
+        self._say(texts.MIXFILE_MAKING)
+        self.ctx.jobs.submit(texts.MIXFILE_JOB.format(count=len(songs)), 'BPM & Key', work, on_done=done, on_failed=lambda message: failed.append(str(message)))
 
     def save_as(self, name: str, items: list, key_style: str):
         guard = self.ctx.guard()
@@ -582,7 +651,7 @@ class SetView(QWidget):
                 self._say(failed[0] if failed else texts.SAVESET_STOPPED, error=bool(failed))
                 return
             self.last_saved, self.set.name = saved.folder, name
-            self.store.add(name, saved.folder, saved.files)
+            self.store.add(name, saved.folder, saved.files, self.set.whole)
             try:
                 self.store.save()
             except OSError as error:
@@ -628,7 +697,7 @@ class SetView(QWidget):
                 self._say(texts.SAVED_GONE.format(name=name), error=True)
                 return
             self.player.stop()
-            self.set.put(songs, name=name)
+            self.set.put(songs, name=name, whole=self.store.was_whole(folder))
             self.last_saved, self._speeds_changed = folder, False
             self.refresh(texts.SAVED_OPENED.format(name=name))
             self._bring_up_to_date()
@@ -655,7 +724,8 @@ class SetView(QWidget):
         self.clip.stop()
         one, other = self.set.songs[number], self.set.songs[number + 1]
         self._listening += 1
-        asked, failed, how = self._listening, [], self.set.how(one, other)
+        asked, failed, how, songs, whole = self._listening, [], self.set.how(one, other), self.set.songs[:number], self.set.whole
+        before = songs, [self.set.how(*pair) for pair in zip(songs, self.set.songs[1:])]
 
         def done(clip):
             if asked != self._listening or not self.isVisible():
@@ -673,7 +743,7 @@ class SetView(QWidget):
             self._say(texts.LISTEN_PLAYING.format(one=one.name, other=other.name) + ('' if clip.matched else texts.LISTEN_LOOSE))
             self._show_listening()
         self._say(texts.LISTEN_PREPARING)
-        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, how, rate=good_rate(), cancel=job.token),
+        self.ctx.jobs.submit(texts.LISTEN_JOB, 'BPM & Key', lambda job: transition.make(one, other, how, before=before, whole=whole, rate=good_rate(), cancel=job.token),
                              on_done=done, on_failed=lambda message: failed.append(str(message)), ask_before_close=False)
 
     def _clip_ended(self):
@@ -822,7 +892,9 @@ class SetView(QWidget):
     def refresh(self, words: str | None = None):
         """Show the set as it is now; ``words``: what just happened, for the line at the bottom (None: leave it)."""
         changes = self._show_songs()
+        self.player.whole = self.set.whole
         self.player.show_set(self.set.songs)
+        self.parts_box.set_value('whole' if self.set.whole else 'dj')
         self.transition.refresh()
         if not len(self.set) and self.player.active:        # its page would be out of sight
             self.player.stop()
@@ -836,7 +908,7 @@ class SetView(QWidget):
             parts.append(texts.SET_CHANGES.format(counts=', '.join(
                 said[fit].format(count=count) for fit, count in counts.items() if count or fit == setorder.GOOD)))
         self.summary.setText('  ·  '.join(parts))
-        self.summary.setVisible(bool(self.set.everything()))
+        self.about.setVisible(bool(self.set.everything()))
         self._show_hint(counts, len(changes))
         self.line.show_set(self.set.songs)
         self.line.set_playing(next((one.id for one in self.set.songs if self.table.is_playing(one)), None))
@@ -1017,6 +1089,23 @@ def _with_energy(songs, shape: str, job) -> list[setlist.SetSong]:
         return list(songs)
     energy = memory.fill_energy(wanted, cancel=job.token, on_song=lambda count: job.report(count / len(wanted) * 100))
     return [replace(one, found=replace(one.found, energy=energy[one.path])) if one.path in energy and one.energy is None else one for one in songs]
+
+
+def _best_order(songs, shape: str, whole: bool, job) -> list[int]:
+    """The best order for these songs, by how they really go into each other: those not heard yet are listened to first."""
+    from .live import chain                 # (numpy: not while the app starts)
+    chain.planner().learn(songs, cancel=job.token, on_song=lambda share: job.report(share * 90))
+    return setlist.propose(songs, shape, _mixes(songs, whole, job.token))
+
+
+def _mixes(songs, whole: bool, cancel) -> dict:
+    """How well the songs go into each other, as far as they were listened to."""
+    from .live import chain
+    results = [one.result for one in songs]
+
+    def likely(number: int) -> list[int]:
+        return sorted((other for other in range(len(songs)) if other != number), key=lambda other: (setorder.cost(results[number], results[other]), other))
+    return chain.planner().points(songs, likely, whole, cancel=cancel)
 
 
 def _look(songs, cancel) -> list[setlist.SetSong]:

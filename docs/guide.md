@@ -67,7 +67,7 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 
 | Preset | What happens |
 |---|---|
-| **Auto** | The app listens to both songs, takes the preset it suggests, and says why |
+| **Auto** | The app tries every good place and preset, takes the best, and says why |
 | **Bass swap** | The next song comes in without its bass; halfway the basses change over |
 | **Filter out** | The song gets thinner from the bass up, until it is gone |
 | **Open up** | The next song starts muffled and opens up |
@@ -77,7 +77,8 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 | **Fade** / **Cut** | One gets softer while the other gets louder / straight over, on the beat |
 
 - **Length:** drag it to 4, 8, 16, 32 or 64 beats, or double-click to let the app choose. It ends where the songs have no more room.
-- **The dot** marks the preset the app suggests, the one Auto takes; the words below say why. It knows beat, speed, key, bass and loudness, not singing or taste.
+- **DJ cut / Whole songs**, above the list: leave each song where the next one fits best, or play it to its end.
+- **The dot** marks the preset the app suggests, the one Auto takes; the words below say why. It knows beats, phrases, parts, voices, keys and loudness, not taste.
 - **A grey preset** does not work for these two songs: it needs a clear beat, or their speeds are too far apart.
 - The key at the top of the card makes it bigger, in the list between the two songs, or small again. **Listen** plays just this transition (and pauses the set).
 
@@ -92,6 +93,7 @@ While the set plays:
 
 - **Order:** nine ways. By speed (slow to fast, fast to slow), by how songs mix (smoothest mixes, step by step around the keys, never the same artist twice in a row), or by energy (rising, a peak near the end, waves, a strong start and finish). The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
 - **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
+- **Save set… → One mix** makes the whole set one audio file, just as Play the set sounds (without the EQ knobs), with a list of the songs and their times to paste under an upload.
 - **Saved sets** opens one again. The set's name stands over the page; the arrow behind it has **Rename…** and the rest.
 - **New set** starts an empty one, **Clear list** takes every song out of this one. Undo brings back what was there.
 

@@ -65,6 +65,15 @@ def test_what_a_song_is_like():
     assert plan.trim_db(song) == min(plan.MOST_UP, plan.TARGET_DB - song.loud)
 
 
+def test_the_sound_is_gathered_in_one_piece(monkeypatch):
+    monkeypatch.setattr(heard, 'GATHER', 100)
+    kept, sound = heard._Gathered(), np.arange(3000, dtype='<f4')
+    data = sound.tobytes()
+    for start in range(0, len(data), 777):
+        kept.add(data[start:start + 777])
+    assert np.array_equal(kept.stereo().ravel(), sound)
+
+
 def test_the_beat_in_the_middle_is_counted_on():
     song = sounds.hear(sounds.song('c', 125, bars=60, lead=0.4))
     beat = song.beat_near(125, 61.0)
@@ -106,7 +115,7 @@ def test_what_auto_takes():
     for how in (plan.BLEND, plan.FADE, plan.CUT):
         assert kind(result(120), result(124, '3A'), how) == how
     assert plan.make(a, b, result(None, '', ''), result(124)).on_beat is False
-    assert kind(result(None, '', ''), result(124)) == plan.FADE
+    assert kind(result(None, '', ''), result(124)) == plan.ECHO                 # (two full songs without a beat to go by would only muddy each other)
 
 
 def test_mix_now_waits_for_the_next_bar():
@@ -251,7 +260,7 @@ def test_the_basses_change_over_in_the_middle():
         return [float(np.abs(sound[int(share * size):int(share * size) + 2000]).max() / 0.3) for share in (0.02, 0.3, 0.7, 0.95)]
     low_out, low_in, high_out, high_in = mixed(50, 0), mixed(0, 50), mixed(3000, 0), mixed(0, 3000)
     assert low_out[1] > 0.9 and low_out[2] < 0.1 and low_in[1] < 0.1 and low_in[2] > 0.9
-    assert high_out[0] > 0.9 and high_out[1] > 0.7 and high_out[3] < 0.3 and high_in[0] < 0.2 and high_in[1] > 0.6 and high_in[3] > 0.9
+    assert high_out[0] > 0.9 and high_out[1] > 0.7 and high_out[3] < 0.3 and high_in[0] < 0.2 and high_in[1] > 0.4 and high_in[3] > 0.9
 
 
 def test_a_hiccup_of_the_drive_does_not_pull_the_beats_apart():

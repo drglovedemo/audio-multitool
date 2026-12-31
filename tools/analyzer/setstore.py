@@ -80,13 +80,14 @@ def _songs(records, folder: Path | None = None) -> tuple[setlist.SetSong, ...]:
 class Store:
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else file_path()
-        self._data = {'version': VERSION, 'name': '', 'songs': [], 'aside': [], 'saved': []}
+        self._data = {'version': VERSION, 'name': '', 'songs': [], 'aside': [], 'whole': False, 'saved': []}
         self._unread: OSError | None = None
         try:
             stored = json.loads(self._read())
             if stored['version'] != VERSION or not isinstance(stored.get('saved', []), list):
                 raise ValueError('not a file of this version')
             self._data.update({key: stored.get(key, []) for key in ('songs', 'aside', 'saved')})
+            self._data['whole'] = stored.get('whole', bool(stored.get('songs'))) is True       # (from before v.9.1.0: as it was)
             self._data['name'] = name if isinstance(name := stored.get('name'), str) else ''
         except FileNotFoundError:
             pass
@@ -119,12 +120,16 @@ class Store:
     def name(self) -> str:
         return self._data['name']
 
-    def keep(self, songs, aside, name: str = '') -> bool:
+    @property
+    def whole(self) -> bool:
+        return self._data['whole']
+
+    def keep(self, songs, aside, name: str = '', whole: bool = False) -> bool:
         """Remember the set as it is now; ``save`` writes it. False when nothing changed."""
         songs, aside = [_record(song) for song in songs], [_record(song) for song in aside]
-        if (songs, aside, name) == (self._data['songs'], self._data['aside'], self._data['name']):
+        if (songs, aside, name, whole) == tuple(self._data[key] for key in ('songs', 'aside', 'name', 'whole')):
             return False
-        self._data.update(songs=songs, aside=aside, name=name)
+        self._data.update(songs=songs, aside=aside, name=name, whole=whole)
         return True
 
     # ----- sets that were saved as a folder -----
@@ -146,9 +151,13 @@ class Store:
                 return _songs(entry.get('songs'), Path(folder))
         return ()
 
-    def add(self, name: str, folder: Path, files):
+    def was_whole(self, folder: Path) -> bool:
+        """Whether the songs of a saved set are played whole; so were all before v.9.1.0."""
+        return next((entry.get('whole', True) is True for entry in self._data['saved'] if isinstance(entry, dict) and entry.get('folder') == str(folder)), False)
+
+    def add(self, name: str, folder: Path, files, whole: bool = False):
         """A set was saved: ``files`` are (song, its copy)."""
-        entry = {'name': name, 'folder': str(folder), 'when': datetime.now().isoformat(timespec='minutes'),
+        entry = {'name': name, 'folder': str(folder), 'when': datetime.now().isoformat(timespec='minutes'), 'whole': whole,
                  'songs': [_record(song, copy) for song, copy in files]}
         others = [one for one in self._data['saved'] if not isinstance(one, dict) or one.get('folder') != str(folder)]
         self._data['saved'] = [entry, *others][:MOST_SAVED]

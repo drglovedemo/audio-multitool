@@ -31,7 +31,8 @@ RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–1
 # key_style: how Save to tags writes a key (tagging.py); set_made: a DJ set was made once (no invitation any more);
 # set_shape: how sets are ordered (setorder.SHAPES); set_volume: of the set's own player (None: the Player's); mix_wide: the size of the
 # card for one transition
-DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False, 'set_shape': 'tempo', 'set_volume': None, 'mix_wide': False}
+DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name', 'set_made': False, 'set_shape': 'tempo', 'set_volume': None, 'mix_wide': False,
+            'save_as': 'folder', 'mix_kind': 'AAC / M4A', 'mix_size': 'best'}
 
 # Key names as DJ software writes them, and the Camelot wheel (1A–12A minor, 1B–12B major).
 MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']

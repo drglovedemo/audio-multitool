@@ -976,6 +976,11 @@ class _SoundThreadWorker(QObject):
 _sounding: set[int] = set()                     # the outputs that play now
 
 
+def sounding() -> bool:
+    """Whether something plays now, so that long work can give way."""
+    return bool(_sounding)
+
+
 def _let_sound_go_first(output, on: bool):
     """While something plays, Python goes from one thread to the next ten times as often (v.9.0.1). The sound thread needs its turn many times for
     every few ms of sound; beside long work of another thread (a DJ set being put in order) each turn could take 5 ms, and the output ran dry: a pop."""

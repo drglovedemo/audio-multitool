@@ -26,18 +26,22 @@ class Clip:
     matched: bool                   # the beats fall together
 
 
-def make(one, other, how: tuple = ('', 0), *, rate: int = 44100, cancel=None) -> Clip:
-    """The change from set song ``one`` into ``other`` (``how``: ``live.knobs.How``)."""
+def make(one, other, how: tuple = ('', 0), *, before: tuple = ((), ()), whole: bool = False, rate: int = 44100, cancel=None) -> Clip:
+    """The change from set song ``one`` into ``other`` (``how``: ``live.knobs.How``). ``before``: the songs of the set before ``one`` and how each goes into the
+    next one, because the app does not do the same trick again and again; ``whole``: ``SetList.whole``."""
     logic.check_ready()
     import numpy as np
 
     from core.sound.stream import FRAME_BYTES
 
-    from .live import heard, mixer, plan
+    from .live import chain, heard, mixer, plan
     a, b = heard.listen(one.path, cancel=cancel), heard.listen(other.path, cancel=cancel)
     if min(a.ends - a.begins, b.ends - b.begins) < SHORTEST_S:
         raise MultitoolError(texts.CLIP_TOO_SHORT)
-    mix = plan.make(a, b, one.result, other.result, *how)
+    planner = chain.planner()
+    for song in (one, other):
+        planner.know(song.path, song.result.bpm, cancel=cancel)
+    mix = planner.mixes([*before[0], one, other], [*before[1], how], whole)[-1] or plan.make(a, b, one.result, other.result, *how)
     begin = max(a.begins, mix.out_at - ALONE_S)
     cancel = cancel or proc.CancelToken()
     stream = mixer.MixStream(mixer.Song(1, one.path, plan.trim_db(a)), begin, rate).start()

@@ -92,7 +92,8 @@ class SetList:
         self.songs: tuple[SetSong, ...] = ()
         self.aside: tuple[SetSong, ...] = ()
         self.name = ''                  # as it was named or saved; '' for a new one
-        self._undos: list[tuple[str, tuple, tuple, str]] = []     # (what was done, the set before it, its name)
+        self.whole = False              # songs are played to their end; else they are left where a DJ would (v.9.1.0)
+        self._undos: list[tuple[str, tuple, tuple, str, bool]] = []       # (what was done, the set before it, its name, whole)
 
     # ----- reading -----
     def __len__(self) -> int:
@@ -121,25 +122,26 @@ class SetList:
         return sum(one.seconds or 0 for one in self.songs)
 
     # ----- changing it: each is one step of Undo -----
-    def _become(self, what: str, songs: Iterable[SetSong], aside: Iterable[SetSong] | None = None, name: str | None = None) -> bool:
+    def _become(self, what: str, songs: Iterable[SetSong], aside: Iterable[SetSong] | None = None, name: str | None = None, whole: bool | None = None) -> bool:
         songs, aside, name = tuple(songs), self.aside if aside is None else tuple(aside), self.name if name is None else name
-        if (songs, aside, name) == (self.songs, self.aside, self.name):
+        whole = self.whole if whole is None else whole
+        if (songs, aside, name, whole) == (self.songs, self.aside, self.name, self.whole):
             return False
-        self._undos.append((what, self.songs, self.aside, self.name))
+        self._undos.append((what, self.songs, self.aside, self.name, self.whole))
         del self._undos[:-MOST_UNDOS]
-        self.songs, self.aside, self.name = songs, aside, name
+        self.songs, self.aside, self.name, self.whole = songs, aside, name, whole
         return True
 
     @property
     def last_change(self) -> str:
         """What Undo takes back ('' for nothing): 'new', 'order', 'move', 'pin', 'out', 'swap', 'speed', 'add', 'clear', 'name'
-        or 'mix'."""
+        'mix' or 'whole'."""
         return self._undos[-1][0] if self._undos else ''
 
     def undo(self) -> str:
         if not self._undos:
             return ''
-        what, self.songs, self.aside, self.name = self._undos.pop()
+        what, self.songs, self.aside, self.name, self.whole = self._undos.pop()
         return what
 
     def start(self, songs: Iterable[SetSong], order: list[int] | None = None):
@@ -149,15 +151,22 @@ class SetList:
         placed = [one for one in songs if one.can_be_placed]
         order = propose(placed) if order is None else order
         name = '' if self.everything() else self.name       # (one that was emptied, or named first, keeps its name)
-        self._become('new', [placed[n] for n in order], [one for one in songs if not one.can_be_placed], name)
+        self._become('new', [placed[n] for n in order], [one for one in songs if not one.can_be_placed], name, False if self.songs else None)
 
-    def put(self, songs: Iterable[SetSong], aside: Iterable[SetSong] = (), name: str = ''):
+    def put(self, songs: Iterable[SetSong], aside: Iterable[SetSong] = (), name: str = '', whole: bool = False):
         """A set exactly as it was saved, also with songs that somebody placed without a BPM or key."""
-        self._become('new', songs, aside, name)
+        self._become('new', songs, aside, name, whole)
 
     def begin_new(self):
         """An empty one without a name."""
-        self._become('new', (), (), '')
+        self._become('new', (), (), '', False)
+
+    def settle(self, order: list[int]):
+        """A new set finds its final order: part of making it, so no step of its own."""
+        self.songs = tuple(self.songs[n] for n in order)
+
+    def play_whole(self, whole: bool) -> bool:
+        return self._become('whole', self.songs, whole=whole)
 
     def clear(self):
         """Every song out; it is still this set."""
@@ -255,7 +264,7 @@ class SetList:
         def new(songs):
             return tuple(replace(one, **facts[one.id]) if one.id in facts else one for one in songs)
         self.songs, self.aside = new(self.songs), new(self.aside)
-        self._undos = [(what, new(songs), new(aside), name) for what, songs, aside, name in self._undos]
+        self._undos = [(what, new(songs), new(aside), *rest) for what, songs, aside, *rest in self._undos]
 
     def new_results(self, results: dict[Path, logic.Result]) -> bool:
         """Songs were analyzed again, or somebody put them right. A speed chosen in this set stays, unless the new one was chosen as well."""
@@ -303,11 +312,11 @@ class SetList:
         return easy or better
 
 
-def propose(songs, shape: str = setorder.SLOW_TO_FAST) -> list[int]:
+def propose(songs, shape: str = setorder.SLOW_TO_FAST, mixes: dict | None = None) -> list[int]:
     """The best order for these songs of a set (slow for a long one: in the background). Pinned ones stay. ``shape``: one of
-    ``setorder.SHAPES``."""
+    ``setorder.SHAPES``; ``mixes``: as ``setorder.propose`` takes them."""
     return setorder.propose([one.result for one in songs], [n for n, one in enumerate(songs) if one.pinned], shape,
-                            [one.artist for one in songs])
+                            [one.artist for one in songs], mixes)
 
 
 def _cost(results, places) -> float:

@@ -196,7 +196,7 @@ def test_what_cannot_work_is_not_offered():
     look = plan.look(far, b, result(150), result(124))
     assert {kind for kind, why in look.works.items() if why == plan.TOO_FAR} == set(LONG_ONES) and (look.suggested, look.why) == (knobs.ECHO, 'speed')
     look = plan.look(a, b, result(None, '', ''), result(124))
-    assert {kind for kind, why in look.works.items() if why == plan.NO_BEAT} == set(LONG_ONES) and look.suggested == knobs.FADE
+    assert {kind for kind, why in look.works.items() if why == plan.NO_BEAT} == set(LONG_ONES) and look.suggested == knobs.ECHO
     assert plan.make(far, b, result(150), result(124), knobs.LAYERS).kind == knobs.FADE     # chosen before the BPM was put right
 
 

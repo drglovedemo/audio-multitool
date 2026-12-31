@@ -21,6 +21,7 @@ Key
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,6 +46,11 @@ SNARE_FLOOR, SNARE_LATER, KICK_STEADY = 0.35, 2.0, 0.5         # see _drums; the
 SNARE_CLEAR, SNARE_NEVER = 0.45, 0.15
 SNARE_REAL, KICK_REAL, KICK_EVEN = 0.42, 0.64, 0.9
 DEMBOW_FROM, DEMBOW_KICK = 0.2, 0.45
+TRUE_FROM, TRUE_TO = 60.0, 185.0           # BPM: where a better speed is looked for (_true_speed) …
+TRUE_SECONDS = 300.0                       # … in so much of a song
+TRUE_BETTER, TRUE_LEAST = 7.0, 0.03        # it must explain so many times more of the onsets, and this share at least. Of 46 songs 7 were wrong:
+#                                            12 times and more; right ones 1.4 at most, and up to 4.2 with a triplet feel or in 6/8
+TRUE_HALF = 0.85                           # its double is taken if that explains nearly as much
 STEADY_PARTS, STEADY_WITHIN = 15.0, 0.004  # seconds a part has at least, and how close its tempo is to the song's
 PART_SECONDS, MOST_PARTS = 20.0, 8         # a song is heard in 3 to 8 parts to see if its tempo changes …
 CHANGE_WITHIN = 0.10                       # … by up to this share
@@ -309,6 +315,10 @@ def estimate_tempo(signal: np.ndarray, heard=None) -> Tempo:
     peak = int(np.argmax(pulse))
     bpm = float(fine[peak]) if 0 < peak < len(fine) - 1 else float(coarse)
     bpm = _snapped(bpm)
+    better = _true_speed(curves, bpm)
+    if better != bpm:
+        bpm, best = _snapped(better), int(np.argmin(np.abs(bpms - better)))
+        strength = float(repeat[best])
 
     # Half or double the tempo, if it scored nearly as well and is a usual song tempo.
     alternative = None
@@ -327,6 +337,36 @@ def estimate_tempo(signal: np.ndarray, heard=None) -> Tempo:
         alternative = alternative and _snapped(middle) * alternative / bpm
         bpm, changes = _snapped(middle), (round(slowest, 1), round(fastest, 1))
     return Tempo(round(float(bpm), 2), strength, round(float(alternative), 2) if alternative else None, changes, bool(octave_sure), steady)
+
+
+def explained(curves: np.ndarray, low: float, high: float) -> tuple[np.ndarray, np.ndarray]:
+    """(speeds from ``low`` to ``high`` BPM, the share of the onsets that a repeating bar of four such beats explains): over a whole song only the
+    right speed does, to a hundredth of a BPM.
+
+    A speed that is wrong by 2/3 or 4/3 meets the sounds only at every third multiple of its bar. So these are left out: nothing remains for it."""
+    count = curves.shape[1]
+    size = 1 << (math.ceil(math.log2(count)) + 2)
+    power = sum(np.abs(np.fft.rfft(curve, size)) ** 2 for curve in curves)
+    speeds = np.exp(np.arange(math.log(low), math.log(high), 1.3 * FPS / count / 100))      # at the end a quarter of a 32nd note from one to the next
+    places = speeds / 240.0 / FPS * size
+    numbers = [number for number in range(1, 33) if number % 3]
+    found = sum(np.interp(number * places, np.arange(len(power)), power) for number in numbers)
+    total = float(np.square(curves).sum()) + 1e-9
+    return speeds, (found / total - len(numbers)) * 2 / count                               # (without what noise would reach)
+
+
+def _true_speed(curves: np.ndarray, bpm: float) -> float:
+    """``bpm``, or the speed that explains the song far better (rap at 142 was heard as 93.19: hi-hats in threes)."""
+    curves = curves[:, :int(TRUE_SECONDS * FPS)]
+    speeds, share = explained(curves, TRUE_FROM, TRUE_TO)
+    best = int(share.argmax())
+    now = max(float(explained(curves, bpm * factor * 0.999, bpm * factor * 1.001)[1].max()) for factor in (0.5, 1, 2))
+    if share[best] < max(TRUE_LEAST, TRUE_BETTER * now):
+        return bpm
+    double = np.abs(speeds / speeds[best] / 2 - 1) < 0.002
+    if double.any() and share[double].max() >= TRUE_HALF * share[best]:
+        return float(speeds[double][share[double].argmax()])
+    return float(speeds[best])
 
 
 def _octaves_apart(bpm: float, other: float) -> int:

@@ -68,7 +68,12 @@ SET_UNDO_TIP = 'Deshacer: {what}'
 SET_UNDO_NONE = 'Todavía no hay nada que deshacer.'
 SET_UNDO_WHAT = {'new': 'el set nuevo', 'order': 'el orden nuevo', 'move': 'mover canciones', 'pin': 'fijar canciones', 'out': 'quitar canciones',
                  'swap': 'el cambio de canción', 'speed': 'la otra velocidad', 'add': 'agregar canciones', 'clear': 'vaciar la lista',
-                 'name': 'el nombre nuevo', 'mix': 'el tipo de mezcla'}
+                 'name': 'el nombre nuevo', 'mix': 'el tipo de mezcla', 'whole': 'cuánto de cada canción'}
+SET_SETTLED = 'Escuché todas las canciones. Están donde mejor se mezclan.'
+SET_PARTS = {'dj': 'Corte de DJ', 'whole': 'Canciones completas'}
+SET_PARTS_NAME = 'Cuánto de cada canción'
+SET_PARTS_TIP = 'Corte de DJ: cada canción termina donde la siguiente entra mejor.'
+JOB_HEAR = Plural('Escuchar {count} canción para sus transiciones', 'Escuchar {count} canciones para sus transiciones')
 SET_ORDER = 'Ordenar otra vez'
 SET_ORDER_TIP = 'Busca otra vez el mejor orden. Las canciones fijadas se quedan.'
 SET_PIN = 'Fijar'
@@ -105,6 +110,8 @@ MIX_NOT = {'beat': 'Necesita un ritmo claro en las dos canciones.', 'speed': 'La
 MIX_SUGGESTED = 'Sugerencia: {kind}. {why}'
 MIX_WHY = {'beat': 'No hay un ritmo claro que seguir.', 'speed': 'Las velocidades son muy distintas para mezclar al ritmo.', 'keys': 'Las tonalidades chocan.',
            'thin_start': 'La siguiente canción empieza suave.', 'energy': 'La siguiente canción tiene más energía.', 'quiet_end': 'Esta canción termina suave.',
+           'lands': 'Cae donde la siguiente canción arranca.', 'voices': 'Las voces no se enciman.', 'part': 'Ahí termina una parte de esta canción.',
+           'phrase': 'Ahí empieza una frase en las dos canciones.',
            'bass': 'Las dos canciones tienen mucho bajo.', 'steady': 'Las dos canciones siguen parejas.'}
 MIX_INTO = 'Hacia la {number}'
 MIX_LENGTH = 'Duración'
@@ -179,11 +186,22 @@ SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
 
 SAVE_SET = 'Guardar set…'
 SAVE_SET_SHORT = 'Guardar…'
-SAVE_SET_TIP = 'Copia las canciones a una carpeta en este orden, para una USB o cualquier programa de DJ.'
+SAVE_SET_TIP = 'Las canciones en una carpeta, para una USB o cualquier programa de DJ, o todo el set en un solo archivo.'
 SAVESET_TITLE = 'Guardar set de DJ'
 SAVESET_SUMMARY = Plural('{count} canción, {size}, en una carpeta nueva', '{count} canciones, {size}, en una carpeta nueva')
 SAVESET_WHAT = 'Copias numeradas con BPM y tonalidad en sus etiquetas, una lista de reproducción y una lista para imprimir.'
 SAVESET_NAME = 'Nombre'
+SAVESET_AS = {'folder': 'Canciones en una carpeta', 'mix': 'Una sola mezcla'}
+MIXFILE_WHAT = 'Todo el set en un archivo, con sus transiciones, y una lista de las canciones con sus tiempos.'
+MIXFILE_KIND = 'Formato'
+MIXFILE_SIZES = {'best': 'Mejor', 'small': 'Más ligero'}
+MIXFILE_SUMMARY = Plural('{count} canción, unos {time}, unos {size}', '{count} canciones, unos {time}, unos {size}')
+MIXFILE_DO = 'Crear mezcla'
+MIXFILE_JOB = Plural('Crear una mezcla de {count} canción', 'Crear una mezcla de {count} canciones')
+MIXFILE_MAKING = 'Creando la mezcla…'
+MIXFILE_DONE = 'La mezcla está en “{folder}”.'
+MIXFILE_UNREADABLE = 'No se puede leer “{name}”. {reason}'
+MIXFILE_FAILED = 'No se pudo crear la mezcla. {reason}'
 SAVESET_KEYS = 'Tonalidad en las etiquetas'
 SAVESET_KEYS_TIP = 'La mayoría de los programas de DJ leen Am.'
 SAVESET_MP3 = Plural('Hacer un MP3 de {count} canción que los reproductores de DJ quizá no abran', 'Hacer MP3 de {count} canciones que los reproductores de DJ quizá no abran')

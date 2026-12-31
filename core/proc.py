@@ -185,7 +185,7 @@ def _start(args: list[str], **options) -> subprocess.Popen:
     """Start a program with its output on pipes; ToolMissing when it cannot be started. ``_let_go`` when it is over."""
     if is_damaged_exe(args[0]):
         raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=texts.NOT_A_PROGRAM))
-    options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(), **options)
+    options = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.PIPE, 'stderr': subprocess.PIPE, 'env': _env(), **options}
     try:
         process = _start_in_job(args, options) if os.name == 'nt' else None
         return process or subprocess.Popen(args, **options, **_POPEN_EXTRA)
@@ -337,6 +337,64 @@ def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None =
             cancel.detach(process)
     if cancel:
         cancel.check()
+    return process.returncode
+
+
+def feed(args, chunks, *, on_stderr=None, cancel: CancelToken | None = None) -> int:
+    """Run a program and write every piece of bytes of ``chunks`` to its stdin (raw audio for ffmpeg, say).
+
+    The program sets the pace: the next piece is asked for once it took the last one. Same rules as ``stream_bytes``. A program
+    that ends before it took everything is an error (ProcessFailed with its last words), as is whatever ``chunks`` raises.
+    Returns the exit code.
+    """
+    args = [str(a) for a in args]
+    if cancel:
+        cancel.check()
+    process = _start(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+    if cancel:
+        cancel.attach(process)
+    said: list[str] = []
+
+    def pump_errors():
+        for raw in process.stderr:
+            said.append(raw.decode('utf-8', 'replace').rstrip('\r\n'))
+            del said[:-20]
+            if on_stderr:
+                on_stderr(said[-1])
+
+    reader = threading.Thread(target=pump_errors, daemon=True)
+    reader.start()
+    early = False
+    try:
+        for data in chunks:
+            try:
+                process.stdin.write(data)
+            except OSError:                     # nobody reads any more (Windows: EINVAL, elsewhere EPIPE)
+                early = True
+                break
+        try:
+            process.stdin.close()               # what is still in the buffer goes too
+        except OSError:
+            early = True
+        process.wait()
+        reader.join()
+    finally:
+        if process.poll() is None:
+            kill_tree(process)
+            process.wait()
+        reader.join(timeout=5)
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+        process.stderr.close()
+        _let_go(process)
+        if cancel:
+            cancel.detach(process)
+    if cancel:
+        cancel.check()
+    if early:
+        raise ProcessFailed(texts.FAILED.format(program=Path(args[0]).stem, code=process.returncode, output=_tail('\n'.join(said))))
     return process.returncode
 
 

@@ -57,6 +57,7 @@ class SetPlayer(QObject):
         self._given: tuple | None = None            # … (which stream got which plan)
         self._pair: tuple = (None, None)            # the two songs the plan is about
         self._studied: set[str] = set()             # the paths of the songs the card is about
+        self.whole = False                          # songs are played to their end (``SetList.whole``)
         self._bad: set[int] = set()                 # the ids of songs that could not be played
         self._known: dict[str, heard.Heard] = {}
         self._knobs = Knobs()
@@ -123,7 +124,16 @@ class SetPlayer(QObject):
     def _outlook(self) -> tuple:
         """All that the next transition depends on."""
         song, following = self.song, self.following
-        return (song and song.result, following and (following.id, following.result), self.how(song, following) if song and following else None)
+        until = self._line_up(following)                    # (which presets came before counts too)
+        return (song and song.result, following and following.id, tuple((one.id, one.result) for one in until), tuple(self._hows(until)), self.whole)
+
+    def _line_up(self, last) -> list:
+        """The songs that are played, up to and with ``last``."""
+        songs = [one for one in self.songs if one.id not in self._bad and not one.missing]
+        return songs[:next((n for n, one in enumerate(songs) if last is not None and one.id == last.id), -1) + 1]
+
+    def _hows(self, songs) -> list:
+        return [self.how(*pair) for pair in zip(songs, songs[1:])]
 
     def plan_again(self):
         """How it goes on is decided anew: the set, or the kind of a change, is another one."""
@@ -219,13 +229,19 @@ class SetPlayer(QObject):
         """What can be chosen for the transition of these two songs of the set (they need not play): ``answer(plan.Look, the plan.Mix
         ``how`` makes)``, both None when one of them cannot be read."""
         self._studied = {str(one.path), str(other.path)}
+        until, whole = self._line_up(other), self.whole
+        hows = self._hows(until)
 
         def work():
-            from . import plan
+            from . import chain, plan
             from .tone import _ready
             _ready()
             songs = self._listen(one), self._listen(other), one.result, other.result
-            return plan.look(*songs), plan.make(*songs, *how)
+            planner = chain.planner()
+            for each in (one, other):
+                planner.know(each.path, each.result.bpm, cancel=self._token)
+            look, best, mix = plan.look(*songs), planner.best(until, hows, whole), planner.chosen(until, hows, how, whole)
+            return (replace(look, suggested=best.kind, why=best.why) if best is not None else look), mix or plan.make(*songs, *how)
         self._in_background(work, lambda found, _error: answer(*(found or (None, None))), always=True)
 
     def set_volume(self, volume: int):
@@ -400,12 +416,18 @@ class SetPlayer(QObject):
         from . import mixer
         self._planned = mixer.Song(following.id, following.path), None       # (if it is not ready in time: straight after this one)
         self._give_plan()
-        how = self.how(song, following)
+        how, at, until, whole = self.how(song, following), self.at(), self._line_up(following), self.whole
+        hows = self._hows(until)
 
         def work():
-            from . import plan
-            one, other = self._listen(song), self._listen(following)
-            return plan.make(one, other, song.result, following.result, *how)
+            from . import chain, plan
+            one, other, planner = self._listen(song), self._listen(following), chain.planner()
+            for each in (song, following):
+                planner.know(each.path, each.result.bpm, cancel=self._token)
+            mix = planner.mixes(until, hows, whole)[-1] if len(until) > 1 and until[-2].id == song.id else planner.mixes([song, following], [how], whole)[0]
+            if mix is not None and at > mix.out_at - LEAD_S:        # somebody went past the place
+                mix = planner.later(song, following, how, at + LEAD_S)
+            return mix or plan.make(one, other, song.result, following.result, *how)
 
         def answer(mix, error):
             if mix is None:

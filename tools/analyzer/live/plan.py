@@ -42,6 +42,7 @@ class Mix:
     beats: int = 0
     bar: float = 0.0                # s of the song that plays: a change that cannot begin in time waits this long
     pace: float = 0.0               # how fast the song that plays was thought to be then, where the next one goes along with it (0: it does not)
+    why: str = ''                   # the key of its reason (``texts.MIX_WHY``), where the place was chosen by ear (``choose.py``)
 
     def speed(self, at: float) -> float:
         """The next song's speed at a place in it."""
@@ -169,13 +170,13 @@ def look(one: Heard, other: Heard, a, b) -> Look:
 
 
 def _suggest(two: _Two, a, b) -> tuple[str, str]:
-    if not two.clear:
-        return FADE, 'beat'
+    ending, start = two.one.ending(two.beat_s * SHORT), two.other.opening(two.beat_s * SHORT)
+    if not two.clear:                                   # (two full songs would only muddy each other in a fade)
+        return (FADE if ending.softer > QUIET_END or start.softer > THIN else ECHO), 'beat'
     if not two.near:
         return ECHO, 'speed'
     if two.change is not None and two.change.keys == setorder.FAR:
         return ECHO, 'keys'
-    ending, start = two.one.ending(two.beat_s * SHORT), two.other.opening(two.beat_s * SHORT)
     if start.softer > THIN or start.bass < -THIN:
         return LAYERS, 'thin_start'                     # (the song before carries on longest there: no hole)
     if a.energy is not None and b.energy is not None and b.energy - a.energy >= ENERGY_UP:

@@ -1,0 +1,279 @@
+"""The transitions of a whole set, and what the app knows about its songs for them. No Qt.
+
+The set's player, the card of a transition, "Order again" and the export all ask here, so they always say the same. What was heard in a song is kept on the
+disk (``dj-songs.json`` beside the settings): listening takes about a second, once.
+"""
+from __future__ import annotations
+
+import base64
+import functools
+import json
+import os
+import threading
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from core import parallel, settings
+
+from .. import memory
+from . import choose, form, heard, plan, voice
+from .form import Form
+from .knobs import AUTO, CUT, ECHO, How
+
+FILE_NAME = 'dj-songs.json'
+VERSION = 1                         # raise it whenever ``form``, ``voice`` or the sketch would come out differently
+MOST_SONGS = 5000                   # those not used for longest go first
+NEAR = 12                           # "Order again" listens to a song's transitions into so many others, the likeliest ones
+MOST_TRIES = 20_000                 # pairs whose tries are remembered while the app runs
+
+
+@dataclass(frozen=True, eq=False)
+class Sketch:
+    """What is remembered of a song: enough to say where it can be left and entered."""
+    seconds: float
+    begins: float
+    ends: float
+    full_to: float
+    loud: float
+    bpm: float                      # the speed ``form`` was read for
+    form: Form | None
+    voice: np.ndarray               # 0..1 for each ``voice.STEP_S``: how likely somebody sings or raps
+
+    def fits(self, bpm: float | None) -> bool:
+        return bool(bpm) and self.form is not None and self.form.grid_sure and abs(self.bpm / bpm - 1) < 0.003
+
+    @functools.cached_property
+    def sung(self) -> np.ndarray:
+        """The same, sharper: below ``NO_VOICE`` nobody is taken to sing, above ``VOICE`` somebody is."""
+        return np.clip((self.voice - NO_VOICE) / (VOICE - NO_VOICE), 0.0, 1.0)
+
+    def voice_share(self, begins: np.ndarray, ends: np.ndarray) -> np.ndarray:
+        """How much of a voice is heard between two times (arrays)."""
+        added = np.concatenate([[0.0], np.cumsum(self.sung)])
+        low, high = (np.clip(times / voice.STEP_S, 0, len(self.voice)) for times in (begins, ends))
+        at = np.arange(len(added))
+        return (np.interp(high, at, added) - np.interp(low, at, added)) / np.maximum(1e-6, (ends - begins) / voice.STEP_S)
+
+    def mid_line(self, at: float) -> float:
+        """0..1: somebody is in the middle of a line there; 0 in a breath between two."""
+        near = self.sung[max(0, round((at - LINE_S) / voice.STEP_S)):max(1, round((at + LINE_S) / voice.STEP_S))]
+        return float(near.min()) if len(near) else 0.0
+
+
+NO_VOICE, VOICE = 0.3, 0.75          # (of songs it had never heard: below the first 14 % have one after all, above the second 97 %)
+LINE_S = 0.25                       # a breath within so many seconds of a place is one there
+
+
+_LISTENING = threading.Lock()       # this part is hard work in Python: one song at a time …
+AT_ONCE = 2                         # … while the next one is decoded
+
+
+def sketch_of(path, bpm: float, *, cancel=None) -> Sketch:
+    """Listen to a whole song (about a second)."""
+    sound = []
+    song = heard.listen(path, cancel=cancel, whole=sound)
+    with _LISTENING:
+        built, sung = form.read((sound[0][:, 0] + sound[0][:, 1]) / 2, bpm), voice.read(sound[0])
+    return Sketch(song.seconds, song.begins, song.ends, song.full_to, song.loud, bpm, built, sung)
+
+
+class Ears:
+    """The sketches, on the disk and in memory. From any thread."""
+
+    def __init__(self, path=None):
+        self.path = path or settings.config_path().parent / FILE_NAME
+        self._lock = threading.RLock()
+        self._stored: dict | None = None
+        self._open: dict[str, tuple[object, Sketch]] = {}
+        self._changed = False
+
+    def find(self, path, bpm: float | None) -> Sketch | None:
+        """What is known of a song at this speed (None: ``learn`` it)."""
+        stamp, key = memory.stamp(path), str(path)
+        if stamp is None or not bpm:
+            return None
+        with self._lock:
+            seen = self._open.get(key)
+            if seen is None or seen[0] != stamp:
+                values = self._read().get(key)
+                sketch = _from_stored(values, stamp) if values else None
+                if sketch is None:
+                    return None
+                seen = self._open[key] = stamp, sketch
+        return seen[1] if abs(seen[1].bpm / bpm - 1) < 0.003 else None
+
+    def add(self, path, stamp, sketch: Sketch):
+        if stamp is None:
+            return
+        with self._lock:
+            self._open[str(path)] = stamp, sketch
+            songs = self._read()
+            songs.pop(str(path), None)
+            songs[str(path)] = _to_stored(sketch, stamp)
+            for key in list(songs)[:max(0, len(songs) - MOST_SONGS)]:
+                del songs[key]
+            self._changed = True
+
+    def save(self):
+        with self._lock:
+            if not self._changed:
+                return
+            data = json.dumps({'version': VERSION, 'songs': self._read()}, separators=(',', ':')).encode('utf-8', 'surrogatepass')
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.path.with_suffix('.tmp')
+            temp.write_bytes(data)
+            os.replace(temp, self.path)
+            self._changed = False
+
+    def _read(self) -> dict:
+        if self._stored is None:
+            try:
+                data = json.loads(self.path.read_bytes().decode('utf-8', 'surrogatepass'))
+                self._stored = data['songs'] if data.get('version') == VERSION and isinstance(data.get('songs'), dict) else {}
+            except (OSError, ValueError, KeyError, AttributeError, TypeError):
+                self._stored = {}                   # (it is only worked out again)
+        return self._stored
+
+
+def _to_stored(sketch: Sketch, stamp) -> dict:
+    sung = base64.b85encode(np.round(np.clip(sketch.voice, 0, 1) * 255).astype(np.uint8).tobytes()).decode()
+    numbers = [round(value, 4) for value in (sketch.seconds, sketch.begins, sketch.ends, sketch.full_to, sketch.loud, sketch.bpm)]
+    return {'stamp': list(stamp), 'numbers': numbers, 'voice': sung, 'form': sketch.form.to_dict() if sketch.form is not None else None}
+
+
+def _from_stored(values: dict, stamp) -> Sketch | None:
+    try:
+        if list(values['stamp']) != list(stamp):
+            return None
+        sung = np.frombuffer(base64.b85decode(values['voice']), np.uint8).astype(np.float32) / 255
+        built = values['form']
+        return Sketch(*(float(number) for number in values['numbers']), Form.from_dict(built) if built is not None else None, sung)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+@dataclass
+class Planner:
+    """Which transition each song of a set gets."""
+    ears: Ears = field(default_factory=Ears)
+    _tries: dict = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def learn(self, songs, *, cancel=None, on_song=lambda done: None):
+        """Listen to those songs of a set that are not known yet. One that cannot be read is left alone: whoever plays it will say so."""
+        wanted = [song for song in songs if song.result.bpm and not song.missing and self.ears.find(song.path, song.result.bpm) is None]
+        done = []
+
+        def one(_index, song):
+            self.know(song.path, song.result.bpm, cancel=cancel)
+            done.append(song)
+            on_song(len(done) / len(wanted))
+        try:
+            parallel.run_all(one, wanted, workers=AT_ONCE, cancel=cancel)
+        finally:
+            try:
+                self.ears.save()
+            except OSError:
+                pass                                # worked out again next time
+
+    def knows(self, songs) -> bool:
+        """All of these were listened to."""
+        return all(song.missing or not song.result.bpm or self.ears.find(song.path, song.result.bpm) is not None for song in songs)
+
+    def know(self, path, bpm: float, *, cancel=None) -> Sketch | None:
+        """One song, listened to now if it has to be."""
+        found = self.ears.find(path, bpm)
+        stamp = memory.stamp(path)
+        if found is None and bpm and stamp is not None:
+            found = sketch_of(path, bpm, cancel=cancel)
+            self.ears.add(path, stamp, found)
+        return found
+
+    def tries(self, one, other, how: How = How(), whole: bool = False) -> list[choose.Try]:
+        """What can be done between two songs of a set, the best first; [] where the bars of one are not known."""
+        a, b = one.result, other.result
+        if not a.bpm or not b.bpm or not a.camelot or not b.camelot:
+            return []
+        first, second = self.ears.find(one.path, a.bpm), self.ears.find(other.path, b.bpm)
+        if first is None or second is None or not first.fits(a.bpm) or not second.fits(b.bpm):
+            return []
+        key = (str(one.path), a.bpm, a.camelot, str(other.path), b.bpm, b.camelot, tuple(how), whole)
+        with self._lock:
+            found = self._tries.get(key)
+        if found is None:
+            found = choose.tries(first, second, a, b, whole=whole, kinds=(how[0],) if how[0] else None, lengths=how[1])
+            with self._lock:
+                if len(self._tries) >= MOST_TRIES:
+                    self._tries.clear()
+                self._tries[key] = found
+        return found
+
+    def mixes(self, songs, hows, whole: bool = False) -> list[plan.Mix | None]:
+        """The transition after each song but the last; None where ``plan.make`` has to do it."""
+        made, before = [], ()
+        for one, other, how in zip(songs, songs[1:], hows):
+            best = choose.best(self.tries(one, other, how, whole), before)
+            made.append(self.mix(one, other, best) if best is not None else None)
+            before = (*before[-3:], best.kind if best is not None else AUTO)
+        return made
+
+    def _before(self, songs, hows, whole: bool) -> tuple:
+        return tuple(mix.kind if mix is not None else AUTO for mix in self.mixes(songs, hows, whole))[-3:]
+
+    def best(self, songs, hows, whole: bool = False) -> choose.Try | None:
+        """What the app itself would do into the last of these songs, whatever was chosen there."""
+        return choose.best(self.tries(*songs[-2:], whole=whole), self._before(songs[:-1], hows, whole)) if len(songs) > 1 else None
+
+    def chosen(self, songs, hows, how: How, whole: bool = False) -> plan.Mix | None:
+        """The transition into the last of these songs, done as ``how``."""
+        return self.mixes(songs, [*hows[:-1], how], whole)[-1] if len(songs) > 1 else None
+
+    def later(self, one, other, how: How, at: float) -> plan.Mix | None:
+        """The best transition that begins after this place of the song."""
+        for whole in (False, True):
+            found = [mix for each in self.tries(one, other, how, whole) if (mix := self.mix(one, other, each)).out_at > at]
+            if found:
+                return found[0]
+        return None
+
+    def mix(self, one, other, best: choose.Try) -> plan.Mix:
+        """A try as the mixer wants it."""
+        first, second = self.ears.find(one.path, one.result.bpm).form, self.ears.find(other.path, other.result.bpm).form
+        beat, times = first.bar / heard.BAR, choose.pace(first, second)
+        leaves, in_at = first.first + best.leave * first.bar, second.first + best.enter * second.bar
+        if best.kind == CUT:
+            return plan.Mix(CUT, max(0.0, leaves), max(0.0, in_at), plan.CUT_S, on_beat=True, bar=first.bar, back_from=in_at, back_to=in_at, why=best.why)
+        seconds = best.beats * beat
+        out_at = leaves if best.kind == ECHO else leaves - seconds
+        near = abs(second.bar / heard.BAR / times / beat - 1) <= choose.BEND_FREE      # (an echo needs no beat on beat: it is not worth bending a song for it)
+        tempo = second.bar / heard.BAR / times / beat if best.kind != ECHO or near else 1.0
+        glide = in_at + seconds * tempo
+        return plan.Mix(best.kind, max(0.0, out_at), max(0.0, in_at), seconds, tempo, glide if tempo != 1 else in_at,
+                        glide + plan.GLIDE_BEATS * second.bar / heard.BAR if tempo != 1 else in_at, True, best.beats, first.bar, why=best.why)
+
+    def points(self, songs, likely, whole: bool = False, *, cancel=None) -> dict[tuple[int, int], float]:
+        """How good the best transition between songs is, for the pairs worth looking at: ``likely(a)`` gives the numbers of the songs that may follow."""
+        found = {}
+        for a in range(len(songs)):
+            if cancel is not None:
+                cancel.check()
+            for b in list(likely(a))[:NEAR]:
+                tries = self.tries(songs[a], songs[b], whole=whole)
+                if tries:
+                    found[a, b] = tries[0].points
+        return found
+
+
+_planner: Planner | None = None
+_making = threading.Lock()
+
+
+def planner() -> Planner:
+    """The app's own."""
+    global _planner
+    with _making:
+        if _planner is None:
+            _planner = Planner()
+        return _planner
+

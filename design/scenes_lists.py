@@ -656,7 +656,7 @@ def _swap_open(view):
     view.swap()
 
 
-def _save_window(window, temp):
+def _save_window(window, temp, as_mix: bool = False):
     """What "Save set…" asks, with every kind of note."""
     from PySide6.QtCore import Qt
     from tools.analyzer import savewindow
@@ -669,6 +669,8 @@ def _save_window(window, temp):
     path.write_bytes(b'x' * 4_000_000)
     songs[5] = type(other)(path, other.found, title='Interludio', artist='Marea Baja', seconds=200, id=999)
     dialog = savewindow.SaveWindow(view, songs, 2, temp)
+    if as_mix:
+        dialog.what_box.set_value(savewindow.MIX)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     dialog.show()
     return dialog
@@ -891,6 +893,7 @@ SCENES = {
     'set-classic': _set(),
     'set-listen': _set(after=_listening),
     'set-save': _save_window,
+    'set-save-mix': lambda window, temp: _save_window(window, temp, True),
     'download-empty': download_empty,
     'download-clipboard': download_clipboard,
     'download-links': download_links,

@@ -12,6 +12,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.9.1.0 — 31 December 2026
+
+**DJ sets: the app now listens to every song like a DJ.**
+
+- **It knows how a song is built:** its bars, its phrases of eight, its calm and full parts, and where somebody sings or raps.
+- **Each transition gets its best place.** For every two songs the app tries many ways out of the one and into the other, with every preset and length, and takes the one where the
+  voices stay apart, no line is cut in half, nothing sags and the new song lands on a phrase. The card says why.
+- **DJ cut or Whole songs:** a new set leaves each song where the next one fits best, often before its end. "Whole songs" plays them out. Sets from before stay as they were.
+- **All presets are reworked.** Never two basses at once, also not in Fade; in the bass swap only one voice is in front; the same trick is not done again and again.
+- **A song that is sped up or slowed down no longer sounds robotic.**
+- **"Order again" and new sets go by how well songs really mix,** not only by BPM and key, and put the same artist apart where it costs nothing.
+- **A DJ set can be saved as one file.** Save set → One mix: M4A, MP3, WAV, FLAC and more, with every transition, the songs as chapters where the format can hold them, and a list
+  with their times.
+- **Better BPM for some rap songs** that came out at two thirds of their speed (99 instead of 149). Your songs are analyzed again once.
+
 ## v.9.0.1 — 31 December 2026
 
 - **Adding a folder to a DJ set is there at once.** Each song joins the list as soon as the app begins to listen to it, its BPM and key follow, and at the end the songs glide

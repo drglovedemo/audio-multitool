@@ -16,7 +16,7 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.settings import BUTTON_LAYOUT
 from core.toolkit import Context
-from tools.analyzer import logic, setlist, setorder, setrows, texts, ui
+from tools.analyzer import logic, setlist, setorder, setrows, setstore, texts, ui
 
 pytestmark = pytest.mark.gui
 
@@ -169,6 +169,72 @@ def test_songs_straight_from_the_computer(qtbot, view, tab, tmp_path, monkeypatc
     view.files_wanted.emit(True)
     qtbot.waitUntil(lambda: view.status.text() == texts.SET_NOTHING_NEW, timeout=20000)
     assert len(view.set) == 6
+
+
+def test_a_new_set_finds_its_order_once_every_song_was_listened_to(qtbot, view, monkeypatch):
+    """v.9.1.0: it is there at once; then the songs glide to where they mix best, unless somebody has touched it."""
+    import threading
+
+    from tools.analyzer.live import chain
+    songs, go = [setlist.song(f'{name}.mp3', found(f'{name}.mp3', 120, '8A')) for name in 'abcd'], threading.Event()
+    wanted = {('d', 'b'), ('b', 'a'), ('a', 'c')}
+
+    class Planner:
+        heard = False
+
+        def knows(self, _songs):
+            return self.heard
+
+        def learn(self, _songs, **_more):
+            go.wait(10)
+            self.heard = True
+
+        def points(self, songs, *_more, **_even_more):
+            return {(a, b): 1.0 if (one.name, other.name) in wanted else 20.0 for a, one in enumerate(songs) for b, other in enumerate(songs) if a != b} \
+                if self.heard else {}
+    planner = Planner()
+    monkeypatch.setattr(chain, 'planner', lambda: planner)
+    monkeypatch.setattr(view, 'shape', lambda: 'smooth')
+    view.make(songs)
+    qtbot.waitUntil(lambda: len(view.set) == 4 and not view.busy, timeout=10000)
+    first, steps = names(view), len(view.set._undos)
+    go.set()
+    qtbot.waitUntil(lambda: names(view) == 'd b a c', timeout=10000)
+    assert view.status.text() == texts.SET_SETTLED and len(view.set._undos) == steps and first != 'd b a c'     # one step of Undo: the new set
+    # somebody moved a song meanwhile: it stays where it was put
+    planner.heard = False
+    go.clear()
+    view.make(songs)
+    qtbot.waitUntil(lambda: view._settling and not view.busy, timeout=10000)
+    view.move([view.set.songs[0].id], 3)
+    mine = names(view)
+    go.set()
+    qtbot.waitUntil(lambda: planner.heard, timeout=10000)
+    qtbot.wait(100)
+    assert names(view) == mine
+
+
+def test_how_much_of_each_song_is_played(qtbot, view):
+    assert view.parts_box.value() == 'dj' and not view.player.whole
+    view.parts_box.buttons['whole'].click()
+    assert view.set.whole and view.player.whole and view.store.keep(view.set.songs, view.set.aside, view.set.name, True) in (True, False)
+    view.undo()
+    assert not view.set.whole and view.parts_box.value() == 'dj' and not view.player.whole
+
+
+def test_sets_from_before_are_played_whole(tmp_path):
+    import json
+    path = tmp_path / 'dj-sets.json'
+    store = setstore.Store(path)
+    store.keep([setlist.song('a.mp3', found('a.mp3', 120, '8A'))], [])
+    store.save()
+    assert not setstore.Store(path).whole
+    data = json.loads(path.read_text('utf-8'))
+    del data['whole']
+    data['saved'] = [{'name': 'Old', 'folder': 'x', 'when': '2026-12-30T10:00', 'songs': data['songs']}]
+    path.write_text(json.dumps(data), 'utf-8')
+    old = setstore.Store(path)
+    assert old.whole and old.was_whole('x')
 
 
 def test_songs_of_a_folder_show_up_while_they_are_listened_to(qtbot, tab, tmp_path, monkeypatch):
@@ -746,6 +812,42 @@ def test_the_save_window(qtbot, view, tmp_path):
     assert texts.SAVESET_ASIDE.format(count=1) in window.problems.text()
     window.name_box.setText('  ')
     assert not window.save_button.isEnabled()
+
+
+def test_the_save_window_makes_one_mix_too(qtbot, view, tmp_path, monkeypatch):
+    from tools.analyzer import mixfile
+    from tools.analyzer.savewindow import MIX, SaveWindow
+    window = SaveWindow(view, view.set.songs, 0, tmp_path)
+    qtbot.addWidget(window)
+    window.show()
+    assert not window.as_mix and window.style_box.isVisible() and not window.kind_box.isVisible()
+    high = window.height()
+    window.what_box.set_value(MIX)
+    assert window.as_mix and window.kind_box.isVisible() and not window.style_box.isVisible() and window.save_button.text() == texts.MIXFILE_DO
+    assert window.about.text() == texts.MIXFILE_WHAT and abs(window.height() - high) < 30
+    assert window.kind == 'AAC / M4A' and window.size_box.isVisible() and not window.small
+    window.size_box.set_value('small')
+    assert window.small
+    window.kind_box.setCurrentIndex(window.kind_box.findData('FLAC'))
+    assert not window.small and not window.size_box.isVisible()
+    window.accept()
+    again = SaveWindow(view, view.set.songs, 0, tmp_path)
+    qtbot.addWidget(again)
+    assert again.as_mix and again.kind == 'FLAC'
+    asked = []
+    folder = tmp_path / 'made'
+    monkeypatch.setattr(mixfile, 'make', lambda songs, hows, name, kind, guard, **more: asked.append((len(songs), len(hows), name, kind)) or mixfile.MixFile(folder, folder / 'x', (0.0,), 1.0))
+    view.save_mix('Friday', again.songs_there, again.kind, again.small)
+    assert not view.busy                                                        # the page stays free
+    qtbot.waitUntil(lambda: view.last_saved == folder, timeout=10000)
+    assert asked == [(5, 4, 'Friday', 'FLAC')] and view.folder_button.isVisibleTo(view) and 'made' in view.status.text()
+
+    def broken(*_a, **_k):
+        from core.errors import MultitoolError
+        raise MultitoolError('no such song')
+    monkeypatch.setattr(mixfile, 'make', broken)
+    view.save_mix('Friday', again.songs_there, 'MP3')
+    qtbot.waitUntil(lambda: 'no such song' in view.status.text(), timeout=10000)
 
 
 def test_choosing_a_shape_orders_the_set_again(qtbot, view, tab):
