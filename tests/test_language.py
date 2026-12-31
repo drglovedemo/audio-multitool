@@ -52,6 +52,7 @@ SAME_IN_SPANISH = {
     'tools.converter.texts.STREAM_CHANNELS[1]',     # mono
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets
     "tools.analyzer.texts.MIX_KINDS['']",   # Auto
+    "tools.analyzer.texts.MIX_KINDS['drop']",      # what DJs call it in Spanish too
     'core.sound.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
     'tools.player.texts.GAIN_ZERO',         # "0 dB" is the same
     'app.texts.JOB_TOOLTIP',                # only the names, joined

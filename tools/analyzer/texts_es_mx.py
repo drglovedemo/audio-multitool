@@ -113,7 +113,7 @@ MIX_LENGTH_TIP = 'Doble clic: la app elige.'
 MIX_ROOM = 'No hay espacio para más.'
 MIX_LISTEN, MIX_BACK = 'Escuchar', 'Volver a Auto'
 MIX_GROW, MIX_SHRINK, MIX_CLOSE = 'Mostrar más grande, en la lista', 'Mostrar más pequeño', 'Cerrar'
-MIX_READING = 'Escuchando las dos canciones…'
+MIX_READING, MIX_UNREAD = 'Escuchando las dos canciones…', 'No se pudo leer una de las canciones.'
 SET_UP = 'Subir'
 SET_DOWN = 'Bajar'
 SET_COUNT_AS = 'Contar como {bpm} BPM'
@@ -475,9 +475,9 @@ TOUR_MIX_TEXT = 'Haz clic derecho en una canción y elige “{mix}”. Solo esas
 TOUR_MAKE_TITLE = 'Haz un set de DJ'
 TOUR_MAKE_TEXT = ('Selecciona canciones, o ninguna para usar todas, y presiona este botón. La app las pone en un buen orden, en '
                   '“{sets}”.')
-TOUR_ORDER_TITLE = 'Tres formas de ordenar'
-TOUR_ORDER_TEXT = ('“{tempo}” va por velocidad; “{rising}” y “{peak}” van por energía. La energía, de 1 a 10, dice qué tan fuerte, '
-                   'movida y brillante es una canción.')
+TOUR_ORDER_TITLE = 'Nueve formas de ordenar'
+TOUR_ORDER_TEXT = ('Por velocidad, por lo bien que se mezclan las canciones o por energía, como “{peak}”. La energía, de 1 a 10, dice qué tan '
+                   'fuerte, movida y brillante es una canción.')
 TOUR_CHANGES_TITLE = 'Cómo se llevan las canciones'
 TOUR_CHANGES_TEXT = ('{good}: velocidad y tonalidad quedan bien; {possible}: un paso más grande; {hard}: chocan. Es solo una guía: '
                      'confía en tus oídos.')
@@ -495,6 +495,9 @@ TOUR_LATER_TEXT = 'Presiona esto y elige dónde están las canciones. Cada una v
 TOUR_HEAR_TITLE = 'Escúchalo'
 TOUR_HEAR_TEXT = ('“{listen}” reproduce solo el cambio después de la canción en la que hiciste clic. “{play}” lo reproduce todo '
                   'como una sola mezcla, con un ecualizador a la mano.')
+TOUR_WAY_TITLE = 'Elige una transición'
+TOUR_WAY_TEXT = ('Haz clic en “{auto}” entre dos canciones para elegir cómo pasa una a la otra, por ejemplo “{filter}” o “{echo}”, y cuánto dura. '
+                 'Si no, la app elige.')
 TOUR_SAVE_TITLE = 'Guarda el set'
 TOUR_SAVE_TEXT = ('“{save}” hace una carpeta en “{folder}” con copias numeradas, una lista de reproducción y otra para '
                   'imprimir, para llevarla en una memoria USB. “{saved}” lo abre otra vez.')

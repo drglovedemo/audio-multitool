@@ -14,7 +14,7 @@ from core.settings import BUTTON_LAYOUT
 from tools.analyzer import logic, memory, setlist, setorder, setstore, texts, tour_example
 
 pytestmark = pytest.mark.gui
-STEPS = 15
+STEPS = 16
 KEEP_WAIT = 1000        # ms: longer than the 0.7 s after which a changed set is written
 
 

@@ -25,7 +25,7 @@ from core.tour import Step
 
 pytestmark = pytest.mark.gui
 APP, DJ = 'app', 'analyzer'
-LENGTH = {APP: 9, DJ: 15}
+LENGTH = {APP: 9, DJ: 16}
 EVERY_LAYOUT = sorted({layout for page in BUTTON_LAYOUTS.values() for layout in page})
 
 
@@ -202,7 +202,7 @@ def test_a_screen_reader_gets_the_words(window, monkeypatch):
     monkeypatch.setattr(card, 'tell_reader', lambda widget, words, **_more: said.append(words))
     guide = start(window, DJ)
     step = guide.step
-    assert said == [f'{step.title}. {step.text} {guide.tour.note} {tour_texts.COUNT.format(number=1, total=15)}']
+    assert said == [f'{step.title}. {step.text} {guide.tour.note} {tour_texts.COUNT.format(number=1, total=16)}']
     assert guide.card.accessibleName() == step.title and guide.card.accessibleDescription() == step.text
     assert guide.card.close_button.accessibleName()
 

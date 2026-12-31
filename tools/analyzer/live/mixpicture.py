@@ -54,6 +54,7 @@ class MixPicture(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.kind, self.beats, self.seconds = 'blend', 32, 16.0
         self.names = ('', '')
+        self.settled: QSize | None = None       # while the card changes its size: the size it will have (its picture is only stretched then)
         self.at: float | None = None            # how far the mix is (0 … 1) while it is heard
 
     def show_mix(self, kind: str, beats: int, seconds: float, names):
@@ -71,9 +72,10 @@ class MixPicture(QWidget):
             return
         painter, palette = QPainter(self), theme.PALETTE
         area = QRectF(NAMES, 0, self.width() - NAMES, high)
-        columns, rows = max(20, int(area.width() / CELL)), max(3, int(high / 2 / 8))
-        painter.drawPixmap(area.topLeft(), picture(self.kind, self.beats, self.seconds, area.size().toSize(), columns, rows, palette['muted'], palette['playing'],
-                                                   self.devicePixelRatioF(), 5.0))
+        size = area.size().toSize() if self.settled is None else QSize(self.settled.width() - NAMES, self.settled.height() - RULER)
+        columns, rows = max(20, int(size.width() / CELL)), max(3, int(size.height() / 2 / 8))
+        pixmap = picture(self.kind, self.beats, self.seconds, size, columns, rows, palette['muted'], palette['playing'], self.devicePixelRatioF(), 5.0)
+        painter.drawPixmap(area, pixmap, QRectF(pixmap.rect()))
         font = small(self.font())
         painter.setFont(font)
         metrics = QFontMetrics(font)

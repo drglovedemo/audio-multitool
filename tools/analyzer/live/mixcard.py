@@ -40,7 +40,7 @@ class MixCard(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.one = self.other = None            # the two songs
         self.how, self.look, self.usual, self.mix = How(), None, None, None      # chosen; plan.Look; what the app would do; what will be done
-        self.spread = 0.0
+        self.unread, self.spread = False, 0.0
         self.name = Elided('', strong=True)
         self.name.setParent(self)
         self.size_key = button('', lambda: self.size_wanted.emit(self.spread < 0.5), 'icon', texts.MIX_GROW, icon='grow')
@@ -65,13 +65,14 @@ class MixCard(QFrame):
         self.one, self.other, self.how = one, other, How(*how)
         if new:
             self.look = self.usual = self.mix = None
+            self.unread = False
             self.picture.go_to(None)
         self.name.say(f'{texts.MIX_INTO.format(number=number)}  {other.name}')
         self._show()
 
     def show_look(self, look, usual, mix):
         """``look``: ``plan.Look`` (None: a song cannot be read); ``usual``: the ``plan.Mix`` the app would make; ``mix``: the one that will be made."""
-        self.look, self.usual, self.mix = look, usual, mix
+        self.look, self.usual, self.mix, self.unread = look, usual, mix, look is None
         self._show()
 
     def _show(self):
@@ -94,7 +95,7 @@ class MixCard(QFrame):
     def _say(self) -> str:
         look = self.look
         if look is None:
-            return texts.MIX_READING
+            return texts.MIX_UNREAD if self.unread else texts.MIX_READING
         kind = self.how.kind
         why = look.works.get(kind)
         said = texts.MIX_NOT[why] if why else texts.MIX_AUTO.format(kind=texts.MIX_KINDS[self.usual.kind]) if kind == AUTO else texts.MIX_TIPS[kind]
@@ -176,6 +177,7 @@ class MixCard(QFrame):
             now = QRectF(*(a + (b - a) * self.spread for a, b in zip(small[name].getRect(), wide[name].getRect()))).toRect()
             if part.geometry() != now:
                 part.setGeometry(now)
+        self.picture.settled = None if self.spread in (0, 1) else wide['picture'].toRect().size()
         self.picture.setVisible(self.spread > 0.05)
         self.tiles.update()
 

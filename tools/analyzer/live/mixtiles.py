@@ -10,7 +10,7 @@ from core import icons, theme
 
 from .. import texts
 from ..setrows import heavy, small
-from .knobs import AUTO, KINDS
+from .knobs import AUTO, ECHO, KINDS
 from .mixpicture import picture
 
 GAP = 7                         # px between two
@@ -130,9 +130,13 @@ class MixTiles(QWidget):
             if kind == AUTO:
                 painter.drawPixmap(QPointF(round(face.center().x() - 9), round(face.center().y() - 9)), icons.line_icon('sliders', palette['on_primary' if on else 'text'], 18))
             elif face.height() > 8:
-                columns = max(8, int(face.width() / 5.2))
-                painter.drawPixmap(face.topLeft(), picture(kind, 32 if kind != 'echo' else 4, 16.0 if kind != 'echo' else 2.0, face.size().toSize(), columns, 3,
-                                                           palette['on_primary' if on else 'muted'], palette['on_primary' if on else 'playing'], self.devicePixelRatioF()))
+                wide = self.spread > 0.5                    # (on its way it is only stretched)
+                end = tile(number, self.sizes[wide], wide)
+                size = QSize(max(8, round(end.width() - 2 * PAD)), max(8, round(end.height() - 2 * PAD - WORD + 3)))
+                beats, seconds = (4, 2.0) if kind == ECHO else (32, 16.0)
+                pixmap = picture(kind, beats, seconds, size, max(8, int(size.width() / 5.2)), 3, palette['on_primary' if on else 'muted'],
+                                 palette['on_primary' if on else 'playing'], self.devicePixelRatioF())
+                painter.drawPixmap(face, pixmap, QRectF(pixmap.rect()))
             words = heavy(font) if on else font
             painter.setFont(words)
             painter.setPen(QColor(palette['on_primary' if on else 'text']))

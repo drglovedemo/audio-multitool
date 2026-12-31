@@ -128,6 +128,7 @@ class SetRows(QTreeWidget):
         self.placed = 0                             # how many rows are the set's songs
         self.changes: list[setorder.Change] = []
         self.kinds: list[How] = []                  # how each song goes into the next one
+        self._measured = '', 0
         self.gap_song: int | None = None            # under this song's link there is room for the card of its transition …
         self.gap_height = 0                         # … so high
         self.pointed: tuple[int, int] | None = None     # (song id, 0 or 1): the speed under the mouse
@@ -310,10 +311,17 @@ class SetRows(QTreeWidget):
         wide = max(self._wide(words, small(self.font())) for words in (texts.LISTEN, texts.LISTEN_STOP)) + 13 + 5 + 14
         return QRect(right - wide, link.top() + 2, wide, LINK - 4)
 
+    def _how_wide(self) -> int:
+        """px of the longest of those words (asked for by every link that is drawn: measured once for each font)."""
+        font = heavy(small(self.font()))
+        if self._measured[0] != font.key():
+            self._measured = font.key(), max(self._wide(how_words(How(kind, 64 if kind else 0)), font) for kind in texts.MIX_KINDS)
+        return self._measured[1]
+
     def how_place(self, number: int) -> QRect:
         """At the end of a link: how the change is made ("Auto", "Blend" …); no wider than nothing where there is no room."""
         link = self.link(number)
-        wide = 0 if self._narrow() or not self.kinds else max(self._wide(how_words(How(kind, 64 if kind else 0)), heavy(small(self.font()))) for kind in texts.MIX_KINDS) + 5 + ARROW + 12
+        wide = 0 if self._narrow() or not self.kinds else self._how_wide() + 5 + ARROW + 12
         return QRect(link.right() - wide + 1, link.top() + 2, wide, LINK - 4)
 
     def _narrow(self) -> bool:
