@@ -105,7 +105,7 @@ ALONE = ('nylon', 'rose gold ice', 'Phoenix Nights', 'Skeletrix Island', 'Confet
 
 
 def dj_set(window, music, temp):
-    """The same songs, put in order for mixing, and playing; without the few that fit none of the others."""
+    """The same songs, put in order for mixing and playing, with the card for a transition open; without the few that fit none of the others."""
     bpm_key(window, music, temp)
     from design import scenes_lists as scenes
     tab = window.tool_widgets['analyzer']
@@ -116,7 +116,7 @@ def dj_set(window, music, temp):
     tab.set_button.click()
     scenes.wait(lambda: len(tab.set_view.set) > 0, 20)
     tab.set_view.rename('Friday set')
-    scenes._set_player(68.0, number=2, real=True)(tab.set_view)
+    scenes._transition(True, ('filter', 32), 68.0, number=2, real=True)(tab.set_view)
 
 
 def convert(window, music, temp):

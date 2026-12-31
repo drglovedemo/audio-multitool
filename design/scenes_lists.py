@@ -568,22 +568,23 @@ def _studied(plan, how, clear: bool = True):
     return plan.Look(works, 32, beat, plan.BLEND if clear else plan.FADE, 'bass' if clear else 'beat'), usual, mix(how[0] or usual.kind, how[1])
 
 
-def _transition(wide: bool, how=('filter', 32), at: float = 77.0, spread: float | None = None, mixing: bool = False, clear: bool = True):
+def _transition(wide: bool, how=('filter', 32), at: float = 77.0, spread: float | None = None, mixing: bool = False, clear: bool = True,
+                number: int = 4, real: bool = False):
     """The card for one transition, small or wide, or half-way between (``spread``)."""
     def shown(view):
         from core import motion
         view.transition.close()
-        _set_player(at, how=how, mixing=mixing)(view)
+        _set_player(at, how=how, mixing=mixing, number=number, real=real)(view)
         if not clear:
             view.player.study = lambda _one, _other, chosen, answer: answer(*_studied(__import__('tools.analyzer.live.plan', fromlist=['plan']), chosen, False))
         place, before = view.transition, motion.enabled
         motion.enabled = lambda: False
         place.wide = wide
-        place.show(4)
+        place.show(number)
         if spread is not None:                      # as in the middle of the change of its size
-            real, motion.tween = motion.tween, lambda _owner, _key, _start, _end, step, **_more: step(spread)
+            tween, motion.tween = motion.tween, lambda _owner, _key, _start, _end, step, **_more: step(spread)
             place.resize(not wide)
-            motion.tween = real
+            motion.tween = tween
         motion.enabled = before
         place.follow_sound()
     return shown
