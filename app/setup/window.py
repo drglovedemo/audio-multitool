@@ -92,6 +92,7 @@ class _Row:
 class SetupWindow(QDialog):
     language_chosen = Signal(str)       # the language step saved this language (v.8.4.0)
     restart_wanted = Signal()           # Restart now: the main window restarts the app in the new language
+    choose_wanted = Signal()            # setup is over: Windows' own page for the audio files (v.8.42.0)
     tour_wanted = Signal()              # Show me around: this window closes and the tour of the app begins
 
     def __init__(self, installs: runner.Installs, parent: QWidget | None = None, built_language: str | None = None,
@@ -113,6 +114,7 @@ class SetupWindow(QDialog):
         self.programs_step: QWidget | None = None
         self._programs_language = None
         self._sized = False
+        self.opens_audio = False        # "Open audio files" was switched on in the options
         self.show_programs()
         installs.changed.connect(self.refresh)
         installs.checked.connect(self.refresh)
@@ -239,6 +241,7 @@ class SetupWindow(QDialog):
 
     def _drop_options(self):
         if self.options_step is not None:
+            self.opens_audio = self.opens_audio or self.options_step.opens_audio
             self._drop(self.options_step)
             self.options_step = None
 
@@ -305,6 +308,12 @@ class SetupWindow(QDialog):
         # Hidden only once they are in the window (a widget shown without a parent becomes a window: docs/lessons.md)
         for widget in (self.summary, self.restart_note, self.restart_button):
             widget.setVisible(False)
+
+    def closeEvent(self, event):        # noqa: N802 (Qt's name)
+        super().closeEvent(event)
+        if self.opens_audio:
+            self.opens_audio = False
+            self.choose_wanted.emit()
 
     def show_around(self):
         self.close()

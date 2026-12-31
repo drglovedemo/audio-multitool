@@ -199,15 +199,12 @@ BUTTON_REMOVE = 'Quitar'
 REMOVE_TIP = 'Quita Audio Multitool de "Abrir con". Las otras apps no cambian.'
 REMOVE_NAME = 'Quitar Audio Multitool de Abrir con'
 BUTTON_SET_UP = 'Configurar'
-SET_UP_TIP = 'Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos).'
+SET_UP_TIP = 'Para archivos de audio, no videos.'
 SET_UP_NAME = 'Configurar que los archivos de audio se abran con Audio Multitool'
-OPEN_WITH_WINDOWS_ABOUT = 'La agrega a "Abrir con". Luego la eliges en Windows.'
-OPEN_WITH_WINDOWS_DONE = ('Listo. Ahora haz clic derecho en un archivo de audio → Abrir con → Elegir otra aplicación → Audio Multitool '
-                          '→ Siempre.')
+OPEN_WITH_WINDOWS_ABOUT = 'Abre la página de Windows, donde lo eliges una vez.'
 OPEN_WITH_MOVED = 'Está configurado para otra carpeta u otro Python. Presiona Configurar de nuevo.'
-OPEN_WITH_MAC_ABOUT = 'La agrega a "Abrir con". Luego la eliges en Finder.'
-OPEN_WITH_MAC_DONE = ('Listo. Ahora selecciona un archivo de audio en Finder, presiona ⌘I, elige Audio Multitool en "Abrir con" y luego '
-                      'Cambiar todo….')
+OPEN_WITH_MAC_ABOUT = 'macOS puede pedirte que lo confirmes.'
+OPEN_WITH_MAC_REFUSED = 'macOS no aceptó la app como opción para archivos de audio ({reason}).'
 RIGHT_CLICK = 'Menú del clic derecho'
 RIGHT_CLICK_MORE = 'En el Explorador, en Mostrar más opciones.'
 RIGHT_CLICK_ON = Plural('{count} activa', '{count} activas')
@@ -222,7 +219,7 @@ RIGHT_CLICK_FAILED = 'No se pudo cambiar el menú del clic derecho: {error}'
 OPEN_WITH_SETTING_UP = 'Configurando…'
 OPEN_WITH_JOB = 'Configurar la apertura de archivos de audio'
 OPEN_WITH_FAILED = 'No funcionó: {error}'
-OPEN_WITH_REMOVED = 'Listo. Audio Multitool ya no aparece en "Abrir con". Las otras apps no cambiaron.'
+OPEN_WITH_REMOVED = 'Listo. Las otras apps no cambiaron.'
 
 # ----- Advanced → Run tests -----
 RUN_TESTS = 'Ejecutar pruebas'

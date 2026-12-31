@@ -6,14 +6,14 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
                                QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import shown_version
 from core import texts as core_texts
-from core import language, motion, parallel, proc, programs, safety, system, theme
+from core import applog, language, motion, parallel, proc, programs, safety, system, theme
 from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
@@ -28,6 +28,7 @@ from .visualizer_settings import VisualizerSettings
 from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, startmenu, texts, tray
 from .rightclick_row import RightClickRow
 from .layout_rows import LayoutRows
+from .openwith import standard
 from .parts import StatusLabel, set_problem
 from .settings_overview import Overview
 from .setup import runner as setup_runner
@@ -73,6 +74,7 @@ class SettingsPage(QWidget):
     programs_checked = Signal(int, object)      # check number, program_report()
     restart_wanted = Signal()                   # Restart now (a new language, v.8.4.0): the window restarts the app
 
+    mac_looked = Signal(object)                 # a Mac said which types open with the app
     open_with_said = Signal(str, str)           # what the row "Open audio files" says now, and its role (setup shows it too)
     shortcuts_wanted = Signal()                 # the list of keyboard shortcuts (v.8.10.0): the window shows it
 
@@ -341,9 +343,11 @@ class SettingsPage(QWidget):
         ctx = self.ctx
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = StatusLabel()
+        self.open_with_state, self.open_with_now = 'off', None      # registered? and which types open with the app (``openwith.standard.Now``)
+        self.mac_looked.connect(self._mac_says)
         self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)
         self.open_with_remove.setAccessibleName(texts.REMOVE_NAME)
-        self.open_with_setup = button(texts.BUTTON_SET_UP, self.set_up_open_with, None, texts.SET_UP_TIP)
+        self.open_with_setup = button(texts.BUTTON_SET_UP, lambda: self.set_up_open_with(), None, texts.SET_UP_TIP)
         self.open_with_setup.setAccessibleName(texts.SET_UP_NAME)
         self.open_with_box = opening.add(SettingRow(texts.OPEN_WITH, self.open_with_note, self.open_with_remove,
                                                       self.open_with_setup))
@@ -680,6 +684,7 @@ class SettingsPage(QWidget):
             self.setup_window = SetupWindow(self.installs, self.window(), self.built_language, page=self)
             self.setup_window.language_chosen.connect(self.language_chosen)
             self.setup_window.restart_wanted.connect(self.restart_wanted)
+            self.setup_window.choose_wanted.connect(lambda: QTimer.singleShot(100, self, self._choose_when_set_up))
             if self.ctx.tours is not None:      # (its last step says already that a new language needs a restart)
                 self.setup_window.tour_wanted.connect(lambda: self.ctx.tours.start(restart=True))
         self.setup_window.begin(language_step, look_step)
@@ -740,16 +745,39 @@ class SettingsPage(QWidget):
         self.open_with_said.emit(text, role)
 
     def _show_open_with_state(self):
-        """Windows: say whether it is set up for this folder. (A Mac has nothing to read back.)"""
+        """How things really are: which types open with the app now (v.8.42.0). (A Mac needs a moment to answer: beside the window.)"""
         if system.IS_MAC:
-            self._say_open_with(texts.OPEN_WITH_MAC_ABOUT)
+            if self.open_with_now is None:
+                self._say_open_with(texts.OPEN_WITH_MAC_ABOUT)
+            self._look_on_a_mac()
         elif system.IS_WINDOWS:
             try:
-                state = fileassoc.windows_state()
+                self.open_with_state = fileassoc.windows_state()
+                self.open_with_now = standard.now() if self.open_with_state == 'on' else None
             except OSError:
-                state = 'off'
-            self._say_open_with({'off': texts.OPEN_WITH_WINDOWS_ABOUT, 'on': texts.OPEN_WITH_WINDOWS_DONE,
-                                 'moved': texts.OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
+                self.open_with_state, self.open_with_now = 'off', None
+            if self.open_with_state == 'moved':
+                self._say_open_with(texts.OPEN_WITH_MOVED, 'warning')
+            else:
+                self._say_open_with(standard.sentence(self.open_with_now) if self.open_with_now else texts.OPEN_WITH_WINDOWS_ABOUT)
+
+    def _look_on_a_mac(self):
+        def look():
+            try:
+                found = standard.now()
+            except Exception as error:              # noqa: BLE001 (it only costs the sentence)
+                applog.write(f'macOS did not say which app opens audio files: {error!r}')
+                return
+            try:
+                self.mac_looked.emit(found)
+            except RuntimeError:                    # the window closed meanwhile
+                pass
+        threading.Thread(target=look, name='open-with-look', daemon=True).start()
+
+    def _mac_says(self, now):
+        self.open_with_now, self.open_with_state = now, 'on' if now.ours else 'off'
+        if self.open_with_setup.isEnabled():        # not over what is being said about a press
+            self._say_open_with(standard.sentence(now) if now.ours else texts.OPEN_WITH_MAC_ABOUT)
 
     # ----- the Start menu (v.8.18.0) -----
     def _say_start_menu(self, text: str, role: str = 'dim'):
@@ -819,23 +847,39 @@ class SettingsPage(QWidget):
         self._show_switched_off()
         self.start_note.setVisible(bool(self.start_note.text()))
 
-    def set_up_open_with(self):
+    def set_up_open_with(self, choose: bool = True):
+        """Register everything; then Windows' own page (``choose``: False in setup, which opens it when it is over)."""
         self.open_with_setup.setEnabled(False)
         self._say_open_with(texts.OPEN_WITH_SETTING_UP)
-        work = fileassoc.set_up_mac if system.IS_MAC else fileassoc.set_up_windows
-        self.ctx.jobs.submit(texts.OPEN_WITH_JOB, 'settings', lambda job: work() or True,
-                             on_done=self._open_with_set_up, on_failed=self._open_with_failed,
-                             ask_before_close=False)
 
-    def _open_with_set_up(self, result):
+        def work(job):
+            fileassoc.make_standard_mac(lambda: job.token.cancelled) if system.IS_MAC else fileassoc.set_up_windows()
+            return True
+        self.ctx.jobs.submit(texts.OPEN_WITH_JOB, 'settings', work, on_done=lambda result: self._open_with_set_up(result, choose),
+                             on_failed=self._open_with_failed, ask_before_close=False)
+
+    def _open_with_set_up(self, result, choose: bool):
         self.open_with_setup.setEnabled(True)
         if result is None:                       # it failed (``_open_with_failed`` says why) or was cancelled
             return
-        if system.IS_MAC:
-            self._say_open_with(texts.OPEN_WITH_MAC_DONE, 'ok')
-            return
-        self._say_open_with(texts.OPEN_WITH_WINDOWS_DONE, 'ok')
-        QDesktopServices.openUrl(QUrl(fileassoc.default_apps_link()))
+        self._show_open_with_state()
+        if choose:
+            self.choose_in_windows()
+
+    def choose_in_windows(self):
+        """Windows' own page, where only the person can choose, and the small window beside it that counts along (``app/openwith``). Not when nothing is
+        left to choose."""
+        if system.IS_WINDOWS and self.open_with_state == 'on' and not (self.open_with_now and self.open_with_now.all):
+            from .openwith import beside
+            beside.show().finished.connect(self._show_open_with_state)
+
+    def _choose_when_set_up(self):
+        """Setup is over. The registering may still be on its way, and a tour comes first."""
+        tours = self.ctx.tours
+        if not self.open_with_setup.isEnabled() or tours is not None and tours.running:
+            QTimer.singleShot(500, self, self._choose_when_set_up)
+        elif self.window().isVisible():             # (not while the app closes to begin again in a new language)
+            self.choose_in_windows()
 
     def _open_with_failed(self, error):
         self.open_with_setup.setEnabled(True)
@@ -847,6 +891,7 @@ class SettingsPage(QWidget):
         except OSError as error:
             self._say_open_with(texts.OPEN_WITH_FAILED.format(error=error), 'error')
             return
+        self.open_with_state, self.open_with_now = 'off', None
         self._say_open_with(texts.OPEN_WITH_REMOVED)
 
     # ----- advanced: tests -----

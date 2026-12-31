@@ -27,7 +27,7 @@ RIGHT_CLICK = 'Agregar a la cola desde el menú del clic derecho'
 RIGHT_CLICK_NOTE = 'En el Explorador, en Mostrar más opciones.'
 VISUALIZER_WHERE = 'Algunas distribuciones de botones, como {layout}, no tienen espacio para él. La vista grande lo muestra en todas.'
 SAVE_ORIGINALS_NOTE = 'Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: se guardan copias.'
-OPEN_WITH_NOTE = 'La agrega a "Abrir con". Luego la eliges tú.'
+OPEN_WITH_NOTE = 'Al final se abre la página de Windows, donde lo eliges una vez.'
 
 # ----- the setup window -----
 WINDOW_TITLE = 'Configurar programas'

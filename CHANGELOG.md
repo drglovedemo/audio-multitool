@@ -23,6 +23,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   - Before there is a set, the page shows how to make one.
 - **Choosing another language in setup needs no restart.** The language is the very first question now, and the whole app opens in it.
 - **"Make a DJ set…" keeps its name** in every window width, as the messages call it. Play and Open folder give up their words first.
+- **Open audio files with Audio Multitool, in as few steps as Windows allows.** Set up registers every type; types no app opens yet are done at once. For
+  the rest, Windows' own page opens, where one press can do them all, and a small window beside it counts along. In setup it is a switch now.
+  On a Mac the app asks macOS itself, and macOS may ask you to confirm. Settings says which types open with the app.
 - **The right-click menu in Explorer has a line for each page** (Settings → Windows → Right-click menu): Add to queue as before, and Play, Library &
   Tags, Convert and BPM & Key. Switch on the ones you want, or all of them; more than two stand together in one submenu, unless you choose
   otherwise. Each shows only on files its page can use, and on folders. Up to 100 files go together.

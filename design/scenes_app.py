@@ -402,6 +402,22 @@ def setup_options(window, temp):
     return setup
 
 
+def open_audio(window, temp):
+    """The small window beside Windows' own page, with a few types done (Windows is neither asked nor opened)."""
+    from app.openwith import beside, standard
+    _reset(window)
+    every = standard.types()
+    done = tuple(every[:3])
+    made = beside.Beside(ask=lambda: standard.Now(done, tuple(each for each in every if each not in done)), page=lambda: None, open_page=lambda: None)
+    _hidden(made)
+    made.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+    window._beside = made
+    made.begin()
+    made.looks.stop()
+    _settle()
+    return made
+
+
 def _setup_step(window, show):
     from app.setup.window import SetupWindow
     _reset(window)
@@ -561,6 +577,7 @@ SCENES = {
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
     'app-setup-options': setup_options,
+    'app-open-audio': open_audio,
     'app-side-menu': side_menu,
     'app-setup-look': setup_look,
     'app-setup-layout': setup_layout,

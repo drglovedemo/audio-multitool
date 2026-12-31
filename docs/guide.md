@@ -217,17 +217,13 @@ You can make Audio Multitool the app that opens your audio files. Double-clickin
 
 On Windows, if some songs from a selection arrive late, they join the queue in name order and the current song keeps playing. Once the selection starts playing, double-click another song to play it.
 
-Neither Windows nor macOS lets an app make itself the default. You set it up once in the app, then choose it yourself:
+**Settings → Windows (or Mac) → Open audio files with Audio Multitool → Set up**, or the switch in setup.
 
-**Windows**
-1. In the app: **Settings → Windows → Open audio files with Audio Multitool → Set up**. Windows' Default apps page opens.
-2. In File Explorer, right-click an audio file (for example an .mp3) → **Open with** → **Choose another app** → **Audio Multitool** → **Always**. Repeat for each file type you want (.flac, .wav…).
-3. To undo: **Settings → Windows → Remove** in the app, then pick another app in step 2.
-
-**Mac**
-1. In the app: **Settings → Mac → Open audio files with Audio Multitool → Set up**. This makes **Audio Multitool.app** in the project folder again, now able to open audio files.
-2. In Finder, select an audio file, press **⌘I** (Get Info) → **Open with** → choose **Audio Multitool** → **Change All…** → **Continue**. Repeat for each file type you want.
-3. To undo: choose another app in step 2.
+- **Windows** lets only you choose the app for a type that has one. Its Default apps page opens, with a small window beside it that shows which types are
+  done. If there is a **Set default** button at the top of Windows' page, one press does them all; otherwise click a type and choose Audio Multitool. Types
+  that no app opens yet are done at once.
+- **Mac:** the app asks macOS to open every audio type with it. macOS may ask you to confirm for types another app has now; the first "no" ends it.
+- Settings always says which types open with the app now. To undo: **Remove** (Windows), or choose another app there.
 
 If you move or rename the project folder or recreate `.venv`, press **Set up** again (as with the shortcut).
 

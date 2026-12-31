@@ -145,6 +145,10 @@ def fake_run_registry(monkeypatch):
     monkeypatch.setattr(autostart, 'default_registry', lambda: fake)
     from app import rightclick                   # right-click → Add to queue (v.8.7.0): the same fake registry
     monkeypatch.setattr(rightclick, 'default_registry', lambda: fake)
+    from app import fileassoc                    # Open audio files (v.8.42.0): the same one, and Windows' own page stays closed
+    monkeypatch.setattr(fileassoc, 'default_registry', lambda: fake)
+    monkeypatch.setattr(fileassoc, 'open_default_apps', lambda: None)
+    monkeypatch.setattr(fileassoc, 'notify_shell', lambda: None)
     return fake
 
 

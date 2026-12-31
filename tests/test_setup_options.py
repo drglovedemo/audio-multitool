@@ -101,12 +101,32 @@ def test_what_fails_is_said_once_and_does_not_hold_the_setup(page, monkeypatch):
     assert setup.programs_step.isVisible()
 
 
-def test_open_with_says_the_same_in_both_places(page):
+def test_open_audio_files_is_a_switch_and_windows_page_waits_for_the_end(qtbot, page, monkeypatch):
+    from app import fileassoc
+    chosen = []
+    monkeypatch.setattr(page, 'choose_in_windows', lambda: chosen.append(fileassoc.windows_state()))
+    monkeypatch.setattr(fileassoc, 'windows_paths', lambda: (*fileassoc.launch.program(), 'app.ico'))
+    page.window().show()
     setup, step = options(page)
-    page._say_open_with('Working', 'ok')
-    assert step.open_with_note.text() == 'Working' and step.open_with_note.isVisible()
-    setup.show_programs()
-    page._say_open_with('Later')                            # the step is gone: no error
+    assert not step.open_with.isChecked()
+    step.open_with.setChecked(True)
+    assert fileassoc.windows_state() == 'off'               # nothing before Continue
+    step.continue_button.click()
+    qtbot.waitUntil(lambda: fileassoc.windows_state() == 'on' and page.open_with_setup.isEnabled(), timeout=5000)
+    qtbot.wait(250)
+    assert setup.programs_step.isVisible() and chosen == []
+    setup.close()
+    qtbot.waitUntil(lambda: chosen == ['on'], timeout=5000)
+    setup, step = options(page)
+    assert step.open_with.isChecked()
+    step.continue_button.click()                            # as it was: nothing is asked again
+    setup.close()
+    qtbot.wait(250)
+    assert chosen == ['on']
+    setup, step = options(page)
+    step.open_with.setChecked(False)
+    step.continue_button.click()
+    assert fileassoc.windows_state() == 'off'
 
 
 def test_settings_repairs_a_shortcut_to_another_place(page, monkeypatch):

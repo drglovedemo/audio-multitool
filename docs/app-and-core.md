@@ -302,11 +302,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
    *Keep running in the tray when I close the window* (`close_to_tray`) and *Start with Windows, hidden in the tray* (Windows only; `start_note`
    says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
-   **Set up** runs `fileassoc.set_up_windows` / `set_up_mac` as a Job; on Windows it then opens the Default apps page
-   (`default_apps_link`). The note says what to do next (Open with → … → Always / Get Info → Change All…), or the state on
-   Windows (set up, or set up for another folder: press Set up again), or the plain reason it failed. **Remove** (Windows
-   only) runs `remove_windows`. A failed job also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set
-   up" text would replace the error.
+   **Set up** (`set_up_open_with`) registers the types as a Job (`fileassoc.set_up_windows`; on a Mac `make_standard_mac`), then on Windows
+   `choose_in_windows` opens the Default apps page and `openwith/beside.py`. The note says how things really are (`openwith.standard.sentence`), that it is
+   set up for another folder, or why it failed. **Remove** (Windows only) runs `remove_windows`. A failed job also emits `finished(None)`: ignored. In
+   setup it is a switch, and Windows' page waits until setup, and a tour, is over (`choose_wanted`).
 5. **Advanced** (folded, `tests_row`): *Test* (combo from `selftest.SUITES`), *Include online tests* (a switch), result
    line, **Run tests**. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
@@ -518,6 +517,10 @@ No windows; Settings calls it. It never changes a default: it only makes the app
   off / on / moved (the command points elsewhere: set up again). `default_apps_link()` =
   `ms-settings:defaultapps?registeredAppUser=Audio%20Multitool` (the app's own page on Windows 11 with the 2023 updates; Windows
   10 shows the general page).
+- **`app/openwith/` (v.8.42.0, as in Video Multitool):** which types open with the app *now*, and getting the others there. `windows.py` asks Windows with
+  the call it documents (`QueryCurrentDefault`; only read) and finds where its Settings window stands; `mac.py` asks and sets with `NSWorkspace` through
+  `core/objc.py`, one type after another, those without an app first, until the person says no; `standard.py` puts it in words; `beside.py` is the small
+  window that asks once a second, takes no focus and closes itself when all are done. Windows' protection of default apps is never got around.
 - **Name in Open with (not verified on Windows):** Microsoft names an app by its program file (`Applications\<exe>\FriendlyAppName`,
   else the file's description: "Python" for `pythonw.exe`); setting that for `pythonw.exe` would rename every Python program, so
   it is not done. The ProgID's `Application\ApplicationName` (what browsers register; described by third-party guides, not

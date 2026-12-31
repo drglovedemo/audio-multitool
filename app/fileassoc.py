@@ -1,7 +1,7 @@
 """Letting the owner choose Audio Multitool to open audio files (V5.1). No windows here: Settings calls it.
 
-Neither Windows nor macOS lets an app make itself the default by itself; this only makes the app a **choice** the owner
-then confirms once (right-click → Open with / Get Info → Open with). It never changes which app is the default.
+Windows lets nobody but the person choose the app for a type that has one, on its own page (``app/openwith``, v.8.42.0); this makes the app a **choice**
+there. A type that no app wants opens with this one as soon as it is registered. Nothing here touches what somebody chose before.
 
 Windows (per user, ``HKEY_CURRENT_USER`` only, no administrator rights), following Microsoft's documentation:
 - a ProgID (``AudioMultitool.AudioFile.1``) whose open command runs this project's ``pythonw.exe`` with ``run.pyw "%1"``,
@@ -40,6 +40,7 @@ PROG_ID = 'AudioMultitool.AudioFile.1'
 APP_KEY = r'Software\AudioMultitool'
 DESCRIPTION = 'Plays audio files in the Audio Multitool Player.'
 CLASSES = 'Software\\Classes\\'
+OPEN_KEY = rf'{CLASSES}{PROG_ID}\shell\open\command'
 REGISTERED = r'Software\RegisteredApplications'
 SZ, NONE = 'sz', 'none'                  # registry value kinds
 
@@ -164,6 +165,10 @@ class WindowsRegistry:
             pass
 
 
+def default_registry():
+    return WindowsRegistry()
+
+
 def notify_shell():
     """Tell Explorer the associations changed (SHChangeNotify with SHCNE_ASSOCCHANGED), so menus update now."""
     import ctypes
@@ -181,7 +186,7 @@ def windows_paths() -> tuple[Path, Path | None, Path]:
 
 
 def set_up_windows(registry=None, names: Names = Names(), extensions=None, paths=None) -> None:
-    registry = registry or WindowsRegistry()
+    registry = registry or default_registry()
     pythonw, script, icon = paths or windows_paths()
     for value in windows_values(pythonw, script, icon, extensions, names):
         registry.set(value)
@@ -190,19 +195,27 @@ def set_up_windows(registry=None, names: Names = Names(), extensions=None, paths
 
 
 def remove_windows(registry=None, names: Names = Names(), extensions=None) -> None:
-    registry = registry or WindowsRegistry()
+    registry = registry or default_registry()
     keys, values = windows_removal(extensions, names)
     for key, name in values:
         registry.delete_value(key, name)
     for key in keys:
         registry.delete_tree(key)
+    for extension in audio_extensions() if extensions is None else extensions:      # what is left of a type nobody else had an entry for
+        registry.delete_if_empty(CLASSES + extension + r'\OpenWithProgids')
+        registry.delete_if_empty(CLASSES + extension)
     if registry.__class__ is WindowsRegistry:
         notify_shell()
 
 
+def ours() -> tuple[str, str]:
+    """What Windows may call this app as the one for a type; the second is what it makes itself when somebody picks the program's file."""
+    return PROG_ID, rf'Applications\{APP_NAME}.exe'
+
+
 def windows_state(registry=None, names: Names = Names(), pythonw: Path | None = None) -> str:
     """'off' (not set up), 'on' (set up for this project), or 'moved' (set up for another folder or Python)."""
-    registry = registry or WindowsRegistry()
+    registry = registry or default_registry()
     command = registry.get(CLASSES + names.prog_id + r'\shell\open\command', '')
     if command is None:
         return 'off'
@@ -214,6 +227,13 @@ def default_apps_link(names: Names = Names()) -> str:
     """Windows Settings → Default apps, at this app's own page on Windows 11 (2023 updates and later); Windows 10
     ignores the part after "?" and shows the Default apps page."""
     return 'ms-settings:defaultapps?registeredAppUser=' + quote(names.app_name)
+
+
+def open_default_apps():
+    """Windows' own page, where the person chooses. (In the tests nothing opens: conftest.py.)"""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+    QDesktopServices.openUrl(QUrl(default_apps_link()))
 
 
 # ---------- macOS ----------
@@ -232,6 +252,13 @@ def lsregister_command(bundle: Path) -> list[str]:
     return [system.LSREGISTER, '-f', str(bundle)]
 
 
+def make_standard_mac(stop=lambda: False) -> list[str]:
+    """The app becomes the one that opens every audio type, with the call Apple documents for it. Where another app has a type, macOS asks the person.
+    Returns the types it opens now. ``stop()``: nobody waits for the answers any more."""
+    from .openwith import mac, standard
+    return mac.set_all(standard.types(), set_up_mac(), stop=stop)
+
+
 def set_up_mac(bundle: Path | None = None, run=subprocess.run) -> Path:
     """Make the ``.app`` again (with the audio types) in the project folder and register it with Launch Services. A
     packaged app registers itself (it already declares the types) and makes nothing."""
@@ -242,6 +269,6 @@ def set_up_mac(bundle: Path | None = None, run=subprocess.run) -> Path:
     done = run(lsregister_command(bundle), capture_output=True, text=True)
     if done.returncode != 0:
         from core.errors import MultitoolError
-        raise MultitoolError('macOS did not accept the app as a choice for audio files '
-                             f'(lsregister said: {(done.stderr or done.stdout).strip()[:200]}).')
+        from . import texts
+        raise MultitoolError(texts.OPEN_WITH_MAC_REFUSED.format(reason=(done.stderr or done.stdout).strip()[:200]))
     return bundle

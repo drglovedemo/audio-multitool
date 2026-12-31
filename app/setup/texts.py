@@ -29,7 +29,7 @@ RIGHT_CLICK = 'Add to queue from the right-click menu'
 RIGHT_CLICK_NOTE = 'In Explorer, under Show more options.'
 VISUALIZER_WHERE = 'Some button layouts, such as {layout}, have no room for it. Big view shows it in all of them.'
 SAVE_ORIGINALS_NOTE = 'Old versions go to the Recycle Bin (Trash on a Mac). Off: edits are saved as copies.'
-OPEN_WITH_NOTE = 'Adds it to "Open with". You then choose it yourself.'
+OPEN_WITH_NOTE = 'At the end, Windows’ own page opens, where you choose it once.'
 
 # ----- the setup window -----
 WINDOW_TITLE = 'Set up programs'

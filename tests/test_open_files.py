@@ -19,7 +19,7 @@ from PySide6.QtCore import QEvent, QUrl
 from PySide6.QtGui import QDesktopServices, QFileOpenEvent
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from app import fileassoc, handover, single
+from app import fileassoc, handover, launch, single
 from core import media, system
 from core.errors import MultitoolError
 
@@ -470,6 +470,10 @@ class FakeRegistry:
     def delete_value(self, key, name):
         self.keys.get(key, {}).pop(name, None)
 
+    def delete_if_empty(self, key):
+        if key in self.keys and not self.keys[key] and not any(other.startswith(key + '\\') for other in self.keys):
+            del self.keys[key]
+
     def delete_tree(self, key):
         for other in [k for k in self.keys if k == key or k.startswith(key + '\\')]:
             del self.keys[other]
@@ -589,34 +593,58 @@ def settings_page(qtbot, isolated_settings):
     return page
 
 
-def test_settings_set_up_on_a_mac_makes_and_registers_the_app(qtbot, settings_page, monkeypatch):
+def test_settings_makes_the_app_the_one_for_every_type_on_a_mac(qtbot, settings_page, monkeypatch):
     from app import settings_page as module
+    from app.openwith import standard
     monkeypatch.setattr(module.system, 'IS_MAC', True)
     monkeypatch.setattr(module.system, 'IS_WINDOWS', False)
-    done = []
-    monkeypatch.setattr(module.fileassoc, 'set_up_mac', lambda: done.append(True))
+    done, every = [], tuple(standard.types())
+    monkeypatch.setattr(module.fileassoc, 'make_standard_mac', lambda stop: done.append(stop()))
+    monkeypatch.setattr(standard, 'now', lambda: standard.Now(every, ()))
     settings_page.open_with_setup.click()
-    qtbot.waitUntil(lambda: settings_page.open_with_note.text() == module.texts.OPEN_WITH_MAC_DONE, timeout=5000)
-    assert done == [True] and 'Change All' in settings_page.open_with_note.text()
+    qtbot.waitUntil(lambda: settings_page.open_with_note.text() == 'All audio types open with Audio Multitool.', timeout=5000)
+    assert done == [False]
 
 
-def test_settings_set_up_on_windows_opens_default_apps_and_remove_undoes_it(qtbot, settings_page, monkeypatch):
+@pytest.fixture
+def on_windows(settings_page, monkeypatch):
+    """Windows with a made-up registry; ``said['ours']``: the types that open with the app."""
     from app import settings_page as module
+    from app.openwith import beside, standard
+    said = {'ours': (), 'pages': 0}
     monkeypatch.setattr(module.system, 'IS_MAC', False)
     monkeypatch.setattr(module.system, 'IS_WINDOWS', True)
-    registry = FakeRegistry()
-    set_up, remove = fileassoc.set_up_windows, fileassoc.remove_windows          # the real ones, on a fake registry
-    monkeypatch.setattr(module.fileassoc, 'set_up_windows', lambda: set_up(registry, paths=PATHS))
-    monkeypatch.setattr(module.fileassoc, 'remove_windows', lambda: remove(registry))
-    opened = []
-    monkeypatch.setattr(QDesktopServices, 'openUrl', lambda url: opened.append(url.toString()))
+    monkeypatch.setattr(module.fileassoc, 'windows_paths', lambda: (*launch.program(), PATHS[2]))
+    monkeypatch.setattr(standard, 'now', lambda: standard.Now(said['ours'], tuple(e for e in standard.types() if e not in said['ours'])))
+    monkeypatch.setattr(beside.Beside.__init__, '__kwdefaults__', {'ask': standard.now, 'page': lambda: None, 'open_page': None})
+    monkeypatch.setattr(module.fileassoc, 'open_default_apps', lambda: said.update(pages=said['pages'] + 1))
+    yield said
+    if beside._open is not None:
+        beside._open.close()
+
+
+def test_settings_registers_opens_windows_own_page_and_counts_along(qtbot, settings_page, on_windows, fake_run_registry):
+    from app.openwith import beside
     settings_page.open_with_setup.click()
-    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
-    assert opened == [QUrl(fileassoc.default_apps_link()).toString()]
-    assert 'Open with → Choose another app' in settings_page.open_with_note.text() and registry.keys
+    qtbot.waitUntil(lambda: beside._open is not None, timeout=5000)
+    assert on_windows['pages'] == 1 and fileassoc.windows_state() == 'on'
+    assert settings_page.open_with_note.text() == 'No audio type opens with Audio Multitool yet.'
+    on_windows['ours'] = ('.mp3', '.flac')
+    beside._open.refresh()
+    assert beside._open.types['.mp3'].done
+    beside._open.close()
+    assert settings_page.open_with_note.text() == 'MP3 and FLAC open with Audio Multitool.'
     settings_page.open_with_remove.click()
-    assert 'Removed' in settings_page.open_with_note.text()
-    assert not any('AudioMultitool' in key for key in registry.keys)
+    assert 'Removed' in settings_page.open_with_note.text() and fileassoc.windows_state() == 'off'
+    assert not any('AudioMultitool' in key + name for key, name in fake_run_registry.values)
+
+
+def test_with_nothing_left_to_choose_windows_page_stays_closed(qtbot, settings_page, on_windows):
+    from app.openwith import beside, standard
+    on_windows['ours'] = tuple(standard.types())
+    settings_page.open_with_setup.click()
+    qtbot.waitUntil(lambda: settings_page.open_with_note.text() == 'All audio types open with Audio Multitool.', timeout=5000)
+    assert on_windows['pages'] == 0 and beside._open is None
 
 
 def test_settings_says_plainly_when_setting_up_fails(qtbot, settings_page, monkeypatch):
@@ -625,7 +653,7 @@ def test_settings_says_plainly_when_setting_up_fails(qtbot, settings_page, monke
 
     def refuse():
         raise MultitoolError('macOS did not accept the app as a choice for audio files.')
-    monkeypatch.setattr(module.fileassoc, 'set_up_mac', refuse)
+    monkeypatch.setattr(module.fileassoc, 'make_standard_mac', lambda stop: refuse())
     settings_page.open_with_setup.click()
     qtbot.waitUntil(lambda: settings_page.open_with_note.text().startswith('That did not work'), timeout=5000)
     assert settings_page.open_with_note.property('role') == 'error' and settings_page.open_with_setup.isEnabled()

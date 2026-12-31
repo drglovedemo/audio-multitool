@@ -85,6 +85,7 @@ audio-multitool/
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), layoutcards.py (its pictures), placement.py (window size and last page),
 │   │                        keys_window.py (F1), sidemenu.py (only icons), underpages.py (DJ sets under BPM & Key), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
+│   ├── openwith/            Opening every audio type with the app (v.8.42.0): what opens them now, the window beside Windows' page
 │   ├── tour/                Guided tours: dimming, card, steps about the window (v.8.41.0). Can be deleted: the app then offers none
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
