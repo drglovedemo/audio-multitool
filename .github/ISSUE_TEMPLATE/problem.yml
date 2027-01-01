@@ -1,0 +1,61 @@
+name: Something does not work
+description: Tell what went wrong. No technical knowledge needed.
+title: "Problem: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling. Everybody can read what you write here, so please leave out your name, your folders and your links.
+        **A security hole?** Please don't describe it here: see [SECURITY.md](https://github.com/drglovedemo/audio-multitool/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Which version of the app?
+      description: "Settings → General → Updates shows it, and so does the title of the window."
+      placeholder: "9.1.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Which system?
+      options:
+        - Windows 11
+        - Windows 10
+        - Windows on Arm (Snapdragon)
+        - Mac with Apple silicon (M1 or newer)
+        - Something else (please say below)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Step by step, as you would tell a friend.
+      placeholder: |
+        1. I opened Convert and added three songs.
+        2. I chose MP3 and pressed Convert.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: If there was a message, please copy its exact words.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from the log (only if you want to)
+      description: |
+        **Clean them first.** Activity → Log → Copy takes the log with the names of your songs and folders (often with your own name in them) and your download links.
+        Paste it into Notepad or TextEdit, keep only the lines from around the time of the problem, replace your name with NAME, and delete links and names you
+        don't want to show. Then paste the rest here. [The steps in detail](https://github.com/drglovedemo/audio-multitool/blob/main/CONTRIBUTING.md#report-a-problem)
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: For example the kind of file (MP3, FLAC…), whether it happens every time, or a picture of the window without private names in it.

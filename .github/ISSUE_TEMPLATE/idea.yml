@@ -1,0 +1,34 @@
+name: An idea
+description: Something you miss, or something that could be easier.
+title: "Idea: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like to do?
+      description: Tell what you are trying to do with your music. That helps more than a finished solution.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now, and what is in the way?
+  - type: dropdown
+    id: page
+    attributes:
+      label: Which part of the app is it about?
+      options:
+        - Player
+        - Download
+        - Library & Tags
+        - Convert
+        - BPM & Key
+        - DJ sets
+        - Settings or the whole app
+        - Something new
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: A picture, or another program that does it well. Please without private names.
