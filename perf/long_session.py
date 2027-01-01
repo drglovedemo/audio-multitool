@@ -403,8 +403,8 @@ def one(part: str, songs: Path, times: float, work: Path, code: Path = ROOT) -> 
             program.terminate()
     else:
         code = subprocess.run(args, env=dict(env, QT_QPA_PLATFORM='offscreen'), cwd=code, creationflags=NO_WINDOW, timeout=1200).returncode
-    found = json.loads(out.read_text('utf-8')) if out.exists() else {'rows': []}
-    if not found.get('found', {}).pop('ended', False) and 'error' not in found:
+    found: dict[str, Any] = json.loads(out.read_text('utf-8')) if out.exists() else {'rows': []}
+    if not found.get('found', {}).pop('ended', None) and 'error' not in found:
         crash = Path(f'{out}.crash')
         found['error'] = f'IT CRASHED (code {code:#x}):\n' + (_crash(crash.read_text('utf-8', 'replace')) if crash.exists() else '')
     return found
