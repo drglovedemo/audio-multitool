@@ -289,7 +289,7 @@ def test_every_layout_of_every_page_has_a_picture_of_its_own(window):
         assert rows.pictures[page].pixmap().toImage() != before
     assert seen['player'] != seen['converter'] != seen['downloader']            # these two pages look different
     theme.apply('dark')
-        latestyle.finish()                                  # (a closed section gets its look a moment later)
+    latestyle.finish()                                  # (a closed section gets its look a moment later)
     assert look('player', 0) != seen['player']
 
 
