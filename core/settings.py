@@ -102,8 +102,23 @@ def _fits(standard, value) -> bool:
     if isinstance(standard, bool) or isinstance(value, bool):
         return isinstance(standard, bool) and isinstance(value, bool)
     if isinstance(standard, (int, float)):
-        return isinstance(value, (int, float))
+        return isinstance(value, (int, float)) and value - value == 0       # (not so for Infinity and NaN, which JSON may hold)
     return isinstance(value, type(standard))
+
+
+def _usable(standards: dict, saved: dict, wrong: list[str], within: str = '') -> dict:
+    """What of ``saved`` can be used, also inside a setting that holds several (tool_paths); the names of the others go to
+    ``wrong``. An empty value (None) is not wrong, it means the standard one. What this version does not know stays."""
+    good = {}
+    for key, value in saved.items():
+        standard = standards.get(key)
+        if value is None and standard is not None:
+            continue
+        if not _fits(standard, value):
+            wrong.append(within + key)
+            continue
+        good[key] = _usable(standard, value, wrong, f'{key}.') if isinstance(standard, dict) else value
+    return good
 
 
 def _merge(defaults, saved):
@@ -158,10 +173,9 @@ class Settings:
                 self.problem = ('damaged', self._move_aside(), str(error))
                 return
             # A value of the wrong kind (settings.json edited by hand, say) would stop the window from opening (v.8.10.0)
-            saved = {key: value for key, value in saved.items() if value is not None or DEFAULTS.get(key) is None}
-            wrong = [key for key, value in saved.items() if not _fits(DEFAULTS.get(key), value)]
-            self._data = _merge(DEFAULTS, {key: value for key, value in saved.items() if key not in wrong})
-            if 'skin' not in saved:         # used since before there were skins: it keeps the look it had (v.8.42.0, a new copy begins with another)
+            wrong = []
+            self._data = _merge(DEFAULTS, _usable(DEFAULTS, saved, wrong))
+            if saved.get('skin') is None:         # used since before there were skins: it keeps the look it had (v.8.42.0, a new copy begins with another)
                 self._data['skin'] = 'silver'
             if wrong:
                 self.problem = ('values', None, ', '.join(wrong))
