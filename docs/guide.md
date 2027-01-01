@@ -42,7 +42,11 @@ Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for
 
 ### DJ sets
 
-The arrow beside BPM & Key in the side menu shows this page. **Make a DJ set…** on BPM & Key puts the selected songs (or all with a result) in a good order for mixing; **Add songs** on this page takes them from there or straight from your files and folders. Between every two songs it says how the change will be:
+A DJ set is a list of songs in a good order for mixing, and the app can play it like a DJ: each song goes over into the next, on the beat.
+
+**In four steps:** (1) open the page with the arrow beside BPM & Key in the side menu; (2) press **Add songs** and choose files or a folder; (3) press **Play the set**; (4) keep it with **Save set…**.
+
+**Make a DJ set…** on BPM & Key does the same with the songs selected there (or all with a result), and **Add songs** can take them from there too. The app listens to every new song once, which takes a few seconds: its speed and key, where its parts begin and where somebody sings. Between every two songs the page says how the change will be:
 
 | Word | What it means |
 |---|---|
@@ -77,9 +81,9 @@ These limits are the app's own choice, not an official rule: trust your ears. Ha
 | **Fade** / **Cut** | One gets softer while the other gets louder / straight over, on the beat |
 
 - **Length:** drag it to 4, 8, 16, 32 or 64 beats, or double-click to let the app choose. It ends where the songs have no more room.
-- **DJ cut / Whole songs**, above the list: leave each song where the next one fits best, or play it to its end.
-- **The dot** marks the preset the app suggests, the one Auto takes; the words below say why. It knows beats, phrases, parts, voices, keys and loudness, not taste.
-- **A grey preset** does not work for these two songs: it needs a clear beat, or their speeds are too far apart.
+- **DJ cut / Whole songs**, above the list, counts for the whole set. **DJ cut:** each song is left where the next one fits best, often before its end, as a DJ would. **Whole songs:** every song is played to its end.
+- **The dot** marks the preset the app suggests, the one Auto takes; the words below say why. It knows beats, phrases, parts, voices, keys and loudness, not taste. It can be wrong about where somebody sings, most of all in music other than rap: trust your ears.
+- **A grey preset** does not work for these two songs, and says why: it needs a clear beat, their speeds are too far apart, or the next song has no bass to drop into.
 - The key at the top of the card makes it bigger, in the list between the two songs, or small again. **Listen** plays just this transition (and pauses the set).
 
 While the set plays:
@@ -91,9 +95,18 @@ While the set plays:
 
 **More on this page:**
 
-- **Order:** nine ways. By speed (slow to fast, fast to slow), by how songs mix (smoothest mixes, step by step around the keys, never the same artist twice in a row), or by energy (rising, a peak near the end, waves, a strong start and finish). The line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
-- **Save set…** makes a folder in `DJ Sets` with numbered copies, a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
-- **Save set… → One mix** makes the whole set one audio file, just as Play the set sounds (without the EQ knobs), with a list of the songs and their times to paste under an upload.
+- **Order:** choose one of nine ways, then press **Order again**:
+
+  | By speed | By how songs mix | By energy |
+  |---|---|---|
+  | **Slow to fast** | **Smoothest mixes** | **Energy rises** |
+  | **Fast to slow** | **Around the keys:** step by step | **Peak near the end** |
+  | | **Mix up the artists:** the same one never twice in a row, where that can be | **Waves:** up and down, about every six songs |
+  | | | **Strong start and finish:** calmer in the middle |
+
+- **Energy:** the line over the songs shows the energy of the whole set; click it to go to a song. Energy (1 to 10) is the app's own estimate from how loud, busy and bright a song is.
+- **Save set… → Songs in a folder** makes a new folder in `DJ Sets` with numbered copies (BPM and key in their tags), a playlist and a track list to print. For a USB stick, copy the whole folder. In your DJ program, open the playlist, or sort the folder by name. Players for the stage open MP3, AAC, WAV, AIFF, FLAC and ALAC; other songs can be turned into MP3s while saving.
+- **Save set… → One mix** makes the whole set one audio file, just as **Play the set** sounds (without the EQ and filter knobs): M4A, MP3, WAV, FLAC and more, in the best quality or smaller. Each song is a **chapter** in it, so players that know chapters can jump from song to song (WAV and WavPack cannot hold chapters). Beside it lies a **track list** with the time at which each song begins, ready to paste under an upload. The app looks the finished file over before it saves it. You can go on working meanwhile; Activity shows how far it is.
 - **Saved sets** opens one again. The set's name stands over the page; the arrow behind it has **Rename…** and the rest.
 - **New set** starts an empty one, **Clear list** takes every song out of this one. Undo brings back what was there.
 
@@ -137,9 +150,11 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Left / Right | Back / forward 5 seconds (Player) |
 | Enter | Play the selected song (Player), or the DJ set from there; opens or closes a selected folder |
 | Ctrl+B | Big view / List view (Player) |
+| Ctrl+L | Go to the song that plays, in the list (Player) |
 | Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
 | Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player). In Settings: find a setting |
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
+| Ctrl+Shift+M | Show only the songs that mix with the selected one (BPM & Key) |
 | Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Find a better song… / Order again / Listen (DJ sets) |
 | Ctrl+K / Ctrl+Enter | Play or pause the set / Mix now (DJ sets) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
@@ -148,7 +163,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+Shift+B (Mac: ⇧⌘B) | Side menu: only icons, or icons and names |
 | Ctrl+I (Mac: ⌘I) | File info: the selected song's codec, bit rate, sample rate… (Player) |
 | Ctrl+Shift+M | Mini player: open / close (Player). In the mini player: Space, Left / Right, Ctrl+Left / Ctrl+Right (previous / next song), Up / Down (volume), Esc (close) |
-| Tab | Move to the next button or list; the one you are on gets an outline |
+| Tab | Move to the next button or list (nothing on the screen marks the one you are on) |
 | Esc | Close Activity, when you are inside it; close a guided tour |
 | Enter or Right / Left | Next / back in a guided tour |
 | F11 (Windows) | Enter or leave fullscreen |
@@ -186,13 +201,13 @@ Dark. Both change at once, no restart. The setup window also asks for a skin the
 **Language:** English or Español (México). The first time the app starts, a small window asks which one you want
 (your computer's language is picked to begin with). Change it later in **Settings → General → Language**; the new language
 shows after a restart (**Restart now** does it). Every page is translated: the setup window, Settings,
-updates, the sidebar, the five tools and the messages. (File-safety messages and technical log lines stay in English.)
+updates, the sidebar, the five tools and the messages. (The technical log stays in English.)
 
 ## First start and updates
 
-**First start on a new computer:** a setup window opens a moment after the app starts and first asks for the language
-(English or Español (México)); press **Continue**. The app needs three free programs, **ffmpeg** (with ffprobe),
-**yt-dlp** and **Deno**: the window lists them next. If any is missing, press **Install all** (or
+**First start on a new computer:** a small window asks for the language (English or Español (México)). Then the setup window
+goes through the look, where the buttons stand and a few switches; everything can be changed later in Settings. The app needs three free
+programs, **ffmpeg** (with ffprobe), **yt-dlp** and **Deno**: the window lists them last. If any is missing, press **Install all** (or
 **Install** on one row) and wait until each row says **✓ Installed**, then **Continue**. Each program is downloaded from
 its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multitool\programs` on Windows,
 `~/Library/Application Support/Audio Multitool/programs` on a Mac); no admin password is needed and nothing else on the
@@ -266,5 +281,8 @@ If you move or rename the project folder or recreate `.venv`, press **Set up** a
 **Activity → Log** (Ctrl+J, on a Mac ⌘J) shows what the app did, with times; **Copy** copies it and **Open file** opens the log
 file, which also has the earlier runs. The file is `activity.log` in `%APPDATA%\Audio Multitool` (Windows) or
 `~/Library/Application Support/Audio Multitool` (Mac). If the app cannot start at all, it says why and writes
-`start-error.log` in the same folder. These files hold the names and folders of your songs, stay on your computer and are never
+`start-error.log` in the same folder. These files hold the names and folders of your songs and the links of your downloads, stay on your computer and are never
 sent anywhere.
+
+**To report a problem,** see [how to report something](../CONTRIBUTING.md#report-a-problem). Before you show somebody the log, cut out your name and your links: it says
+there how.

@@ -1,9 +1,26 @@
-# Windows and macOS: what differs (section 15)
+# Supported systems, and how Windows and macOS differ (section 15)
 
-> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
-> the map of which file holds which section is at the end of ARCHITECTURE.md.
+## Which systems the app runs on
+
+| | Needed | Tried |
+|---|---|---|
+| **Windows** | Windows 10 (version 1809 or newer) or Windows 11, 64-bit | All tests and the finished app on one Windows 11 PC (Intel processor). **Windows 10 was not tried.** |
+| **Windows on Arm** | Windows 11; it runs the same download by translating it (emulation) | **Not tried.** There is no download made for Arm. |
+| **Mac** | macOS 14.4 or newer, Apple silicon (M1 or newer) | All tests and a hidden start of the finished app on macOS 26 (Apple M4), before each release. **macOS 14 and 15 were not tried.** |
+| **Intel Macs** | no download, no updates | The [source version](from-source.md) may run; not tried. |
+| **Linux** | no download, no updates | Not made for it and not tried. |
+
+**Where these limits come from:** the app is built with Qt 6.12 (the windows and the sound) and Python 3.15. Qt 6.12
+[supports](https://doc.qt.io/qt-6.12/supported-platforms.html) Windows 10 from version 1809, Windows 11, and macOS from 14.4; it says that it is its last
+version for Windows 10. Python 3.15 [needs](https://docs.python.org/3.15/using/windows.html) Windows 10 or newer. On an older system the app does not
+start. Microsoft itself no longer updates the usual editions of Windows 10.
+
+**Room:** about 250 MB for the app and a few hundred MB for ffmpeg, yt-dlp and Deno, which the app gets on its first start. The equalizer, BPM & Key and DJ
+sets need no graphics card.
 
 ## 15. Windows and macOS: what differs
+
+> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones.
 
 One codebase for both (done in V2.9). Differences are kept in `core/system.py` (`IS_MAC`,
 `IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `COOKIE_BROWSERS`, `DENO_INSTALL`, `app_data_dir`, `add_program_dirs`,
@@ -35,7 +52,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Settings → Files → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
 | `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
-| Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |
+| Tests | Windows-only tests (long paths, the registry, job objects, the named pipe) | Mac-only tests (`test_mac_app_is_built`, `tests/test_moving_mac.py`) |
 | Player sound output (`core/sound/output.py`, `QtBackend`) | Qt Multimedia over WASAPI. Whether unplugging headphones is an output change depends on the socket: a jack with plug detection can switch outputs, an audio interface's headphone socket does not (the interface stays the output). Expected, not yet checked: Explorer may refuse to delete a song while ffmpeg has it open | Qt Multimedia over CoreAudio. AirPods 48 kHz, built-in speakers 44.1 kHz, both float stereo; output names are in the system's language ("Altavoces del Mac"). A file deleted while it plays keeps playing to its end (the open file stays readable); the next Play or seek of it says it could not be found |
 
 **Mac setup:** `brew install python@3.15 ffmpeg yt-dlp deno`, `python3.15 -m venv .venv`,
@@ -52,4 +69,4 @@ then Settings → Advanced → Run tests (steps are in `docs/from-source.md`).
 - The `.app` is not signed or notarized; it is made on the machine it runs on, so macOS opens it.
   The Python path inside it is fixed when it is made.
 - Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). A packaged,
-  standalone Mac app is built by GitHub since V7.15 (`docs/packaging.md`); not yet tried by hand.
+  standalone Mac app exists since V7.15; it is built on a rented Mac (`docs/packaging.md` 5.1).
