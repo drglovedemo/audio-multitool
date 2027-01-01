@@ -3,7 +3,9 @@
     .venv\\Scripts\\python.exe perf\\cold_start.py [runs] [program.exe or project folder ...]
 
 With several programs or folders the runs take turns, so a busy moment on the computer hits all of them alike.
-Settings, song and the one-copy name are temporary; the volume is 0. Prints medians in milliseconds."""
+Settings, song and the one-copy name are temporary. A project folder runs with a sound output that is none (``no_sound``);
+a packaged program cannot be told to: it opens the computer's own at volume 0, so time it only when that disturbs nobody.
+Prints medians in milliseconds."""
 from __future__ import annotations
 
 import json
@@ -21,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hidden_desktop  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+NO_SOUND = Path(__file__).resolve().with_name('no_sound.py')
 WORK = Path(tempfile.gettempdir()) / 'multitool-cold-start'
 
 
@@ -38,9 +41,9 @@ def one(target: Path, settings: dict) -> dict[str, float]:
     folder.mkdir(parents=True)
     config = folder / 'settings.json'
     config.write_text(json.dumps(settings))
-    env = dict(os.environ, AUDIO_MULTITOOL_CONFIG=str(config), AUDIO_MULTITOOL_INSTANCE=f'perf-{folder.name}')
-    args = [target, song()] if target.suffix == '.exe' else [Path(sys.executable).with_name('pythonw.exe'),
-                                                              target / 'run.pyw', song()]
+    env = dict(os.environ, AUDIO_MULTITOOL_CONFIG=str(config), AUDIO_MULTITOOL_INSTANCE=f'perf-{folder.name}',
+               AUDIO_MULTITOOL_TRIAL=str(folder / 'trial'))
+    args = [target, song()] if target.suffix == '.exe' else [sys.executable, NO_SOUND, target / 'run.pyw', song()]
     program = hidden_desktop.run(args, env, cwd=target.parent if target.suffix == '.exe' else target)
     log = folder / 'startup-times.log'
     try:

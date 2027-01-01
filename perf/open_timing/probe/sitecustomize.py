@@ -56,7 +56,9 @@ def patch_ui(m):
     P._start, P._loaded = s, l
 
 def patch_output(m):
-    F, S = m.Feeder, m.QtSink
+    import no_sound                 # (perf/: nobody hears it)
+    no_sound.use()
+    F, S = m.Feeder, no_sound.Sink
     dp, es, bg = F._do_play, F._ensure_sink, F._begin
     state = {'armed': False}
     def p(self, *x, **k):
