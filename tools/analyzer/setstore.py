@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from core import settings
+from core import settings, smallfile
 
 from . import memory, setlist
 from .live.knobs import KINDS, LENGTHS
@@ -170,7 +170,4 @@ class Store:
         """Raises OSError when it cannot be written, or could not be read at the start (its sets would be lost)."""
         if self._unread is not None:
             raise self._unread
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix('.tmp')
-        temp.write_bytes(json.dumps(self._data, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogatepass'))
-        os.replace(temp, self.path)
+        smallfile.write(self.path, smallfile.to_json(self._data, separators=(',', ':')), patience=0.1)

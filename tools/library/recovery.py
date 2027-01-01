@@ -8,20 +8,16 @@ be unplugged. It never touches a music file.
 """
 from __future__ import annotations
 
-import json
 import os
-import threading
-import time
 from pathlib import Path
 
-from core import tags
+from core import smallfile, tags
 from core.errors import MultitoolError
 from core.tags import FIELD_KEYS, KEEP
 
 from . import logic
 
 NAME = 'library-unsaved.json'
-READ_WAIT, WRITE_WAIT = 0.2, 1.0        # s, while another program has it open (a read holds up the window)
 NOT_REACHED, CHANGED, SAVED = 'not reached', 'changed', 'saved'        # why edits were not brought back (``find``)
 
 
@@ -37,64 +33,11 @@ def _usable(entry) -> bool:
                     and all(isinstance(value, str) for value in entry[key].values()) for key in ('original', 'current')))
 
 
-def _again(action, seconds: float):
-    """``action()``, tried again for so long while the file is in use (a virus scanner, or a read and a write that meet)."""
-    end = time.monotonic() + seconds
-    while True:
-        try:
-            return action()
-        except PermissionError:
-            if time.monotonic() >= end:
-                raise
-        time.sleep(0.02)
-
-
-class RecoveryFile:
-    """The one file. The newest call wins, also over a write that is still on its way."""
+class RecoveryFile(smallfile.ListFile):
+    """The one file."""
 
     def __init__(self, folder: Path):
-        self.path = Path(folder) / NAME
-        self._lock = threading.Lock()
-        self._newest = 0
-
-    def read(self) -> list[dict]:
-        """The edits a session that did not close normally left behind ([] when there are none). OSError when the file
-        is there and cannot be read just now: nothing may be written over it then."""
-        try:
-            found = json.loads(_again(lambda: self.path.read_text('utf-8'), READ_WAIT))
-        except (FileNotFoundError, ValueError):
-            return []
-        return [entry for entry in found if _usable(entry)] if isinstance(found, list) else []
-
-    def write(self, entries: list[dict]):
-        self._newest += 1
-        self._write(entries, self._newest)
-
-    def write_later(self, entries: list[dict], failed=lambda error: None):
-        self._newest += 1
-        number = self._newest
-
-        def run():
-            try:
-                self._write(entries, number)
-            except OSError as error:
-                failed(error)
-        threading.Thread(target=run, name='library recovery', daemon=True).start()
-
-    def _write(self, entries: list[dict], number: int):
-        with self._lock:
-            if number != self._newest:
-                return
-            if not entries:
-                _again(lambda: self.path.unlink(missing_ok=True), WRITE_WAIT)
-                return
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.path.with_suffix('.tmp')
-            with open(temp, 'wb') as out:               # plain letters only: a file name may hold half a character
-                out.write(json.dumps(entries).encode('ascii'))
-                out.flush()
-                os.fsync(out.fileno())
-            _again(lambda: os.replace(temp, self.path), WRITE_WAIT)
+        super().__init__(Path(folder) / NAME, _usable, 'library recovery')
 
 
 def saved_copies(guard) -> dict[str, list[Path]]:

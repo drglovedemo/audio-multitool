@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import system
+from . import smallfile, system
 
 APP_NAME = 'Audio Multitool'
 SAVE_TRIES, SAVE_STEP_S = 3, 0.02       # a save tries this often at once (it runs on the window's thread: never long),
@@ -200,13 +200,13 @@ class Settings:
                 self._retry.start()
 
     def _write(self) -> bool:
-        """One try at writing the file; False when the system refuses. Call with the lock held."""
-        text = json.dumps(self._data, indent=2, ensure_ascii=False)
+        """One try at writing the file; False when the system refuses. Call with the lock held.
+
+        Not ``to_disk``: that takes 4 instead of 1 ms, and now and then 100, on the window's thread. What a power cut at that
+        very moment can leave, an empty file, is a damaged one to ``load``: standard settings, and the window says so."""
+        data = smallfile.to_json(self._data, indent=2)
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.path.with_suffix('.tmp')
-            temp.write_text(text, 'utf-8')
-            os.replace(temp, self.path)
+            smallfile.write(self.path, data)
         except OSError as error:
             self._save_error = error
             return False
