@@ -31,6 +31,7 @@ SKIN_CONTRAST = [
     ('ok', 'selection', 4.5), ('text', 'bar_fill', 4.5), ('text', 'menu_hover', 4.5), ('fader', 'background', 3.0),
     ('nav_text', 'nav_ground', 4.5), ('nav_text', 'nav_hover', 4.5), ('nav_quiet', 'nav_ground', 4.5),
     ('list_text', 'changed', 4.5), ('list_text', 'changed_selected', 4.5),
+    *(('mark', ground, 3.0) for ground in ('panel', 'background', 'list_ground')), ('track', 'panel', 3.0),      # v.9.2.1
     *((words, ground, 4.5) for words in ('list_text', 'list_dim', 'playing')
       for ground in ('list_ground', 'stripe', 'selection'))]
 

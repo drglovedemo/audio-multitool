@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.9.2.1 — 1 January 2027
+
+Faint marks are easier to see. Nothing else changes.
+
+- **Playlist 98 (dark):** the pointers of the knobs in DJ sets are dark on their light knobs, and a closed folder with the playing song in it has brighter words.
+- **Tracker 87 and Two-ink print (light):** the edge and the check mark of a chosen card, the chosen song in a DJ set and the line for a transition's length are dark blue.
+- **Monochrome (light and dark) and Hi-fi silver (light):** the ring around a knob and the part of the wave still to come are a little stronger.
+
 ## v.9.2.0 — 1 January 2027
 
 A version for reliability: the whole app was gone through, tested harder and put right where something could go wrong. It looks as before.

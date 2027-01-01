@@ -116,11 +116,14 @@ for _p in (LIGHT, DARK):
                'key_face': _p['panel'],         # a normal button
                'key_arrow': _p['muted'],        # the small arrow on a normal button that opens a menu
                'fader': _p['primary'],          # the equalizer's raised part
+               'mark': _p['primary'],           # thin marks of what is chosen (a card's edge, a line's handle): 3:1 against every ground
+               'track': _p['line_strong'],      # the quiet part of a knob's ring, a wave, a line with a handle: 3:1 on a panel
                'nav_ground': _p['surface'],     # the sidebar, for a skin that gives it a colour of its own: its ground,
                'nav_text': _p['text'],          # its words,
                'nav_quiet': _p['muted'],        # the icons of the pages that are not open,
                'nav_hover': _p['hover'],        # and a page's button under the mouse
                'nav_spot': _p['pressed']})      # the small arrow's ground under the mouse (may be see-through: #AARRGGBB)
+LIGHT['track'] = '#898b86'          # (the window's edge is a little too light for it)
 
 PALETTES = {'light': LIGHT, 'dark': DARK}       # the default skin's
 

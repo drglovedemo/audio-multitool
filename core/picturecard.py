@@ -102,7 +102,7 @@ class PictureCard(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         thick = 2 if chosen else 1
-        edge = p['primary'] if chosen else theme.mix(p['border'], p['text'], self._hover)
+        edge = p['mark'] if chosen else theme.mix(p['border'], p['text'], self._hover)
         inset = thick / 2
         painter.setPen(QPen(QColor(edge), thick))
         painter.setBrush(QColor(p['pressed'] if self.isDown() else theme.mix(p['panel'], p['panel_hover'], self._hover)))
@@ -120,7 +120,7 @@ class PictureCard(QAbstractButton):
                          QFontMetrics(name).elidedText(self.name, Qt.TextElideMode.ElideRight,
                                                        room - (18 if chosen else 0)))
         if chosen:
-            painter.setPen(QPen(QColor(p['primary']), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+            painter.setPen(QPen(QColor(p['mark']), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
                                 Qt.PenJoinStyle.RoundJoin))
             left, middle = self.width() - PAD - 12, top + height / 2
             painter.drawPolyline([QPointF(left, middle), QPointF(left + 4, middle + 4), QPointF(left + 11, middle - 4)])

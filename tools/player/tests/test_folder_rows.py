@@ -60,6 +60,8 @@ def test_the_closed_folder_with_the_playing_song_has_the_tint(tab):
     assert tab.table.shown_playing() is one and tab._playing_cell() == tab.table.indexFromItem(one, 0)
     assert colour_of(tab, one, 0)[1] == playing_ground() == colour_of(tab, one, 3)[1]
     assert colour_of(tab, two, 0)[1] != playing_ground()
+    length = 3                                            # v.9.2.1: no quiet words on the tint, like the song's own row
+    assert colour_of(tab, one, length)[0] == theme.LIST_TEXT.lower() and colour_of(tab, two, length)[0] == theme.LIST_DIM.lower()
     one.setExpanded(True)
     assert tab.table.shown_playing() is tab.table.song_for(song) and colour_of(tab, one, 0)[1] != playing_ground()
 

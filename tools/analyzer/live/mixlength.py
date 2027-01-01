@@ -134,11 +134,11 @@ class MixLength(PaintedSlider):
             painter.setPen(QPen(QColor(palette[colour]), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             painter.drawLine(QPointF(begin, LINE_AT), QPointF(end, LINE_AT))
         line(left, right, 'line')
-        line(left, room, 'line_strong')
+        line(left, room, 'track')
         if on and self.beats:
-            line(left, here, 'primary')
-            painter.setPen(QPen(QColor(palette['primary']), 2))
-            painter.setBrush(QColor(palette['panel' if self.auto else 'primary']))         # hollow while the app chooses
+            line(left, here, 'mark')
+            painter.setPen(QPen(QColor(palette['mark']), 2))
+            painter.setBrush(QColor(palette['panel' if self.auto else 'mark']))         # hollow while the app chooses
             painter.drawRoundedRect(QRectF(here - 5, LINE_AT - 7, 10, 14), 4, 4)
         painter.setFont(small(self.font()))
         for beats in LENGTHS:

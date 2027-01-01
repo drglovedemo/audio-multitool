@@ -112,7 +112,7 @@ class Wave(PaintedSlider):
             tint = QColor(palette['text'])
             tint.setAlphaF(0.13)
             painter.fillRect(QRectF(left, 0, right - left, self.height()), tint)
-        played, coming = QColor(palette['playing']), QColor(palette['line_strong'])
+        played, coming = QColor(palette['playing']), QColor(palette['track'])
         for number, loud in enumerate(self.bars()):
             tall = max(2.0, loud * (self.height() - 4))
             x = number * STEP
