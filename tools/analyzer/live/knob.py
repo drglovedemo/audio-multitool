@@ -96,7 +96,7 @@ class Knob(QDial):
             """``begin``, ``end``: turns of -1 … 1."""
             painter.setPen(QPen(colour, width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             painter.drawArc(ring, round((90 - begin * SWEEP / 2) * 16), round(-(end - begin) * SWEEP / 2 * 16))
-        arc(-1, 1, QColor(palette['line_strong']), 2.5)
+        arc(-1, 1, QColor(palette['track']), 2.5)
         if on and self.value():
             arc(*sorted((0.0, self.turn)), QColor(palette['playing']), 3)  # pyright: ignore[reportCallIssue]
         face = ring.adjusted(5.5, 5.5, -5.5, -5.5)
@@ -105,7 +105,7 @@ class Knob(QDial):
         painter.drawEllipse(face)
         angle = math.radians(self.turn * SWEEP / 2 - 90)
         way = QPointF(math.cos(angle), math.sin(angle))
-        painter.setPen(QPen(ink, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setPen(QPen(QColor(palette['key_ink']) if on else ink, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         painter.drawLine(middle + way * 4, middle + way * (face.width() / 2 - 3))
         line = self.fontMetrics().height()
         painter.setFont(heavy(self.font()))

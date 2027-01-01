@@ -7,7 +7,7 @@ It is decided while drawing, for the rows on screen only: another song changes n
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QColor, QFontMetrics
+from PySide6.QtGui import QColor, QFontMetrics, QPalette
 
 from core import theme
 from core.foldertree import FolderTree, GroupItem, SongItem
@@ -141,6 +141,7 @@ class SongDelegate(RowDelegate):
             item = self.view.itemFromIndex(index)
             if item is not None and item is self.view.shown_playing():
                 option.backgroundBrush = QColor(playing_ground())
+                option.palette.setColor(QPalette.ColorRole.Text, QColor(theme.LIST_TEXT))      # like the song's own row: no quiet words on the tint
             return
         if song is self.view.playing:
             option.backgroundBrush = QColor(playing_ground())

@@ -63,6 +63,8 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   `from core.theme import RADIUS` would freeze the first skin's value.
 - A skin's `sheet(palette, dark)` returns style-sheet rules put after the app's own. Roles that only some skins set apart (`base.FOLLOWS`) take the
   colour of the role they came from: words in list rows use `theme.LIST_TEXT` / `LIST_DIM`, never `TEXT` / `DIM` (Playlist 98's lists are green).
+- Thin marks have roles of their own (v.9.2.1): `mark` for what is chosen (a card's edge and check mark, a line's handle) follows `primary`, `track` for the quiet part
+  of a knob's ring, a wave or a line follows `line_strong`. A skin whose main colour is too pale for a thin line sets them apart; `tests/test_skins.py` wants 3:1.
 - `own_keys=True` (bevels, glass): keys change at once under the mouse, without the 100 ms colour steps.
 - The cards of the picker (`core/skinpicker.py`) paint a small app from the skin's own values, so they can never be out of date.
 - Names are our own; no logo, artwork, skin file or picture of another program is used. Textures are drawn by `design/make_textures.py`.

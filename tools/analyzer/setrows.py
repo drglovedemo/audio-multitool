@@ -471,7 +471,7 @@ class SetRows(ShiftingRows, QTreeWidget):
         palette, card = theme.PALETTE, self.card(item)
         chosen, placed = item.isSelected(), number < self.placed
         playing = self.is_playing(song)
-        painter.setPen(QPen(QColor(palette['primary' if chosen or playing else 'border']), 2 if chosen else 1,
+        painter.setPen(QPen(QColor(palette['primary' if playing else 'mark' if chosen else 'border']), 2 if chosen else 1,
                             Qt.PenStyle.SolidLine if placed or chosen or playing else Qt.PenStyle.DashLine))
         painter.setBrush(QColor(palette['primary' if playing else 'list_ground']))         # filled: it plays; an outline: it was clicked
         edge = 1 if chosen else 0.5

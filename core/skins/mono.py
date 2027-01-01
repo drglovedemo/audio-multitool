@@ -16,7 +16,7 @@ LIGHT = {
     'caption_close': '#c01818',
     'vfd_glass': '#000000', 'vfd_edge': '#000000', 'vfd_hover': '#262626', 'vfd_text': '#ffffff', 'vfd_dim': '#a3a3a3',
     'vfd_track': '#3d3d3d', 'vfd_alert': '#ff8f8f',
-    'key_ink': '#000000', 'nav_ink': '#ffffff', 'nav_spot': '#5a808080', 'nav_arrow': '#ffffff', 'list_ground': '#ffffff', 'key_face': '#e6e6e6', 'stripe': '#f1f1f1', 'fader': '#000000',
+    'track': '#888888', 'key_ink': '#000000', 'nav_ink': '#ffffff', 'nav_spot': '#5a808080', 'nav_arrow': '#ffffff', 'list_ground': '#ffffff', 'key_face': '#e6e6e6', 'stripe': '#f1f1f1', 'fader': '#000000',
 }
 DARK = {
     'background': '#000000', 'surface': '#121212', 'panel': '#191919', 'raised': '#191919', 'field': '#0b0b0b',
@@ -30,7 +30,7 @@ DARK = {
     'caption_close': '#c01818',
     'vfd_glass': '#121212', 'vfd_edge': '#2b2b2b', 'vfd_hover': '#262626', 'vfd_text': '#f2f2f2', 'vfd_dim': '#9a9a9a',
     'vfd_track': '#3d3d3d', 'vfd_alert': '#ff8f8f',
-    'key_ink': '#e6e6e6', 'nav_ink': '#000000', 'nav_spot': '#5a808080', 'nav_arrow': '#000000', 'list_ground': '#121212', 'key_face': '#272727', 'stripe': '#191919', 'fader': '#e4e4e4',
+    'track': '#666666', 'key_ink': '#e6e6e6', 'nav_ink': '#000000', 'nav_spot': '#5a808080', 'nav_arrow': '#000000', 'list_ground': '#121212', 'key_face': '#272727', 'stripe': '#191919', 'fader': '#e4e4e4',
 }
 
 

@@ -332,8 +332,9 @@ def test_a_folder_that_is_not_read_to_the_end(qtbot, tab, tmp_path, monkeypatch)
     assert not view.coming and view.new_button.isEnabled()
 
 
-def test_the_song_that_plays_is_filled_and_the_clicked_one_has_an_outline(qtbot, view, looks):
-    looks('mono')
+@pytest.mark.parametrize('skin', ['mono', 'tracker'])
+def test_the_song_that_plays_is_filled_and_the_clicked_one_has_an_outline(qtbot, view, looks, skin):
+    looks(skin)
     table = view.table
 
     def look(name):
@@ -341,10 +342,10 @@ def test_the_song_that_plays_is_filled_and_the_clicked_one_has_an_outline(qtbot,
         card = table.card(table.row_of(next(one.id for one in view.set.songs if one.name == name)))
         image = table.viewport().grab().toImage()
         return [image.pixelColor(x, y).name() for x, y in ((card.left() + 5, card.top() + 11), (card.center().x(), card.top() + 1))]
-    fill, plain = theme.PALETTE['primary'], theme.PALETTE['list_ground']
+    fill, plain, edge = theme.PALETTE['primary'], theme.PALETTE['list_ground'], theme.PALETTE['mark']
     pick(view, 'b')
     view._show_playing(str(view.set.songs[2].path))
-    assert look('b') == [plain, fill] and look('c') == [fill, fill] and look('d')[0] == plain and look('d')[1] != fill
+    assert look('b') == [plain, edge] and look('c') == [fill, fill] and look('d')[0] == plain and look('d')[1] not in (fill, edge)
     pick(view, 'c')                                                             # both: the outline is seen inside
     assert look('c')[0] == fill and look('b') == look('a')
 

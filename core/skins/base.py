@@ -9,6 +9,7 @@ from core import system
 # Roles that few skins set apart -> the role whose colour they take otherwise
 FOLLOWS = {'list_text': 'text', 'list_dim': 'muted', 'playing': 'teal', 'nav_arrow': 'muted', 'key_arrow': 'muted',
            'list_ground': 'panel', 'key_face': 'panel',
+           'mark': 'primary', 'track': 'line_strong',
            'nav_ground': 'surface', 'nav_text': 'text', 'nav_quiet': 'muted', 'nav_hover': 'hover',
            'nav_spot': 'pressed'}
 

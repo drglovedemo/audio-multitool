@@ -225,18 +225,18 @@ class LevelDelegate(SongDelegate):
             # an open folder's marks stand still: the song's own move
             paint_marks(painter, square, heights(0.0 if folder and item.isExpanded() else self.clock.seconds), colour)
         if folder and self.roomy:
-            self._two_lines(painter, opt, item, square.right() + 2 * theme.LIST_COVER_GAP)
+            self._two_lines(painter, opt, item, square.right() + 2 * theme.LIST_COVER_GAP, item is self.view.shown_playing())
 
     @staticmethod
-    def _two_lines(painter, option, group, left: float):
-        """A roomy folder row's name and, under it, how many songs it has."""
+    def _two_lines(painter, option, group, left: float, tinted: bool = False):
+        """A roomy folder row's name and, under it, how many songs it has. ``tinted``: it stands for the playing song."""
         small = QFont(option.font)
         small.setBold(False)
         if not theme.skin().text_step:              # (pixel letters are only sharp at their own size)
             small.setPointSizeF(option.font.pointSizeF() * SMALLER)
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
         lines = [(option.font, group.title, theme.PALETTE['text'] if selected else theme.LIST_TEXT),
-                 (small, songs_text(group.song_count), theme.LIST_DIM)]
+                 (small, songs_text(group.song_count), theme.LIST_TEXT if tinted else theme.LIST_DIM)]
         tall = [QFontMetrics(font).height() for font, _text, _colour in lines]
         top, width = option.rect.top() + (option.rect.height() - sum(tall)) / 2, option.rect.right() - left
         painter.save()
