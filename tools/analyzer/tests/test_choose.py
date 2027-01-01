@@ -1,11 +1,13 @@
 """Where one song goes into the next (``live/choose.py``) and what is remembered for it (``live/chain.py``): made-up songs, no sound."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from tools.analyzer import setlist, setorder
-from tools.analyzer.live import chain, choose, knobs
+from tools.analyzer.live import chain, choose, knobs, plan
 from tools.analyzer.live.form import Form
 from tools.analyzer.live.knobs import How
 from tools.analyzer.logic import Result
@@ -112,6 +114,26 @@ def test_the_plan_of_a_set(planner, tmp_path):
     assert planner.best(songs[:3], hows[:2]).kind in knobs.KINDS
     later = planner.later(songs[0], songs[1], How(), mixes[0].out_at + 1)
     assert later is None or later.out_at > mixes[0].out_at + 1
+
+
+@pytest.mark.parametrize(('pickup', 'earlier'), ((0.0, 0.0), (0.6, 0.6), (1.98, 0.0)))
+def test_a_cut_takes_the_whole_start_along(planner, tmp_path, pickup, earlier):
+    """What is played before the first full bar is heard too, and the bars of both songs still follow each other."""
+    other = replace(sketch(first=2.5), begins=2.5 - pickup)
+    songs = songs_of(planner, tmp_path, (sketch(), result()), (other, result()))
+    tries = planner.tries(*songs, How(knobs.CUT))
+    best = next(each for each in tries if each.enter == 0)
+    mix = planner.mix(*songs, best)
+    assert mix.in_at == pytest.approx(other.begins - plan.CUT_EARLY_S)
+    assert mix.out_at == pytest.approx(best.leave * 2.0 - earlier - plan.CUT_EARLY_S) and mix.seconds < 0.02
+
+
+def test_a_cut_goes_into_the_middle_only_on_a_sure_one():
+    quiet_start, a = sketch(quiet=((0, 8),), marks=((8, 1.0),)), result()
+    for sure in (True, False):
+        other = replace(quiet_start, form=replace(quiet_start.form, one_sure=sure))
+        entries = {each.enter for each in choose.tries(sketch(), other, a, a, kinds=(knobs.CUT,))}
+        assert (entries == {0}) is not sure
 
 
 def test_songs_are_remembered_until_they_change(planner, tmp_path):
