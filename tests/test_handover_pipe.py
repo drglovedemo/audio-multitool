@@ -11,7 +11,7 @@ import uuid
 
 import pytest
 
-from app import handover
+from app import handover, single
 from core import system
 
 pytestmark = pytest.mark.skipif(not system.IS_WINDOWS, reason='named pipes are Windows\' own')
@@ -77,6 +77,21 @@ def test_a_pipe_of_another_sign_in_gets_nothing(name, monkeypatch):
     assert not handover.send(['C:/Music/a.mp3'], name)
     there.thread.join(5)
     assert there.got == b''
+
+
+def test_the_second_way_with_qt_tells_another_sign_in_nothing_either(name, monkeypatch, qapp):
+    there = Listener(name)
+    monkeypatch.setattr(handover, '_session', lambda: 4242)
+    assert not single.send(name, ['C:/Music/a.mp3'])
+    there.thread.join(5)
+    assert there.got == b''
+
+
+def test_the_second_way_still_reaches_the_running_copy(name, qapp):
+    there = Listener(name)
+    assert single.send(name, ['C:/Music/a.mp3'])
+    there.thread.join(5)
+    assert json.loads(there.got)['files'] == ['C:/Music/a.mp3']
 
 
 def test_this_programs_own_session_is_known():
