@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -59,8 +60,8 @@ class Try:
     enter: int                      # the bar of the next one with which it begins
     points: float
     why: str = ''                   # the key of its reason (``texts.MIX_WHY``)
-    one: object = field(default=None, repr=False, compare=False)        # the two songs as they were heard (``chain.Sketch``): the bars are theirs,
-    other: object = field(default=None, repr=False, compare=False)      # and mean nothing in another recording
+    one: Any = field(default=None, repr=False, compare=False)           # the two songs as they were heard (``chain.Sketch``): the bars are theirs,
+    other: Any = field(default=None, repr=False, compare=False)         # and mean nothing in another recording
 
 
 class Side:

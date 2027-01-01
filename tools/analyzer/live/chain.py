@@ -152,7 +152,7 @@ def _from_stored(values: dict, stamp) -> Sketch | None:
             return None
         sung = np.frombuffer(base64.b85decode(values['voice']), np.uint8).astype(np.float32) / 255
         built = values['form']
-        return Sketch(*(float(number) for number in values['numbers']), Form.from_dict(built) if built is not None else None, sung)
+        return Sketch(*(float(number) for number in values['numbers']), Form.from_dict(built) if built is not None else None, sung)  # pyright: ignore[reportCallIssue]
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -244,7 +244,7 @@ class Planner:
         if len(songs) < 2:
             return None
         mixes = self.mixes(songs[:-1], hows, whole)
-        return self._best(*songs[-2:], How(), whole, tuple(mix.kind if mix is not None else AUTO for mix in mixes)[-3:], mixes[-1] if mixes else None)
+        return self._best(*songs[-2:], How(), whole, tuple(mix.kind if mix is not None else AUTO for mix in mixes)[-3:], mixes[-1] if mixes else None)  # pyright: ignore[reportCallIssue]
 
     def chosen(self, songs, hows, how: How, whole: bool = False) -> plan.Mix | None:
         """The transition into the last of these songs, done as ``how``."""
