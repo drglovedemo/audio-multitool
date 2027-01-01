@@ -10,7 +10,15 @@ select = [
     "E4", "E7", "E9",           # imports, comparisons, syntax
     "W605",                     # wrong escapes
     "B",                        # likely bugs
-    "PLE",                      # certain errors
+    "PLE", "PLW",               # certain errors; assert on a tuple, `except` that cannot happen, comparing with itself, == without hash…
+    "PLR0124", "PLR1704",       # comparing a name with itself; a loop or `with` that overwrites the function's own argument
+    "PIE794", "PIE796",         # the same field or value twice in a class: the first one is lost
+    "RUF006", "RUF008", "RUF009", "RUF013", "RUF016", "RUF017", "RUF018", "RUF019", "RUF020", "RUF024", "RUF026", "RUF028", "RUF030",
+    "RUF032", "RUF033", "RUF034", "RUF040", "RUF053", "RUF060",        # the likely mistakes among Ruff's own rules; the rest are taste
+    "NPY",                      # what numpy has taken away or will
+    "T10",                      # a debugger left behind
+    "PT010", "PT014", "PT015", "PT031",     # a test that cannot fail, or the same case twice
+    "S",                        # security: all that Bandit looks for (so Bandit is not needed), but as fast as the rest
 ]
 ignore = [
     "E402",                     # an import after code: start-up order matters here (docs/app-and-core.md, 5)
@@ -19,11 +27,21 @@ ignore = [
     "B007", "B008",             # a loop variable that is not used; How() as a standard value (it never changes)
     "B904",                     # raise … from …: Python keeps the first error with the second anyway
     "B905", "B912",             # zip() of lists of different length is meant in most places
+    "PLW0108", "PLW3301",       # a lambda or min() that could be shorter
+    "PLW0603", "PLW2901",       # `global`, and a loop variable made tidy inside the loop: both are used here on purpose
+    "PLW1510",                  # run() without check=: every one here reads the exit code, or does not need it
+    "S603", "S606", "S607",     # starting a program without a shell is the safe way, and this app starts ffmpeg, yt-dlp and others all the time.
+                                # With a shell (S602, S604, S605) it is reported.
+    "S101", "S110", "S112", "S311",         # assert; an error passed over (each says why beside it); chance for shuffling, not for secrets
 ]
 
 [lint.per-file-ignores]
 # pytest hands fixtures over by name (an import that looks unused, an argument that looks like a second definition), and a small function made
 # and used inside one round of a loop is fine in a test.
-"**/tests/**" = ["F811", "B017", "B023"]
-"tests/**" = ["F811", "B017", "B023"]
+"**/tests/**" = ["F811", "B017", "B023", "S"]
+"tests/**" = ["F811", "B017", "B023", "S"]
 "perf/**" = ["B023"]
+"design/**" = ["S"]             # draws pictures on the developer's computer; never part of the app
+# Security warnings that were looked at and are fine. The ONE list of them: a new one goes here with its reason, not into a comment in the code.
+"app/handover.py" = ["S108"]    # /tmp: where Qt itself puts the socket on Linux, which the app is not made for; a Mac never gets there
+"app/setup/install.py" = ["S103"]       # 755: a program that was downloaded and checked must be allowed to start
