@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -102,11 +103,12 @@ function Move-Folder([string]$Source, [string]$Target) {
 
 function Start-App {
     try {
-        if ($StartArgs.Count -gt 0) {
-            $process = Start-Process -FilePath $StartFile -ArgumentList $StartArgs -WorkingDirectory $Install -PassThru
-        } else {
-            $process = Start-Process -FilePath $StartFile -WorkingDirectory $Install -PassThru
-        }
+        # Not Start-Process: it takes brackets in a folder's name for a pattern and then finds nothing.
+        $start = New-Object System.Diagnostics.ProcessStartInfo($StartFile, ($StartArgs -join ' '))
+        $start.WorkingDirectory = $Install
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true    # no console window (the tests' stand-in would open one; the app has none)
+        $process = [System.Diagnostics.Process]::Start($start)
         $null = $process.Handle          # kept, so its exit code can be read later
         Note "started $StartFile (process $($process.Id))"
         return $process
@@ -297,7 +299,8 @@ exit 1
 
 
 def _ps(value) -> str:
-    return "'" + str(value).replace("'", "''") + "'"
+    """A text for PowerShell, which takes curly quotes for plain ones (a folder called O’Brien): each is doubled."""
+    return "'" + re.sub("(['\u2018-\u201b])", r'\1\1', str(value)) + "'"
 
 
 def _sh(value) -> str:
@@ -335,7 +338,7 @@ def script_text(plan: Plan, close_s: int = CLOSE_S, move_s: int = MOVE_S, start_
               '__CLOSE_S__': str(int(close_s)), '__MOVE_S__': str(int(move_s)), '__START_S__': str(int(start_s))}
     if plan.windows:
         values['__START_FILE__'] = quote(plan.start[0])
-        # Start-Process joins the arguments with spaces, so each is quoted the Windows way first (paths have spaces).
+        # The script joins the arguments with spaces, so each is quoted the Windows way first (paths have spaces).
         values['__START_ARGS__'] = ', '.join(quote(subprocess.list2cmdline([arg])) for arg in plan.start[1:])
         text = WINDOWS_SCRIPT
     else:
