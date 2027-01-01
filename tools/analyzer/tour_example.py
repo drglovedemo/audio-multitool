@@ -32,7 +32,7 @@ class Nowhere(setstore.Store):
 
     def __init__(self):
         self.path, self._unread = None, None
-        self._data = {'version': setstore.VERSION, 'name': '', 'songs': [], 'aside': [], 'saved': []}
+        self._data = {'version': setstore.VERSION, 'name': '', 'songs': [], 'aside': [], 'whole': False, 'saved': []}
 
     def save(self):
         pass

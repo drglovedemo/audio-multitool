@@ -370,3 +370,13 @@ def test_the_set_can_still_go_to_the_player(view, tab):                         
     tab.ctx.bus.play_set.connect(got.append)
     view.play_in_player()
     assert [sounds.Path(path).stem for path in got[0]] == list('abcde')
+
+
+def test_whole_songs_counts_for_the_song_that_plays(qtbot, player, songs):
+    going(qtbot, player, songs)
+    asked = []
+    player._prepare, prepare = lambda: asked.append(player.whole) or prepare(), player._prepare
+    player.show_set(songs, True)
+    assert asked == [True] and player.whole
+    player.show_set(songs, True)
+    assert asked == [True]                                                      # nothing new

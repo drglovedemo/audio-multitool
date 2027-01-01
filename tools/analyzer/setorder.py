@@ -43,6 +43,8 @@ PEAK_AT, PEAK_END = 0.75, 0.35      # where in the set the peak is, and how much
 WAVE_SONGS, WAVES_DRAWN = 6, 3      # songs in one wave, about; waves in the small drawing
 WHEEL_COST = {'up': 0.0, TWIN: 3.0, SAME: 5.0, 'down': 8.0}         # KEYS, on top of cost(): what is not one step up
 WHEEL_STEPS = 6             # in the small drawing
+ARTIST_AGAIN = 3.0          # the same in every other order: only where it costs next to nothing
+MIX_COST, MIX_MOST = 0.8, 25.0      # per point of a transition as it is heard, and the most points that count
 SAME_ARTIST = 50.0          # ARTISTS, on top of cost(): nearly as bad as a hard change, worse than anything else
 
 NEIGHBOURS = 14             # the search tries a song beside the ones it goes with best
@@ -170,16 +172,17 @@ def main_artists(artist: str | None) -> frozenset[str]:
     return frozenset(' '.join(name.split()).casefold() for name in _BETWEEN.split(_GUESTS.sub('', artist or '')) if name.strip())
 
 
-def propose(songs, fixed=(), shape: str = SLOW_TO_FAST, artists=None) -> list[int]:
+def propose(songs, fixed=(), shape: str = SLOW_TO_FAST, artists=None, mixes: dict | None = None) -> list[int]:
     """The best order found for ``songs`` (Results as shown), as their numbers. Songs at the places ``fixed`` stay there,
     and so do songs without a BPM or key: only somebody who knows them can say where they go. ``shape``: one of SHAPES; those
     with energy fall back to SLOW_TO_FAST where fewer than two songs have one. ``artists``: of each song, for ARTISTS ('' or
-    None: not known, so never the same as another)."""
+    None: not known, so never the same as another). ``mixes``: {(from song, into song): how good their best transition is, the less the better} for the
+    pairs somebody listened to (``live/choose.py``)."""
     stay = set(fixed) | {n for n, song in enumerate(songs) if not logic.can_mix(song)}
     free = [n for n in range(len(songs)) if n not in stay]
     if len(free) < 2:
         return list(range(len(songs)))
-    return _Search(songs, stay, free, shape, artists).run()
+    return _Search(songs, stay, free, shape, artists, mixes).run()
 
 
 class _Search:
@@ -188,13 +191,15 @@ class _Search:
     swapped, or up to three in a row put elsewhere between two fixed songs. Then it shakes the best order and tries again, a
     set number of times."""
 
-    def __init__(self, songs, stay: set[int], free: list[int], shape: str = SLOW_TO_FAST, artists=None):
+    def __init__(self, songs, stay: set[int], free: list[int], shape: str = SLOW_TO_FAST, artists=None, mixes=None):
         self.size = len(songs)
         self.stay = stay
         self.places = free                          # the places that can change
         self.price = self._prices(songs, _wheel_cost if shape == KEYS else cost)
-        if shape == ARTISTS and artists:
-            self._keep_apart([main_artists(artist) for artist in artists])
+        if artists:
+            self._keep_apart([main_artists(artist) for artist in artists], SAME_ARTIST if shape == ARTISTS else ARTIST_AGAIN)
+        if mixes:
+            self._hear(mixes)
         energies = sorted(songs[n].energy for n in range(self.size) if logic.can_mix(songs[n]) and songs[n].energy is not None)
         if shape in GROUPS['mix']:
             self.off = [[0.0] * self.size for _ in songs]
@@ -226,12 +231,20 @@ class _Search:
         known = {(a, b): cost(songs[a], songs[b]) for a in kinds.values() for b in kinds.values()}
         return [[known[a, b] for b in kind] for a in kind]
 
-    def _keep_apart(self, artists):
+    def _hear(self, mixes: dict):
+        """What a change really sounds like, on top of what the numbers say. A pair nobody listened to counts as a poor one."""
+        poor = max(mixes.values())
+        for a, row in enumerate(self.price):
+            for b in range(self.size):
+                if a != b:
+                    row[b] += MIX_COST * min(MIX_MOST, mixes.get((a, b), poor))
+
+    def _keep_apart(self, artists, much: float):
         """Two songs by the same artist cost more side by side."""
         for row, one in zip(self.price, artists):
             for n, other in enumerate(artists):
                 if one & other:
-                    row[n] += SAME_ARTIST
+                    row[n] += much
 
     def _out_of_place(self, songs, falling: bool = False) -> list[list[float]]:
         """What each song costs at each place: its distance from the speed that "slow to fast" (``falling``: fast to slow)

@@ -37,7 +37,9 @@ class MixLength(QWidget):
 
     def show_length(self, beats: int, auto: bool, most: int, beat_s: float):
         """``beats``: what it is now; ``most``: there is no room for more."""
-        self.beats, self.auto, self.most, self.beat_s = beats, auto, most, beat_s
+        self.most, self.beat_s = most, beat_s
+        if not self._drag and not self._soon.isActive():         # (what is being chosen right now stays)
+            self.beats, self.auto = beats, auto
         self.setAccessibleDescription(self.words())
         self.update()
 

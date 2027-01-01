@@ -75,7 +75,12 @@ SET_UNDO_TIP = 'Undo: {what}'
 SET_UNDO_NONE = 'Nothing to undo yet.'
 SET_UNDO_WHAT = {'new': 'the new set', 'order': 'the new order', 'move': 'moving songs', 'pin': 'pinning', 'out': 'taking songs out',
                  'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs', 'clear': 'clearing the list', 'name': 'the new name',
-                 'mix': 'the kind of mix'}
+                 'mix': 'the kind of mix', 'whole': 'how much of each song'}
+SET_SETTLED = 'Listened to every song. They are where they mix best.'
+SET_PARTS = {'dj': 'DJ cut', 'whole': 'Whole songs'}
+SET_PARTS_NAME = 'How much of each song'
+SET_PARTS_TIP = 'DJ cut: each song is left where the next one fits best.'
+JOB_HEAR = Plural('Listen to {count} song for its transitions', 'Listen to {count} songs for their transitions')
 SET_ORDER = 'Order again'
 SET_ORDER_TIP = 'Find the best order again. Pinned songs stay.'
 SET_PIN = 'Pin'
@@ -112,6 +117,8 @@ MIX_NOT = {'beat': 'Needs a clear beat in both songs.', 'speed': 'The speeds are
 MIX_SUGGESTED = 'Suggested: {kind}. {why}'
 MIX_WHY = {'beat': 'There is no clear beat to go by.', 'speed': 'The speeds are too far apart to mix on the beat.', 'keys': 'The keys clash.',
            'thin_start': 'The next song starts softly.', 'energy': 'The next song has more energy.', 'quiet_end': 'This song ends quietly.',
+           'lands': 'It lands where the next song gets going.', 'voices': 'The voices stay apart.', 'part': 'A part of this song ends there.',
+           'phrase': 'Both songs begin a phrase there.',
            'bass': 'Both songs have heavy bass.', 'steady': 'Both songs keep going steadily.'}
 MIX_INTO = 'Into {number}'
 MIX_LENGTH = 'Length'
@@ -187,11 +194,22 @@ SETSAVE_SHORT = 'The MP3 did not come out as long as the song.'
 
 SAVE_SET = 'Save set…'
 SAVE_SET_SHORT = 'Save…'
-SAVE_SET_TIP = 'Copy the songs into a folder in this order, for a USB stick or any DJ program.'
+SAVE_SET_TIP = 'The songs in a folder, for a USB stick or any DJ program, or the whole set as one file.'
 SAVESET_TITLE = 'Save DJ set'
 SAVESET_SUMMARY = Plural('{count} song, {size}, in a new folder', '{count} songs, {size}, in a new folder')
 SAVESET_WHAT = 'Numbered copies with BPM and key in their tags, a playlist and a track list.'
 SAVESET_NAME = 'Name'
+SAVESET_AS = {'folder': 'Songs in a folder', 'mix': 'One mix'}
+MIXFILE_WHAT = 'The whole set as one file, with its transitions, and a list of the songs with their times.'
+MIXFILE_KIND = 'Format'
+MIXFILE_SIZES = {'best': 'Best', 'small': 'Smaller'}
+MIXFILE_SUMMARY = Plural('{count} song, about {time}, about {size}', '{count} songs, about {time}, about {size}')
+MIXFILE_DO = 'Make mix'
+MIXFILE_JOB = Plural('Make a mix of {count} song', 'Make a mix of {count} songs')
+MIXFILE_MAKING = 'Making the mix…'
+MIXFILE_DONE = 'The mix is in “{folder}”.'
+MIXFILE_UNREADABLE = '“{name}” cannot be read. {reason}'
+MIXFILE_FAILED = 'The mix could not be made. {reason}'
 SAVESET_KEYS = 'Key in the tags'
 SAVESET_KEYS_TIP = 'Most DJ programs read Am.'
 SAVESET_MP3 = Plural('Make an MP3 of {count} song that DJ players may not open', 'Make MP3s of {count} songs that DJ players may not open')

@@ -33,6 +33,8 @@ STEADY = 0.08                       # beats: so well both ends of a song agree, 
 COUNTED, COUNT_WITHIN = 0.3, 0.2     # what "one on one" is worth beside how alike two bars are, and how exact the count must be (beats)
 CLEAR = 0.07                        # the pattern explains this share of the onsets at least, else there is no beat to go by (songs with a sure BPM: 0.11-0.35, without: 0.01-0.03)
 ONSET_LATE = 558                    # samples: measured with clicks at known places (``test_heard``)
+GATHER, AT_A_TIME = 48_000_000, 16_000_000     # bytes: room for four and a half minutes at first; what is listened to at once where only the ends are kept
+WHOLE_S = 1200.0                    # s: a longer file is a mix or a podcast: its bars and voices would take gigabytes and half a minute
 KICK_ON, SLIP = 0.5, 0.1            # kick against snare, and how much better the other half of the beat must be to be taken
 KICK_SNARE = (1.0, 0.5, 0.0)        # low, middle, high: what says where the beats are …
 BASS_UNDER = 150.0                  # Hz
@@ -220,44 +222,68 @@ def _shape(levels: np.ndarray, seconds: float) -> tuple[float, float, float, flo
     return begins, ends, full_to, loud
 
 
-def listen(path, *, cancel=None, runner=None) -> Heard:
+class _Gathered:
+    """The sound as it comes. It lies in one piece of memory (kept in its 600 small ones, four songs at once took four times as long as one after the other, and other
+    threads stood still for half a second: Windows hands out such pieces one at a time). Only its shape and both ends are kept when it does not fit there."""
+
+    def __init__(self, room: int):
+        self._data, self._count, self._room = np.empty(min(room, GATHER), np.uint8), 0, room
+        self._keep, self._step = int(END_S * dsp.RATE), int(LEVEL_S * dsp.RATE)
+        self._levels, self._head, self._tail = [], [], np.zeros(0, np.float32)
+        self.frames, self.whole = 0, True           # ``whole``: all of it is still there
+
+    def add(self, piece: bytes):
+        end = self._count + len(piece)
+        if end > len(self._data) and len(self._data) < self._room:
+            more = np.empty(min(self._room, max(end, 2 * len(self._data))), np.uint8)
+            more[:self._count] = self._data[:self._count]
+            self._data = more
+        if end > len(self._data):
+            self.whole = False
+            self._take(self._count // (8 * self._step) * self._step)
+            end = self._count + len(piece)
+        self._data[self._count:end] = np.frombuffer(piece, np.uint8)
+        self._count = end
+
+    def _take(self, frames: int):
+        """The first so many frames are listened to; what comes after them moves to the front."""
+        stereo = self._data[:frames * 8].view('<f4').reshape(-1, 2)
+        left, right = stereo[:, 0], stereo[:, 1]        # (each apart: ten times as fast as a mean over both)
+        both, blocks = (left + right) / 2, frames // self._step * self._step
+        if blocks:
+            power = (left[:blocks] ** 2 + right[:blocks] ** 2) / 2
+            self._levels.append(np.sqrt(np.add.reduceat(power, np.arange(0, blocks, self._step)) / self._step))
+        if self.frames < self._keep:
+            self._head.append(both[:self._keep - self.frames].copy())
+        self._tail = both[-self._keep:].copy() if frames >= self._keep else np.concatenate([self._tail, both])[-self._keep:]
+        self.frames += frames
+        rest = self._data[frames * 8:self._count].copy()
+        self._data[:len(rest)], self._count = rest, len(rest)
+
+    def stereo(self) -> np.ndarray:
+        """All of it, while it is ``whole``; before ``end``."""
+        return self._data[:self._count // 8 * 8].view('<f4').reshape(-1, 2).copy()
+
+    def end(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(levels, head, tail)"""
+        self._take(self._count // 8)
+        return (np.concatenate(part) if part else np.zeros(0, np.float32) for part in (self._levels, self._head, [self._tail]))
+
+
+def listen(path, *, cancel=None, runner=None, whole: list | None = None) -> Heard:
     """Hear a whole song once (a quarter of a second for four minutes), keeping only its shape and both ends. MediaError when it cannot be
-    read. ``runner``: what runs FFmpeg (tests)."""
+    read. ``runner``: what runs FFmpeg (tests); ``whole``: a list that gets all of its sound, stereo (not when it is longer than ``WHOLE_S``)."""
     path = Path(path)
     if runner is None and not path.is_file():
         raise MediaError(texts.NOT_FOUND.format(path=path))
-    keep, step = int(END_S * dsp.RATE), int(LEVEL_S * dsp.RATE)
-    head, tail, levels = [], [], []
-    count = kept_head = kept_tail = 0
-    rest = b''
-    left = np.zeros(0, np.float32)
-
-    def take(data: bytes):
-        nonlocal count, kept_head, kept_tail, rest, left
-        rest += data
-        whole = len(rest) // 8 * 8
-        stereo = np.frombuffer(rest[:whole], '<f4').reshape(-1, 2)
-        rest = rest[whole:]
-        both = stereo.mean(axis=1, dtype=np.float32)
-        power = np.concatenate([left, np.square(stereo).mean(axis=1, dtype=np.float32)])
-        blocks = len(power) // step
-        if blocks:
-            levels.append(np.sqrt(power[:blocks * step].reshape(-1, step).mean(axis=1)))
-        left = power[blocks * step:]
-        count += len(both)
-        if kept_head < keep:
-            head.append(both[:keep - kept_head])
-            kept_head += len(head[-1])
-        tail.append(both)
-        kept_tail += len(both)
-        while kept_tail - len(tail[0]) >= keep:
-            kept_tail -= len(tail.pop(0))
-
+    sound = _Gathered(int(WHOLE_S * dsp.RATE) * 8 if whole is not None else AT_A_TIME)
     said = []
     code = (runner or proc.stream_bytes)([proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-loglevel', 'error', '-i', str(path), '-map', '0:a:0', '-vn',
-                   '-ac', '2', '-ar', str(dsp.RATE), '-f', 'f32le', '-'], take, on_stderr=said.append, cancel=cancel)
-    if code or not levels:
+                   '-ac', '2', '-ar', str(dsp.RATE), '-f', 'f32le', '-'], sound.add, on_stderr=said.append, cancel=cancel)
+    if whole is not None and sound.whole and not code:
+        whole.append(sound.stereo())
+    shape, head, tail = sound.end()
+    if code or not len(shape):
         raise MediaError(texts.CLIP_UNREADABLE.format(name=path.name))
-    shape, seconds = np.concatenate(levels), count / dsp.RATE
-    end = np.concatenate(tail)
-    return Heard(path, seconds, shape, *_shape(shape, seconds), np.concatenate(head), end, seconds - len(end) / dsp.RATE)
+    seconds = sound.frames / dsp.RATE
+    return Heard(path, seconds, shape, *_shape(shape, seconds), head, tail, seconds - len(tail) / dsp.RATE)

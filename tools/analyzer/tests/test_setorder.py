@@ -242,7 +242,7 @@ def test_the_same_artist_is_never_twice_in_a_row(seed):
     assert side_by_side(artists, setorder.propose(songs, (), setorder.ARTISTS, artists)) == 9           # … the fewest there can be
     artists = ['One'] * 9 + ['Two', 'Three'] * 5 + ['Four']      # (exactly every other song by one: the search may leave a pair)
     assert side_by_side(artists, setorder.propose(songs, (), setorder.ARTISTS, artists)) == 0
-    assert side_by_side(artists, setorder.propose(songs, (), setorder.SMOOTH, artists)) > 0
+    assert side_by_side(artists, setorder.propose(songs, (), setorder.SMOOTH)) > 0         # (nobody said who they are by)
 
 
 def test_songs_without_an_artist_are_not_by_the_same_one():

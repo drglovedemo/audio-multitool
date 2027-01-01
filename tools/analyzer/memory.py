@@ -21,7 +21,7 @@ from core import parallel, settings
 from . import logic
 from .logic import Result
 
-ANALYSIS_VERSION = 3        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
+ANALYSIS_VERSION = 4        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
 ENERGY_VERSION = 2          # raise it when only ``dsp.estimate_energy`` changes: old energies are found again, the rest stays
 FASTEST = 181               # as ``dsp.FAST_TO`` (a test holds the two together; numpy is not loaded for this)
 MAX_SONGS = 20_000          # the songs remembered longest ago go first

@@ -679,13 +679,21 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
 - **`plan.py` decides one change** (`Mix`): preset, where in both songs, how long, the next song's speed and its way back (`GLIDE_BEATS`). A mix ends where the song stops being loud. The app's
   own length is halved while it is longer than 24 s; one chosen by hand only ends where there is no room (`_Two.room`: 12 s of the song alone, 40 % of the next). "Mix now" is the same with a
   place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass). Auto is that suggestion, with its usual length (v.9.0.1; before, a simpler rule of speeds and keys).
+- **Where to leave and enter (v.9.1.0).** `form.py` reads how a whole song is built (one exact grid of bars, phrases, parts; its docstring says how), `voice.py` where there is a voice.
+  Both are kept per song in `dj-songs.json` (`chain.Ears`; raise `chain.VERSION` when they change). `choose.py` tries every good place, preset and length for two songs and counts points
+  against each: voices together, a line cut in half, a hole, a jump, clashing keys, bending, off the phrase. `chain.Planner` does it for a whole set, because a preset should not come again
+  and again; the player, the card, Listen, "Order again" and the export all ask it. Songs whose bars are not sure go the old way (`plan.make`, end into beginning).
+  A song is never left before 60 % and never entered after 30 %, so two mixes of one song cannot meet.
+- **Measured** on 46 songs with their voices separated by another program (Demucs, only for the test): see the plan of v.9.1.0 in the maintainer's notes.
+- **The export (`mixfile.py`):** `plans` → `sound` (the same `MixStream`, it gives way while something plays) → `proc.feed` → FFmpeg; chapters in a second `-c copy` pass. FFmpeg writes Opus
+  chapters up to a second late, so Opus, Ogg and FLAC get them as tags; WAV and WavPack have only the list.
 - **The echo** (`MixStream._last_beat`) is the last beat that was heard, without its bass, repeated and each time fainter (`ECHOES`).
 - **The card (`mixcard.py`)** has one set of parts with a place in each of its two sizes; `spread` (0 … 1) is how far it is between them, so everything glides. `mixplace.py` says where the card
   itself is: beside the player, or in the room `SetRows.set_gap` makes under a link, cut off at the edges of the list with a mask. It is always a child of the page, never moved to another
   parent. `mixtiles.py` draws all presets, `mixpicture.py` the pictures (kept; while the size changes they are only stretched), `mixlength.py` the length, `mixkey.py` the key in the player.
-- **`stretch.py` changes a song's speed, not its pitch.** FFmpeg's `atempo` drifts 10 ms at one speed and 80 ms while it changes; `rubberband` is not in every build.
-  This one counts the place in the song and jumps to a like-sounding spot nearby when it is 11 ms off ("WSOLA"); at its own speed it touches nothing. On 6 real songs its
-  sound stayed closer to the original than `atempo`'s and `rubberband`'s in 11 of 12 tries.
+- **`stretch.py` changes a song's speed, not its pitch.** Between two jumps the sound is the song's own; at a jump every tone is turned so far that it goes on without a break, and the turns fade
+  (v.9.1.0). Jumps alone (WSOLA, until v.9.0.1) could not line up with a bass of 45 Hz and sounded robotic; a pure phase vocoder dulled voices and drums. Measured on 14 pieces of real
+  songs: the bass is 3 times steadier than before and hits are within 5 ms; they get softer by 0.5 dB at 4 %, 1.1 at 8 %, so `choose.MOST_BEND` is 8 % and more than 3 % costs points.
 - **`mixer.py` (`MixStream`)** looks like a `Decoder` to the sound engine, so `core/sound/output.py` plays a set like one endless song. In it: two songs at most, the
   curves of the preset (a `_Voice` per song: three bands that meet at 180 and 2500 Hz, a filter, the loudness), a trim per song (`plan.trim_db`), then `Tone` and the limiter. A next song that is not there in time comes a bar later;
   one that cannot be played is left out. `where(seconds)` says what is heard. During a mix it costs about a tenth of the time there is, up to a half while the computer is busy.

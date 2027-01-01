@@ -1,4 +1,4 @@
-"""core.proc.stream_bytes: reading a program's raw output (for the Player's audio)."""
+"""core.proc.stream_bytes and core.proc.feed: a program's raw output (for the Player's audio), and its raw input (a DJ set as one file)."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from core import proc
-from core.errors import Cancelled, ToolMissing
+from core.errors import Cancelled, ProcessFailed, ToolMissing
 
 PY = sys.executable
 
@@ -80,3 +80,49 @@ def test_a_damaged_program_file_is_an_error_not_a_windows_box(tmp_path):
     damaged.write_bytes(b'not a program')
     with pytest.raises(ToolMissing):
         proc.run([damaged, '-version'])
+
+
+# ----- feed: the other way round -----
+
+COPY = 'import sys, shutil; shutil.copyfileobj(sys.stdin.buffer, open(sys.argv[1], "wb"))'
+
+
+def test_a_program_gets_every_byte(tmp_path):
+    pieces = [bytes([n % 256]) * (n * 37) for n in range(300)]
+    assert proc.feed([PY, '-c', COPY, str(tmp_path / 'out')], iter(pieces)) == 0
+    assert (tmp_path / 'out').read_bytes() == b''.join(pieces)
+
+
+def test_feed_returns_the_exit_code_and_the_error_lines():
+    notes = []
+    assert proc.feed([PY, '-c', 'import sys; sys.stdin.buffer.read(); sys.stderr.write("no\\nway\\n"); sys.exit(4)'], [b'x' * 10], on_stderr=notes.append) == 4
+    assert notes == ['no', 'way']
+
+
+def test_a_program_that_ends_early_is_an_error_with_its_last_words():
+    def endless():
+        while True:
+            yield b'x' * 65536
+    with pytest.raises(ProcessFailed, match='enough'):
+        proc.feed([PY, '-c', 'import sys; sys.stderr.write("enough"); sys.exit(1)'], endless())
+
+
+def test_cancel_and_a_failing_source_end_the_program_that_is_fed():
+    wait = 'import sys\nwhile sys.stdin.buffer.read(65536): pass'
+    token = RecordingToken()
+
+    def cancelled():
+        while True:
+            yield b'x' * 65536
+            token.cancel()
+    with pytest.raises(Cancelled):
+        proc.feed([PY, '-c', wait], cancelled(), cancel=token)
+    assert token.seen[0].poll() is not None
+    token = RecordingToken()
+
+    def broken():
+        yield b'x'
+        raise RuntimeError('source failed')
+    with pytest.raises(RuntimeError, match='source failed'):
+        proc.feed([PY, '-c', wait], broken(), cancel=token)
+    assert token.seen[0].poll() is not None

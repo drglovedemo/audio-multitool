@@ -65,6 +65,24 @@ def test_what_a_song_is_like():
     assert plan.trim_db(song) == min(plan.MOST_UP, plan.TARGET_DB - song.loud)
 
 
+def test_the_sound_is_gathered_in_one_piece(monkeypatch):
+    monkeypatch.setattr(heard, 'GATHER', 5000)
+    monkeypatch.setattr(heard, 'END_S', 0.5)
+    sound = np.random.default_rng(1).normal(0, 0.1, (60_001, 2)).astype('<f4')
+    data, found = sound.tobytes(), []
+    for room in (10_000_000, 100_000):                                          # all of it; only so much at a time
+        kept = heard._Gathered(room)
+        for start in range(0, len(data), 7777):
+            kept.add(data[start:start + 7777])
+        assert kept.whole == (room > len(data)) and (not kept.whole or np.array_equal(kept.stereo(), sound))
+        found.append(tuple(kept.end()))
+        assert kept.frames == len(sound)
+    both, keep = sound.mean(axis=1), int(0.5 * dsp.RATE)
+    for levels, head, tail in found:
+        assert np.allclose(head, both[:keep], atol=1e-6) and np.allclose(tail, both[-keep:], atol=1e-6)
+        assert np.allclose(levels, found[0][0], atol=1e-5) and len(levels) == len(sound) // int(heard.LEVEL_S * dsp.RATE)
+
+
 def test_the_beat_in_the_middle_is_counted_on():
     song = sounds.hear(sounds.song('c', 125, bars=60, lead=0.4))
     beat = song.beat_near(125, 61.0)
@@ -106,7 +124,7 @@ def test_what_auto_takes():
     for how in (plan.BLEND, plan.FADE, plan.CUT):
         assert kind(result(120), result(124, '3A'), how) == how
     assert plan.make(a, b, result(None, '', ''), result(124)).on_beat is False
-    assert kind(result(None, '', ''), result(124)) == plan.FADE
+    assert kind(result(None, '', ''), result(124)) == plan.ECHO                 # (two full songs without a beat to go by would only muddy each other)
 
 
 def test_mix_now_waits_for_the_next_bar():
@@ -251,7 +269,7 @@ def test_the_basses_change_over_in_the_middle():
         return [float(np.abs(sound[int(share * size):int(share * size) + 2000]).max() / 0.3) for share in (0.02, 0.3, 0.7, 0.95)]
     low_out, low_in, high_out, high_in = mixed(50, 0), mixed(0, 50), mixed(3000, 0), mixed(0, 3000)
     assert low_out[1] > 0.9 and low_out[2] < 0.1 and low_in[1] < 0.1 and low_in[2] > 0.9
-    assert high_out[0] > 0.9 and high_out[1] > 0.7 and high_out[3] < 0.3 and high_in[0] < 0.2 and high_in[1] > 0.6 and high_in[3] > 0.9
+    assert high_out[0] > 0.9 and high_out[1] > 0.7 and high_out[3] < 0.3 and high_in[0] < 0.2 and high_in[1] > 0.4 and high_in[3] > 0.9
 
 
 def test_a_hiccup_of_the_drive_does_not_pull_the_beats_apart():
@@ -292,11 +310,11 @@ def test_skipping_and_the_end():
     a, b = pair()
     mix = plan.make(a, b, result(120), result(124))
     stream = mixer.MixStream(mixer.Song(1, a.path), 5.0, dsp.RATE, decoder=sounds.Ready).start()
-    stream.set_next(mixer.Song(2, b.path), mix)
+    stream.set_next(mixer.Song(2, b.path, begins=b.begins), mix)
     drain(stream, 1)
     stream.skip()
     drain(stream, 1)
-    assert stream.now[0] == 2 and stream.now[1] == pytest.approx(mix.in_at + 1.0, abs=0.1)
+    assert stream.now[0] == 2 and stream.now[1] == pytest.approx(b.begins + 1.0, abs=0.1)       # from its beginning
     first = sounds.Ready.made[-2]
     assert first.stopped
     drain(stream, 200)

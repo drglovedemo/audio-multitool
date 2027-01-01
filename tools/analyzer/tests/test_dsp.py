@@ -21,6 +21,26 @@ def test_whole_numbers_are_snapped(synth):
     assert dsp.estimate_tempo(synth.drums(128, 30)).bpm == 128.0
 
 
+def test_a_speed_that_misses_the_beat_is_put_right():
+    """Some rap at 142 was shown as 93.19: all that repeats, repeats at a beat nobody plays as well. This one was 165."""
+    trap = patterns.CHECK['half-time (both right)']['trap']
+    assert dsp.estimate_tempo(patterns.song(trap, 130.0, 40)).bpm == 130.0
+
+
+@pytest.mark.parametrize('bpm', [76.0, 108.0])
+def test_a_triplet_feel_is_no_wrong_speed(bpm):
+    """Three hi-hats to a beat are half as many again as two: that alone does not make the song faster."""
+    rng, step = np.random.default_rng(1), 60 / bpm / 3
+    t = np.arange(int(0.2 * dsp.RATE)) / dsp.RATE
+    kick, hat = np.sin(2 * np.pi * 55 * t) * np.exp(-12 * t), np.diff(rng.normal(size=len(t) + 1)) * np.exp(-90 * t) * 0.15
+    snare = rng.normal(size=len(t)) * np.exp(-22 * t) * 0.4
+    song = np.zeros(int(40 * dsp.RATE), np.float32)
+    for number in range(int(39 / step)):
+        at, place = int(number * step * dsp.RATE), number % 12
+        song[at:at + len(t)] += (kick * (place in (0, 5, 6)) + snare * (place in (3, 9)) + hat).astype(np.float32)
+    assert dsp.estimate_tempo(song).bpm == pytest.approx(bpm, abs=0.05)
+
+
 def test_drum_and_bass_offers_the_half_tempo(synth):
     tempo = dsp.estimate_tempo(synth.drums(174, 60, 'rock'))
     assert {tempo.bpm, tempo.alternative} == {174.0, 87.0}

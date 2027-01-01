@@ -2,7 +2,8 @@
 the one that comes. Each is only data, points on curves over the mix (0: it begins, 1: it is over), so the sound (``mixer.py``) and the picture
 (``heard_at``, drawn by ``mixpicture.py``) are made from the same thing. No Qt and no numpy.
 
-In none but a plain fade are both basses heard together. Steps stand at quarters of the mix, which are whole bars from 16 beats on.
+In none are both basses heard together, and in none are both voices in front for longer than it takes to hand over (v.9.1.0: the owner heard rough places
+in the bass swap and the fade, and liked the layers best, which gives one part away after the other). Steps stand at quarters of the mix, which are whole bars from 16 beats on.
 """
 from __future__ import annotations
 
@@ -64,15 +65,17 @@ def recipe(kind: str, beats: int = 32, seconds: float = 16.0) -> Recipe:
 
     def rises(at: float) -> tuple:
         return (at - half, 0.0), (at + half, 1.0)
-    out, coming = ((0.5, 1.0), (1.0, 0.0)), ((0.0, 0.0), (0.5, 1.0))
+    # the voices change over with the bass, a little sooner or later; what is left of the one before leaves slowly, so nothing drops out
+    out, coming = ((0.3, 1.0), (0.55, 0.3), (0.95, 0.0)), ((0.2, 0.0), (0.45, 0.3), (0.62, 1.0))
+    hats_out, hats_in = ((0.3, 1.0), (0.75, 0.0)), ((0.0, 0.0), (0.25, 0.4), (0.5, 1.0))
     if kind in (BLEND, AUTO):
-        return Recipe(Part(falls(0.5), out, out), Part(rises(0.5), coming, coming))
+        return Recipe(Part(falls(0.5), out, hats_out), Part(rises(0.5), coming, hats_in))
     if kind == FILTER:
         return Recipe(Part(low=((0.25, 1.0), (0.5, 0.0)), filter=((0.0, 0.0), (0.92, 1.0)), level=((0.75, 1.0), (1.0, 0.0))),
-                      Part(rises(0.5), ((0.0, 0.0), (0.45, 1.0)), ((0.0, 0.0), (0.45, 1.0))))
+                      Part(rises(0.5), ((0.3, 0.0), (0.65, 1.0)), ((0.1, 0.0), (0.55, 1.0))))
     if kind == OPEN:
         start = ((0.0, 0.0), (2 * half, 1.0))
-        return Recipe(Part(((0.0, 1.0), (2 * half, 0.0)), out, out), Part(level=start, filter=((0.0, -1.0), (0.75, -0.1), (0.8, 0.0))))
+        return Recipe(Part(((0.0, 1.0), (2 * half, 0.0)), ((0.35, 1.0), (0.65, 0.2), (0.9, 0.0)), hats_out), Part(level=start, filter=((0.0, -1.0), (0.3, -0.75), (0.75, -0.1), (0.8, 0.0))))
     if kind == LAYERS:
         return Recipe(Part(falls(0.75), ((0.5, 1.0), (0.75, 0.0)), ((0.25, 1.0), (0.5, 0.0))),
                       Part(rises(0.75), ((0.25, 0.0), (0.5, 1.0)), ((0.0, 0.0), (0.25, 1.0))))
@@ -83,7 +86,7 @@ def recipe(kind: str, beats: int = 32, seconds: float = 16.0) -> Recipe:
                       Part(NOTHING, NOTHING, ((0.5, 0.0), (gap - half, 0.7)), level=shut), sudden=True)
     if kind == ECHO:
         return Recipe(Part(low=NOTHING), Part(), echo=True)
-    return Recipe(Part(level=((0.0, 1.0), (1.0, 0.0))), Part(level=((0.0, 0.0), (1.0, 1.0))))
+    return Recipe(Part(falls(0.5), level=((0.0, 1.0), (1.0, 0.0))), Part(rises(0.5), level=((0.0, 0.0), (1.0, 1.0))))
 
 
 def heard_at(kind: str, comes: bool, pitch: float, x: float, beats: int = 32, seconds: float = 16.0) -> float:
