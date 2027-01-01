@@ -1,0 +1,102 @@
+"""What is over is really gone, also in an app that runs for days (found by ``perf/long_session.py``):
+
+- a window that was closed. The export and the album window stayed in memory, one more with every opening: some 40 widgets and 2.5 MB each time, and every
+  other skin styled all of them again;
+- a finished job that left the list. Each stayed with its thread's handle (Windows) and its log lines."""
+from __future__ import annotations
+
+import functools
+
+import pytest
+from PySide6.QtCore import QCoreApplication, QEvent, QTimer
+from PySide6.QtWidgets import QApplication, QDialog
+
+from app.window import MainWindow
+
+pytestmark = pytest.mark.gui
+
+
+@pytest.fixture
+def window(qtbot, isolated_settings):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    return window
+
+
+def open_and_close(qtbot, window, open_it, times=3):
+    """How many windows of its own ``window`` still has afterwards."""
+    seen = []
+
+    def shut():
+        dialog = QApplication.activeModalWidget()
+        if dialog is not None:
+            seen.append(type(dialog).__name__)
+            dialog.reject()
+    for _ in range(times):
+        QTimer.singleShot(50, shut)
+        open_it()
+        qtbot.waitUntil(lambda: not window.ctx.jobs.active(), timeout=10000)
+        qtbot.wait(20)
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert len(seen) == times
+    return [type(one).__name__ for one in window.findChildren(QDialog) if type(one).__name__ == seen[0]]
+
+
+def test_the_export_window(qtbot, window, sources):
+    from tools.library import logic
+    page = window.tool_widgets['library']
+    page.load([sources / 'tone.mp3'])
+    qtbot.waitUntil(lambda: bool(page.model.tracks) and not page.busy(), timeout=10000)
+    assert open_and_close(qtbot, window, lambda: page.export(logic.APPLE)) == []
+    assert page.status.text()                   # it still says that nothing was exported
+
+
+def test_the_album_window(qtbot, window, monkeypatch):
+    from tools.downloader import logic, ui
+    listing = logic.Listing('https://site/set', 'Set', [logic.AlbumTrack('https://site/1', 'one')])
+    monkeypatch.setattr(ui, 'AlbumDialog', functools.partial(ui.AlbumDialog, lister=lambda *_a, **_k: [listing]))
+    page = window.tool_widgets['downloader']
+    page.urls.setPlainText('https://site/set')
+    assert open_and_close(qtbot, window, page.start_album) == []
+
+
+def test_progress_that_comes_after_the_album_window_closed_disturbs_nothing(qtbot, window, monkeypatch):
+    """The links are still being read when it closes: what that thread says last arrives when the window is gone."""
+    import threading
+
+    from tools.downloader import logic, ui
+    closed, said, problems = threading.Event(), threading.Event(), []
+
+    def slow(*_args, report, **_more):
+        closed.wait(10)
+        report(1, 2)
+        said.set()
+        return [logic.Listing('https://site/set', 'Set', [])]
+    monkeypatch.setattr('sys.excepthook', lambda *error: problems.append(error))
+    monkeypatch.setattr(ui, 'AlbumDialog', functools.partial(ui.AlbumDialog, lister=slow))
+    page = window.tool_widgets['downloader']
+    page.urls.setPlainText('https://site/set')
+    QTimer.singleShot(50, lambda: QApplication.activeModalWidget().reject())
+    page.start_album()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    closed.set()
+    assert said.wait(10)
+    qtbot.waitUntil(lambda: not window.ctx.jobs.active(), timeout=10000)
+    qtbot.wait(50)
+    assert problems == [] and [one for one in window.findChildren(QDialog) if type(one).__name__ == 'AlbumDialog'] == []
+
+
+def test_a_job_that_left_the_list_is_gone(qtbot, monkeypatch):
+    from core import jobs
+    monkeypatch.setattr(jobs, 'KEPT_JOBS', 3)
+    manager, answers, left = jobs.JobManager(), [], []
+    manager.removed.connect(lambda job: left.append(job.title))
+    for number in range(8):
+        manager.submit(f'job {number}', 'Library', lambda job: job.title, on_done=answers.append)
+        qtbot.waitUntil(lambda: not manager.active(), timeout=10000)
+        qtbot.waitUntil(lambda number=number: len(answers) == number + 1, timeout=10000)
+    qtbot.waitUntil(lambda: len(left) == 5, timeout=10000)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert [job.title for job in manager.findChildren(jobs.Job)] == [job.title for job in manager.jobs] == ['job 5', 'job 6', 'job 7']
+    assert answers == [f'job {number}' for number in range(8)]

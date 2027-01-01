@@ -168,6 +168,7 @@ class JobManager(QObject):
         for old in finished[:-KEPT_JOBS]:
             self.jobs.remove(old)
             self.removed.emit(old)
+            old.deleteLater()                   # (this manager is its parent and would keep it, with its thread and its log lines, as long as the app runs)
 
     def active(self, tool: str | None = None) -> list[Job]:
         return [j for j in self.jobs if j.active and (tool is None or j.tool == tool)]
