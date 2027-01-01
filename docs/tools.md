@@ -686,6 +686,8 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
   A song is never left before 60 % and never entered after 30 %, so two mixes of one song cannot meet.
 - **A cut (v.9.1.1)** takes 12 ms and is over before the beat (`plan.before_the_beat`: a drum begins 15 to 25 ms before the place where the grid counts it, so a cut on the grid softened the
   next song's first drum and let the other song's be heard). It takes along what is played before the first full bar (`chain._from_its_start`), and enters in the middle only where `one_sure`.
+- **A drop (v.9.1.1)** lands only where `Form.hits` says that the bass hits on the "one" and the bass goes on (`Side.drop_cost`); a part that was going on already costs `PLAIN_DROP`. Its
+  place is counted back from there, so it need not begin with a phrase. Bars not known: `Heard.drop` says the same of the song's first 48 s. None: `plan.NO_BASS`, and another preset is taken.
 - **Measured** on 46 songs with their voices separated by another program (Demucs, only for the test): see the plan of v.9.1.0 in the maintainer's notes.
 - **The export (`mixfile.py`):** `plans` → `sound` (the same `MixStream`, it gives way while something plays) → `proc.feed` → FFmpeg; chapters in a second `-c copy` pass. FFmpeg writes Opus
   chapters up to a second late, so Opus, Ogg and FLAC get them as tags; WAV and WavPack have only the list.

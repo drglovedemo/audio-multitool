@@ -17,6 +17,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Cut really cuts now.** It switches right before the beat, so the next song's first drum is whole and nothing of the song before is heard under it.
 - **Cut no longer skips the start of a song.** Songs that begin with something before their first full bar lost up to a bar of it. Cut also only goes into the middle of a song
   whose bars the app is sure of.
+- **Drop only lands on bass.** The next song's bass has to hit on that very beat and go on, best where it comes in after a calm part. Where a song has no such place, Drop
+  cannot be chosen, and the card says why. It may take 32 beats now, so a whole intro can lead up to it, and the drum it lands on is no longer clipped.
+- Your songs are listened to once more for this, in the background.
 
 ## v.9.1.0 — 31 December 2026
 

@@ -20,7 +20,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 from .. import dsp
-from .heard import BAR, BASS_UNDER, HARMONICS, LEVEL_S, ONSET_LATE, QUIET, Beat
+from .heard import BAR, BASS_UNDER, HARMONICS, LEVEL_S, ONSET_LATE, QUIET, Beat, on_beats
 
 STEPS = 16                          # of a bar
 PHRASE = 8                          # bars
@@ -50,6 +50,7 @@ ON_LINE, BEGINS = 0.06, 0.15         # a song's first sound this near a bar line
 DRUMS_ON, BASS_ON = 0.4, -9.0       # a full bar has drums, and bass that is at most so many dB below its usual level
 SHORT = 2                           # bars: a shorter change of calm and full is a fill, no part
 MARK_FROM = 0.15                    # weaker news is no mark
+HIT_BASS = -4.0                     # dB beside the bass of a usual bar: less in a bar's first beat is no bass hit
 
 
 @dataclass(frozen=True, eq=False)
@@ -67,6 +68,7 @@ class Form:
     parts: tuple                    # ((first bar, last bar + 1, 'intro' | 'calm' | 'full' | 'outro'), …)
     marks: tuple                    # ((bar, 0..1), …): where something new begins, the clearest first
     one_sure: bool = False          # the bar lines themselves are right
+    hits: np.ndarray | None = None  # (bars,) 0..2: how hard the bass hits on the "one" (1: as its hard beats do; 0: it does not, or there is no bass)
 
     @property
     def bpm(self) -> float:
@@ -82,14 +84,16 @@ class Form:
         return {'bar': self.bar, 'first': self.first, 'bars': self.bars, 'grid_sure': self.grid_sure, 'one_sure': self.one_sure,
                 'phrase': self.phrase, 'phrase_sure': self.phrase_sure, 'levels': [[round(float(level), 1) for level in row] for row in self.levels],
                 'drums': [round(float(value), 2) for value in self.drums], 'full': [int(value) for value in self.full],
-                'parts': [list(part) for part in self.parts], 'marks': [list(mark) for mark in self.marks]}
+                'parts': [list(part) for part in self.parts], 'marks': [list(mark) for mark in self.marks],
+                'hits': [round(float(value), 2) for value in self.hits] if self.hits is not None else None}
 
     @classmethod
     def from_dict(cls, data: dict) -> Form:
         return cls(float(data['bar']), float(data['first']), int(data['bars']), bool(data['grid_sure']), int(data['phrase']),
                    bool(data['phrase_sure']), np.array(data['levels'], float).reshape(-1, len(EDGES) - 1), np.array(data['drums'], float),
                    np.array(data['full'], bool), tuple((int(a), int(b), str(kind)) for a, b, kind in data['parts']),
-                   tuple((int(bar), float(strength)) for bar, strength in data['marks']), bool(data['one_sure']))
+                   tuple((int(bar), float(strength)) for bar, strength in data['marks']), bool(data['one_sure']),
+                   np.array(data['hits'], float) if data['hits'] is not None else None)
 
 
 def read(samples: np.ndarray, bpm: float | None) -> Form | None:
@@ -119,7 +123,7 @@ def read(samples: np.ndarray, bpm: float | None) -> Form | None:
     phrase, phrase_clear = _phrase(news, (begins - first) / bar)
     one_sure = steady and one_clear and not moved
     grid_sure = steady and beat_clear and moved in (0, 2)
-    return Form(bar, first, bars, grid_sure, phrase, one_sure and phrase_clear, levels, drums, full, _parts(full), _marks(news), one_sure)
+    return Form(bar, first, bars, grid_sure, phrase, one_sure and phrase_clear, levels, drums, full, _parts(full), _marks(news), one_sure, _hits(power, curves, first, bar, bars))
 
 
 # ---------------------------------------------------------------- the grid
@@ -264,6 +268,13 @@ def _drums(curves: np.ndarray, first: float, bar: float, bars: int) -> np.ndarra
 
 
 # ---------------------------------------------------------------- the one
+
+def _hits(power: np.ndarray, curves: np.ndarray, first: float, bar: float, bars: int) -> np.ndarray:
+    """How hard the bass hits on the first beat of each bar: something low begins there, and bass is heard in that beat."""
+    low = power[:bars * STEPS, dsp._band_matrix(SIZE, 24)[1] < BASS_UNDER].sum(axis=1).reshape(bars, STEPS)
+    there = 10 * np.log10(low[:, :STEPS // BAR].mean(axis=1) / (np.percentile(low.mean(axis=1), 70) + 1e-9) + 1e-9) >= HIT_BASS
+    return np.clip(on_beats(curves, _times(curves.shape[1]), first, bar / BAR, bars * BAR)[::BAR], 0.0, 2.0) * there
+
 
 def _one(power, notes, pattern, start: float, beat: int, begins: float) -> tuple[int, bool, bool]:
     """(the step of the first bar line, whether its beat is clear, whether it is clear itself). ``start``: the first step, as a share of a bar;

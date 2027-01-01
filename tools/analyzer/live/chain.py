@@ -19,10 +19,10 @@ from core import parallel, settings
 from .. import memory
 from . import choose, form, heard, plan, voice
 from .form import Form
-from .knobs import AUTO, CUT, ECHO, How
+from .knobs import AUTO, CUT, DROP, ECHO, How
 
 FILE_NAME = 'dj-songs.json'
-VERSION = 1                         # raise it whenever ``form``, ``voice`` or the sketch would come out differently
+VERSION = 2                         # raise it whenever ``form``, ``voice`` or the sketch would come out differently
 MOST_SONGS = 5000                   # those not used for longest go first
 NEAR = 12                           # "Order again" listens to a song's transitions into so many others, the likeliest ones
 MOST_TRIES = 20_000                 # pairs whose tries are remembered while the app runs
@@ -205,11 +205,17 @@ class Planner:
             found = self._tries.get(key)
         if found is None:
             found = choose.tries(first, second, a, b, whole=whole, kinds=(how[0],) if how[0] else None, lengths=how[1])
+            if not found and how[0] == DROP:                # no bass to drop into: as if nothing had been chosen
+                found = choose.tries(first, second, a, b, whole=whole)
             with self._lock:
                 if len(self._tries) >= MOST_TRIES:
                     self._tries.clear()
                 self._tries[key] = found
         return found
+
+    def drops(self, one, other, whole: bool = False) -> bool | None:
+        """Is there a place in the next song to drop into? None where its bars are not known."""
+        return any(each.kind == DROP for each in self.tries(one, other, How(DROP), whole)) if self.tries(one, other, How(), whole) else None
 
     def mixes(self, songs, hows, whole: bool = False) -> list[plan.Mix | None]:
         """The transition after each song but the last; None where ``plan.make`` has to do it."""

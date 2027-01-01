@@ -15,7 +15,7 @@ from core import proc, settings
 from core.errors import Cancelled, MultitoolError
 
 from .. import logic, texts
-from .knobs import FADE, How, Knobs
+from .knobs import DROP, FADE, How, Knobs
 
 if TYPE_CHECKING:
     from . import heard, mixer, plan
@@ -241,7 +241,12 @@ class SetPlayer(QObject):
             for each in (one, other):
                 planner.know(each.path, each.result.bpm, cancel=self._token)
             look, best, mix = plan.look(*songs), planner.best(until, hows, whole), planner.chosen(until, hows, how, whole)
-            return (replace(look, suggested=best.kind, why=best.why) if best is not None else look), mix or plan.make(*songs, *how)
+            if best is not None:
+                look = replace(look, suggested=best.kind, why=best.why)
+            drops = planner.drops(one, other, whole)
+            if drops is not None and look.works[DROP] in ('', plan.NO_BASS):
+                look = replace(look, works={**look.works, DROP: '' if drops else plan.NO_BASS})
+            return look, mix or plan.make(*songs, *how)
         self._in_background(work, lambda found, _error: answer(*(found or (None, None))), always=True)
 
     def set_volume(self, volume: int):
