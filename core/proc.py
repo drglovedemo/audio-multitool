@@ -14,6 +14,7 @@ import signal
 import subprocess
 import threading
 from pathlib import Path
+from types import GeneratorType
 
 from . import programs, settings, texts
 from .errors import Cancelled, ProcessFailed, TooSlow, ToolMissing, ToolNotFound
@@ -345,6 +346,8 @@ def feed(args, chunks, *, on_stderr=None, cancel: CancelToken | None = None) -> 
 
     The program sets the pace: the next piece is asked for once it took the last one. Same rules as ``stream_bytes``. A program
     that ends before it took everything is an error (ProcessFailed with its last words), as is whatever ``chunks`` raises.
+    Cancel ends the program, also while a write waits for it; a source that waits itself must look at the token too. A generator is
+    closed before this returns or raises: what it has open would else stay until nobody remembers the error any more.
     Returns the exit code.
     """
     args = [str(a) for a in args]
@@ -391,6 +394,8 @@ def feed(args, chunks, *, on_stderr=None, cancel: CancelToken | None = None) -> 
         _let_go(process)
         if cancel:
             cancel.detach(process)
+        if isinstance(chunks, GeneratorType):
+            chunks.close()
     if cancel:
         cancel.check()
     if early:

@@ -6,9 +6,7 @@
     "exclude": ["**/__pycache__", "**/tests"],
     // Nothing is reported in these. Take a file out as soon as its reason is gone.
     "ignore": [
-        "core/net.py",                          // parts of classes that only work in front of http.client's own
-        "tools/analyzer/live/chain.py",         // values handed on with *, which pyright cannot count
-        "tools/analyzer/live/knob.py"           // the same
+        "core/net.py"                           // parts of classes that only work in front of http.client's own
     ],
     "typeCheckingMode": "basic",
     "pythonVersion": "3.15",

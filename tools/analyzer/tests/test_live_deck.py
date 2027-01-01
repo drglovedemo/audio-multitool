@@ -91,6 +91,21 @@ def test_play_from_the_middle_next_and_previous(qtbot, player, songs):
     until(qtbot, lambda: player.current == songs[2].id and player.state == deck.PLAYING)
 
 
+def test_a_song_whose_file_was_replaced_is_listened_to_again(qtbot, player, songs, monkeypatch):
+    stamps, listened, real = {}, [], heard.listen
+    monkeypatch.setattr(deck, 'memory', SimpleNamespace(stamp=lambda path: stamps.get(str(path), (1, 1))))
+    monkeypatch.setattr(heard, 'listen', lambda path, cancel=None: listened.append(str(path)) or real(path, cancel))
+    going(qtbot, player, songs)
+    first = str(songs[0].path)
+    player.play(songs, 0)
+    until(qtbot, lambda: player.state == deck.PLAYING and player.mix is not None)
+    assert listened.count(first) == 1               # the same file: once is enough
+    stamps[first] = (2, 2)
+    player.play(songs, 0)
+    until(qtbot, lambda: player.state == deck.PLAYING and player.mix is not None)
+    assert listened.count(first) == 2
+
+
 def test_pause_seek_and_going_on_while_paused(qtbot, player, songs):
     going(qtbot, player, songs)
     player.toggle()

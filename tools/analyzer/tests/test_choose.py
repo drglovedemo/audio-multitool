@@ -6,12 +6,14 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from tools.analyzer import setlist, setorder
+from tools.analyzer import dsp, setlist, setorder
 from tools.analyzer.live import chain, choose, knobs, plan
 from tools.analyzer.live.form import Form
 from tools.analyzer.live.knobs import How
 from tools.analyzer.logic import Result
 from tools.analyzer.live.voice import STEP_S
+from tools.analyzer.tests import live_sounds as sounds
+from tools.analyzer.tests.conftest import write_wav
 
 
 def sketch(bpm=120.0, bars=64, quiet=(), sung=(), sure=True, first=0.0, marks=(), hits=None):
@@ -124,7 +126,7 @@ def test_a_cut_takes_the_whole_start_along(planner, tmp_path, pickup, earlier, k
     songs = songs_of(planner, tmp_path, (sketch(), result()), (other, result()))
     tries = planner.tries(*songs, How(kind))
     best = next(each for each in tries if each.enter == 0)
-    mix = planner.mix(*songs, best)
+    mix = planner.mix(best)
     assert mix.in_at == pytest.approx(other.begins - plan.CUT_EARLY_S)
     assert mix.out_at == pytest.approx(best.leave * 2.0 - earlier - plan.CUT_EARLY_S) and (mix.seconds < 0.02 or kind == knobs.ECHO)
 
@@ -184,3 +186,118 @@ def test_a_song_is_not_left_before_it_is_back_at_its_own_speed(planner, tmp_path
     first, second = planner.mixes(songs, [How(knobs.LAYERS, 64)] * 2)
     assert first.beats == 64 and first.tempo != 1 and first.pace == 1.0
     assert second is None or second.out_at >= first.back_to
+
+
+# ----- a song that changed is thought about anew (v.9.1.3) -----
+
+@pytest.fixture
+def asked(monkeypatch):
+    """How often transitions were really worked out."""
+    calls, real = [], choose.tries
+
+    def counted(*args, **more):
+        calls.append(args)
+        return real(*args, **more)
+    monkeypatch.setattr(choose, 'tries', counted)
+    return calls
+
+
+def heard_again(planner, song, known, content: bytes | None = None):
+    """The song was listened to again, after its file was replaced by another (``content``)."""
+    if content is not None:
+        song.path.write_bytes(content)
+    planner.ears.add(song.path, chain.memory.stamp(song.path), known)
+
+
+def planned_anew(tmp_path, songs, known, **more):
+    """What a planner says that never knew anything else."""
+    fresh = chain.Planner(chain.Ears(tmp_path / 'fresh.json'))
+    for song, each in zip(songs, known):
+        fresh.ears.add(song.path, chain.memory.stamp(song.path), each)
+    return fresh.mixes(songs, [How()] * (len(songs) - 1), **more)
+
+
+@pytest.mark.parametrize('which', (0, 1))
+@pytest.mark.parametrize('content', (b'quite another song', None), ids=('the file was replaced', 'the same file, heard another way'))
+def test_a_song_that_was_heard_again_gets_new_transitions(planner, tmp_path, which, content):
+    """Same path, same BPM, same key, and yet another song: nothing of the old one may be left, whichever of the two it is."""
+    known = [sketch(marks=((48, 1.0),)), sketch(marks=((8, 1.0),))]
+    songs = songs_of(planner, tmp_path, *[(each, result()) for each in known])
+    before = planner.mixes(songs, [How()])
+    known[which] = sketch(bars=40, first=1.3, quiet=((0, 8), (30, 40)), sung=((10, 20),))
+    heard_again(planner, songs[which], known[which], content)
+    after = planner.mixes(songs, [How()])
+    assert after == planned_anew(tmp_path, songs, known) and after != before
+
+
+def test_a_changed_song_that_was_not_heard_yet_has_no_transitions(planner, tmp_path, asked):
+    songs = songs_of(planner, tmp_path, (sketch(), result()), (sketch(), result()))
+    assert planner.tries(*songs) and len(asked) == 1
+    songs[1].path.write_bytes(b'quite another song')
+    assert planner.tries(*songs) == [] and planner.mixes(songs, [How()]) == [None] and planner.drops(*songs) is None
+    songs[1].path.unlink()
+    assert planner.tries(*songs) == [] and planner.mixes(songs, [How()]) == [None] and len(asked) == 1
+
+
+def test_songs_that_did_not_change_are_thought_about_once(planner, tmp_path, asked):
+    songs = songs_of(planner, tmp_path, *[(sketch(), result())] * 3)
+    hows = [How(), How()]
+    first = planner.mixes(songs, hows)
+    worked_out = len(asked)
+    assert planner.mixes(songs, hows) == first and planner.points(songs, lambda a: [b for b in range(3) if b == a + 1]) and len(asked) == worked_out == 2
+    heard_again(planner, songs[2], sketch(bars=48), b'quite another song')
+    planner.mixes(songs, hows)
+    assert len(asked) == worked_out + 1                                         # only the pair it is in
+    planner.mixes(songs, hows)
+    assert len(asked) == worked_out + 1
+
+
+def test_a_song_that_vanishes_while_its_set_is_planned(planner, tmp_path, monkeypatch):
+    """Its drive was pulled out between two looks at it: the plan goes on with what is known, or without it, and does not break off."""
+    songs = songs_of(planner, tmp_path, (sketch(), result()), (sketch(), result()))
+    real, looks = planner.ears.find, []
+
+    def find(path, bpm):
+        looks.append(path)
+        return real(path, bpm) if len(looks) <= 2 else None
+    monkeypatch.setattr(planner.ears, 'find', find)
+    assert planner.mixes(songs, [How()])[0] is not None
+
+
+def test_a_real_file_that_is_replaced(planner, tmp_path):
+    """The same with sound: both files have the same speed, and the second begins later and is shorter."""
+    def write(path, **more):
+        sound = sounds.SONGS[str(sounds.song(f'replaced-{more["seed"]}', 120, **more))]
+        write_wav(path, sound[:, 0], dsp.RATE)
+    paths = [tmp_path / 'one.wav', tmp_path / 'two.wav']
+    write(paths[0], bars=40, seed=1)
+    write(paths[1], bars=40, seed=2)
+    songs = [setlist.song(path, result()) for path in paths]
+    planner.learn(songs)
+    before = planner.mixes(songs, [How()])
+    write(paths[1], bars=32, lead=3.0, seed=3)
+    assert not planner.knows(songs)
+    planner.learn(songs)
+    after = planner.mixes(songs, [How()])
+    assert before[0] is not None and after[0] is not None
+    assert after == planned_anew(tmp_path, songs, [planner.ears.find(song.path, 120.0) for song in songs]) and after != before
+
+
+# ----- limits -----
+
+def test_a_set_of_more_songs_than_are_kept_is_heard_once(planner, tmp_path, monkeypatch):
+    monkeypatch.setattr(chain, 'MOST_SONGS', 2)
+    songs = songs_of(planner, tmp_path, *[(sketch(), result())] * 4)
+    assert planner.knows(songs)
+    planner.ears.save()
+    again = chain.Ears(tmp_path / 'songs.json')
+    assert [again.find(song.path, 120.0) is not None for song in songs] == [False, False, True, True]
+
+
+def test_forgetting_the_remembered_transitions_changes_no_answer(planner, tmp_path, monkeypatch, asked):
+    songs = songs_of(planner, tmp_path, *[(sketch(bpm), result(bpm)) for bpm in (120, 121, 122, 123)])
+    wanted = planner.points(songs, lambda a: [b for b in range(4) if b != a])
+    monkeypatch.setattr(chain, 'MOST_TRIES', 5)
+    assert planner.points(songs, lambda a: [b for b in range(4) if b != a]) == wanted and len(asked) == 12     # (still remembered)
+    planner._tries.clear()
+    assert planner.points(songs, lambda a: [b for b in range(4) if b != a]) == wanted and len(planner._tries) <= 5
