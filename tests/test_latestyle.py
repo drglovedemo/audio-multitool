@@ -31,11 +31,23 @@ def look(widget) -> QImage:
     return widget.grab().toImage()
 
 
+def where(window, one: QImage, other: QImage) -> str:
+    """What differs: the place and the part that is there."""
+    if one.size() != other.size():
+        return f'{one.size()} {other.size()}'
+    spots = [(x, y) for y in range(one.height()) for x in range(one.width()) if one.pixel(x, y) != other.pixel(x, y)]
+    if not spots:
+        return 'nothing'
+    left, top, right, bottom = min(x for x, _ in spots), min(y for _, y in spots), max(x for x, _ in spots), max(y for _, y in spots)
+    part = window.childAt(*spots[0])
+    return f'{len(spots)} dots in {left},{top} to {right},{bottom}, first at {type(part).__name__} {part.objectName() if part else ""}'
+
+
 def test_a_page_that_waited_looks_as_if_it_had_not(window, monkeypatch):
     pages = range(window.tabs.count())
     for before, skin, mode in (('silver', 'tracker', 'dark'), ('pocket', 'mono', 'light')):
         seen = []
-        for wait in (False, True):
+        for wait in (False, False, True):       # (the very first switch into a skin may leave a dot elsewhere than a later one, also without waiting)
             with monkeypatch.context() as patch:
                 if not wait:
                     patch.setattr(latestyle, 'waiting', lambda app: [])
@@ -51,7 +63,33 @@ def test_a_page_that_waited_looks_as_if_it_had_not(window, monkeypatch):
                 latestyle.finish()
                 assert not latestyle.later().pages
         for page in pages:
-            assert seen[0][page] == seen[1][page], (skin, page)
+            assert seen[1][page] == seen[2][page], (skin, page, where(window, seen[1][page], seen[2][page]), 'twice without waiting:', where(window, seen[0][page], seen[1][page]))
+
+
+def test_every_part_wears_the_new_look_before_one_is_told(qtbot, isolated_settings):
+    """A list measures its columns by its header's letters as soon as it is told (the Mac's columns came out otherwise)."""
+    theme.apply('dark', skin='mono')
+    page, seen = QWidget(), []
+    qtbot.addWidget(page)
+    part = QWidget(page)
+
+    class First(QLabel):
+        def changeEvent(self, event):       # noqa: N802
+            if event.type() == event.Type.StyleChange and labels:
+                seen.append({label.palette().windowText().color().name() for label in labels})
+    labels = []
+    First('first', part)
+    labels += [QLabel(str(n), part) for n in range(latestyle.LEAST)]
+    page.show()
+    part.hide()
+    try:
+        theme.apply('light', skin='mono')
+        seen.clear()
+        latestyle.finish()
+        assert seen and seen[0] == {theme.PALETTE['text']}
+    finally:
+        latestyle.finish()
+        theme.plain()
 
 
 def test_the_rest_follows_by_itself(window, qtbot):
