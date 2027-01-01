@@ -88,6 +88,17 @@ def test_every_button_is_whole_at_960_by_600(qtbot, in_language, window, tool):
     assert cut_off(page) == []
 
 
+def settle(qtbot, page: QWidget):
+    """Wait until nothing on the page changes its size or place any more: a layout may need several turns of the event loop, and on a busy
+    computer a fixed wait can be over after the first."""
+    seen = []
+
+    def still() -> bool:
+        seen.append([part.geometry() for part in page.findChildren(QWidget)])
+        return len(seen) > 3 and seen[-1] == seen[-2] == seen[-3] == seen[-4]
+    qtbot.waitUntil(still, timeout=5000)
+
+
 def too_wide(win) -> str:
     """Which parts set the window's minimum width (for the message when it is more than 960 px)."""
     parts = [f'window {win.width()}×{win.height()}, needs {win.minimumSizeHint().width()}']
@@ -339,7 +350,7 @@ def test_the_players_big_view_fits_small_and_large_windows(qtbot, qapp, monkeypa
         tab._refill()
         tab._show_now_playing(song)
         tab.set_big_view(True)
-        qtbot.wait(50)
+        settle(qtbot, tab)
         assert win.width() == size[0], too_wide(win)
         assert tab.scroll.horizontalScrollBar().maximum() == 0
         assert tab.scroll.verticalScrollBar().maximum() == 0
