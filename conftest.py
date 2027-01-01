@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -115,6 +116,20 @@ def let_go():
     for button in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
         if widgets.QApplication.mouseButtons() & button:
             QTest.mouseRelease(QWindow(), button, Qt.KeyboardModifier.NoModifier, QPoint(0, 0))
+
+
+def remove_when_free(path, seconds=10):
+    """Delete a test file. On Windows, a scanner or indexer can hold a new file for a moment ("in use by another
+    process"), which failed tests now and then. Wait for it to let go; if it never does, still fail."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
 
 
 class FakeRegistry:

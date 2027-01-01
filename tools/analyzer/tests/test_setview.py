@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from conftest import remove_when_free
 from core import motion, skins, theme
 from core.bus import Bus
 from core.jobs import JobManager
@@ -815,7 +816,7 @@ def test_the_set_is_there_after_a_restart(qtbot, view, tab, isolated_settings):
     again = ui.AnalyzerTab(tab.ctx)
     qtbot.addWidget(again)
     assert names(again.set_view) == 'e a b c d' and again.set_view.front.currentWidget() is again.set_view.work
-    again.set_view.set.songs[1].path.unlink()
+    remove_when_free(again.set_view.set.songs[1].path)      # (the page before may still be listening to it)
     again.show()
     again.show_under(ui.SETS)
     qtbot.waitUntil(lambda: again.set_view.set.songs[1].missing, timeout=10000)
