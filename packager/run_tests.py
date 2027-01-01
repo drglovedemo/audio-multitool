@@ -68,6 +68,16 @@ def stopped_early(code: int, output: str) -> bool:
     return code not in (0, 1) or bool(code) and not failed_in(output) or re.search(r'^!{5,} .* !{5,}$', output, re.MULTILINE) is not None
 
 
+def last_words(code: int, output: str, most: int = 6000) -> str:
+    """What says why a part stopped. After a crash that is where Python was (the test's own line is in it), not the end: there only the names of the
+    loaded libraries stand."""
+    at = output.find('Fatal Python error')
+    if at < 0:
+        return f'(code {code})\n{output[-1500:]}'
+    crash = output[at:].split('\nExtension modules:', 1)[0]
+    return f'(code {code}) …{output[max(0, at - 300):at]}{crash[:most]}'
+
+
 def number_in(output: str, what: str) -> int:
     """The number before ``what`` ("passed", "deselected") in pytest's last line."""
     found = re.findall(rf'(\d+) {what}', output)
@@ -243,7 +253,7 @@ def main(argv=None) -> int:
     first, failed = sum(passed_in(text) for _code, text in outputs), [name for _code, text in outputs for name in failed_in(text)]
     skipped = sum((skipped_in(text) for _code, text in outputs), Counter())
     minutes = (time.monotonic() - begun) / 60
-    if broken := [text[-1500:] for code, text in outputs if stopped_early(code, text)]:
+    if broken := [last_words(code, text) for code, text in outputs if stopped_early(code, text)]:
         print('A part of the tests stopped before its end:\n' + '\n---\n'.join(broken))
         return 1
     if failed:
