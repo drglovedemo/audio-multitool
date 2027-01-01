@@ -8,16 +8,13 @@ start by themselves. A chosen album cover is not kept (it can be large); ``cover
 from __future__ import annotations
 
 import dataclasses
-import json
-import os
-import threading
-import time
 from pathlib import Path
+
+from core import smallfile
 
 from . import logic
 
 NAME = 'unfinished-downloads.json'
-TRIES = 5
 
 
 # What an entry holds of a request: what the page asks for (never a folder or a name for the files).
@@ -57,59 +54,8 @@ def request_of(entry) -> logic.Request | logic.Album | None:
         return None
 
 
-def _again(action):
-    """``action()``, tried again for a moment while the file is in use (on Windows, a virus scanner looking at it)."""
-    for tries_left in range(TRIES - 1, -1, -1):
-        try:
-            return action()
-        except PermissionError:
-            if not tries_left:
-                raise
-            time.sleep(0.05)
-
-
-class UnfinishedFile:
-    """The one file. The newest call wins, also over a write that is still on its way."""
+class UnfinishedFile(smallfile.ListFile):
+    """The one file."""
 
     def __init__(self, folder: Path):
-        self.path = Path(folder) / NAME
-        self._lock = threading.Lock()
-        self._newest = 0
-
-    def read(self) -> list[dict]:
-        """The links an earlier session left ([] when there are none). OSError when the file is there and cannot be read
-        just now: nothing may be written over it then."""
-        try:
-            found = json.loads(_again(lambda: self.path.read_text('utf-8')))
-        except (FileNotFoundError, ValueError):
-            return []
-        return [entry for entry in found if request_of(entry) is not None] if isinstance(found, list) else []
-
-    def write(self, entries: list[dict]):
-        self._newest += 1
-        self._write(entries, self._newest)
-
-    def write_later(self, entries: list[dict], failed=lambda error: None):
-        self._newest += 1
-        number = self._newest
-
-        def run():
-            try:
-                self._write(entries, number)
-            except OSError as error:
-                failed(error)
-        threading.Thread(target=run, name='save-settings unfinished downloads', daemon=True).start()
-
-    def _write(self, entries: list[dict], number: int):
-        with self._lock:
-            if number == self._newest:
-                _again(lambda: self._put(entries))
-
-    def _put(self, entries: list[dict]):
-        if not entries:
-            self.path.unlink(missing_ok=True)
-            return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix('.tmp')
-        temp.write_text(json.dumps(entries, ensure_ascii=False), 'utf-8')
-        os.replace(temp, self.path)
+        super().__init__(Path(folder) / NAME, lambda entry: request_of(entry) is not None, 'save-settings unfinished downloads')

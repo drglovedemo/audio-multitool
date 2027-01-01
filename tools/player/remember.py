@@ -11,16 +11,15 @@ import json
 import math
 import os
 import threading
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from core import settings
+from core import settings, smallfile
 
 from .logic import PlayerTrack
 
 VERSION = 1
-TRIES, TRY_AGAIN_S = 4, 0.05        # a file that is busy for a moment (a virus scanner, a backup)
+PATIENCE_S = 0.2                    # a file that is busy for a moment (a virus scanner, a backup)
 
 
 @dataclass
@@ -73,21 +72,7 @@ def write(saved: SavedList) -> None:
                        'finished': saved.finished, 'own': saved.own, 'detour': _places(saved)})
     # song by song, not in one call: that would hold up the sound thread for as long as it takes
     text = head[:-1] + ', "songs": [\n' + ',\n'.join(_line(track) for track in saved.tracks) + '\n]}\n'
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix('.tmp')
-    temp.write_bytes(text.encode('ascii'))
-    _replace(temp, path)
-
-
-def _replace(source: Path, target: Path) -> None:
-    for attempt in range(TRIES):
-        try:
-            os.replace(source, target)
-            return
-        except PermissionError:
-            if attempt == TRIES - 1:
-                raise
-            time.sleep(TRY_AGAIN_S)
+    smallfile.write(path, text.encode('ascii'), patience=PATIENCE_S)
 
 
 def _seconds(value) -> float | None:
@@ -162,7 +147,7 @@ class Keeper:
             try:
                 if self.keep_old:
                     if list_file().is_file():
-                        _replace(list_file(), earlier_file())
+                        smallfile.patiently(lambda: os.replace(list_file(), earlier_file()), PATIENCE_S)
                     self.keep_old = False
                 write(saved)
                 if self.drop_earlier:
