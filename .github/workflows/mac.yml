@@ -45,7 +45,7 @@ jobs:
       # (its jobs start without TMPDIR, which every program on a real Mac has: the app finds its running copy there)
       - name: Run all tests
         if: inputs.what == 'all' || inputs.what == 'tests'
-        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" python packager/run_tests.py --parts 3
+        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" python packager/run_tests.py --parts 3 --recycle-bin
 
       - name: Download and install each program
         if: inputs.what == 'downloads'

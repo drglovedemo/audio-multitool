@@ -4,19 +4,21 @@
     python packager/release.py --macbook    [--target <commit>]
     python packager/release.py <mac-run-id> --untested      only when the owner asks to skip the tests: a run with what=build will do
 
+The tests must have passed on exactly the target's files: on Windows here (packager/run_tests.py leaves a record), on the Mac in the run below.
 The Mac app comes from a green **Mac** run (GetMac: all tests, then the build) or, as the backup, from the draft that
 packager/mac_build.py uploaded from the MacBook. The Windows app is built here, unless it already was from the same files
 (packager/windows_build.py). Both must be made of exactly the target's files (default: ``origin/main``). It zips the Windows folder
 with ``Audio Multitool/`` at the top (what the self-update expects), uses the CHANGELOG entries since the last published version as
-the notes, publishes ``V<version>`` (a normal, stable release) on the target and checks that the self-update finds it. Prints a few
-short lines; stops with a plain message if anything is off. Needs ``gh`` signed in. Not part of the app. The tag may be there
-already, if it is on the target commit.
+the notes, publishes ``V<version>`` (a normal, stable release) on the target and checks that the self-update finds it, with exactly
+the bytes sent from here. Prints a few short lines; stops with a plain message if anything is off. Needs ``gh`` signed in. Not part of
+the app. The tag may be there already, if it is on the target commit.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import plistlib
 import re
 import subprocess
 import sys
@@ -81,14 +83,44 @@ def run_problem(info: dict, untested: bool = False) -> str:
     return ''
 
 
-def macbook_problem(paper: dict, version: str, tree_: str, archive: Path) -> str:
-    """Why the app built on the owner's Mac cannot be released ('' if it can)."""
+def macbook_problem(paper: dict, version: str, tree_: str, archive: Path, untested: bool = False) -> str:
+    """Why the app built on the owner's Mac cannot be released ('' if it can): only one whose tests passed there, unless ``untested``."""
     if paper.get('version') != version:
         return f'The Mac app in the draft is version {paper.get("version")}, not {version}.'
     if paper.get('tree') != tree_:
         return 'The Mac app in the draft was built from different files than the target: build it again on the Mac.'
     if not archive.is_file() or hashlib.sha256(archive.read_bytes()).hexdigest() != paper.get('sha256'):
         return 'The Mac app did not arrive whole: try again.'
+    if not paper.get('tested') and not untested:
+        return 'The Mac app in the draft was built without tests. On the Mac: python packager/mac_build.py'
+    return ''
+
+
+def mac_zip_problem(archive: Path, version: str) -> str:
+    """Why this Mac download is not the version's ('' if it is). Its name says so; this asks the app inside."""
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            if (broken := bundle.testzip()) is not None:
+                return f'The Mac app did not arrive whole ({broken}): try again.'
+            inside = plistlib.loads(bundle.read(f'{TOP}.app/Contents/Info.plist')).get('CFBundleShortVersionString')
+    except (OSError, KeyError, zipfile.BadZipFile, plistlib.InvalidFileException) as error:
+        return f'The Mac download is not a whole app ({error}): try again.'
+    return '' if inside == version else f'The app in the Mac download is version {inside}, not {version}.'
+
+
+def sha256(path: Path) -> str:
+    with open(path, 'rb') as file:
+        return hashlib.file_digest(file, 'sha256').hexdigest()
+
+
+def published_problem(found: dict, version: str, sums: dict[str, str]) -> str:
+    """What is wrong with the release as GitHub now lists it ('' if nothing). ``found``: {system: what the self-update sees};
+    ``sums``: {system: checksum of the file made or checked here}."""
+    if any(release is None or release.version != version for release in found.values()):
+        return f'Published V{version}, but the self-update does not see it for both systems: check the release.'
+    if wrong := [release.file for system, release in found.items() if release.sha256 != sums[system]]:
+        return (f'Published V{version}, but GitHub has other bytes than were sent: {", ".join(wrong)}. Nobody should get that: delete the release '
+                f'(gh release delete V{version}) and run this again.')
     return ''
 
 
@@ -108,14 +140,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('run_id', nargs='?')
     parser.add_argument('--macbook', action='store_true')
-    parser.add_argument('--untested', action='store_true')
+    parser.add_argument('--untested', action='store_true', help='the owner asked to publish without tests')
     parser.add_argument('--target', default='origin/main')
     args = parser.parse_args()
     if bool(args.run_id) == args.macbook:
         parser.error('either a Mac run, or --macbook')
     from core import __version__ as version
     from app.update import releases
-    from packager import windows_build
+    from packager import run_tests, windows_build
     from packager.mac_build import draft_tag
     from packager.recipe import DIST
 
@@ -134,6 +166,9 @@ def main() -> None:
             sys.exit('That Mac app was made from different files than the target. Start one with: gh workflow run Mac --ref main')
     if tree('HEAD') != tree(target) or run('git', 'status', '--porcelain'):
         sys.exit("The files here are not the target's: the Windows app is built from them. Commit, and switch to main.")
+    not_tested = run_tests.untested(version, tree(target), 'win32', (ROOT / '.python-version').read_text('utf-8').strip())
+    if not_tested and not args.untested:
+        sys.exit(not_tested)
     app = DIST / TOP
 
     def windows_problem() -> str:
@@ -156,20 +191,25 @@ def main() -> None:
         if not mac.is_file():
             sys.exit(f'The Mac download has no {mac.name}.')
         if args.macbook and (problem := macbook_problem(json.loads((work / 'mac' / 'mac-build.json').read_text('utf-8')), version,
-                                                   tree(target), mac)):
+                                                   tree(target), mac, args.untested)):
+            sys.exit(problem)
+        if problem := mac_zip_problem(mac, version):
             sys.exit(problem)
         zip_windows(app, windows)
+        sums = {'windows': sha256(windows), 'mac': sha256(mac)}
         (work / 'notes.md').write_bytes(notes(version, published).encode('utf-8'))
         run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
             '--notes-file', str(work / 'notes.md'), str(windows), str(mac), retries=2)
 
     listing = run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=10', retries=4)
     found = {system: releases.newest(listing, '0.0', system) for system in ('windows', 'mac')}
-    if any(r is None or r.version != version for r in found.values()):
-        sys.exit(f'Published V{version}, but the self-update does not see it for both systems: check the release.')
+    if problem := published_problem(found, version, sums):
+        sys.exit(problem)
     if args.macbook:                                  # its app is in the release now
         run('gh', 'release', 'delete', draft_tag(version), '--yes')
     print(f'Released V{version} on {target[:7]} (Windows from this PC, Mac from {'the MacBook' if args.macbook else f'run {args.run_id}'}); the self-update finds it on Windows and Mac.')
+    if args.untested:
+        print(f'Published with --untested. {not_tested or "Windows: all tests had passed on these files."} The Mac app was taken without asking for its tests.')
 
 
 if __name__ == '__main__':

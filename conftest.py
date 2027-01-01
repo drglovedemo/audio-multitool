@@ -56,12 +56,6 @@ def _ogg_fallback():
 _ogg_fallback()
 
 
-if os.name == 'nt' and os.environ.get('GITHUB_ACTIONS'):
-    # GitHub's machines switch crash dumps off for the programs they start; tests.yml prints a dump's stack. No boxes (1).
-    import ctypes
-    ctypes.windll.kernel32.SetErrorMode(0x0001)
-
-
 def pytest_addoption(parser):
     parser.addoption('--online', action='store_true', help='also run tests that use the internet')
 
@@ -93,6 +87,7 @@ def pytest_runtest_teardown(item):
         thread.join(2)
     result = yield
     _delete_closed_windows()
+    let_go()
     return result
 
 
@@ -103,6 +98,23 @@ def _delete_closed_windows():
     if widgets is not None and widgets.QApplication.instance() is not None:
         from PySide6.QtCore import QCoreApplication, QEvent
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def let_go():
+    """After a test's Ctrl+V or double-click Qt takes Ctrl or the mouse button for held until it hears of another, also in the next tests: choosing
+    a row in a list then took it out of the selection instead (tests/test_sendto.py failed after the Library's cover tests), and the time beside
+    the mouse stayed (tests/test_timetip.py after the Player's tests)."""
+    widgets = sys.modules.get('PySide6.QtWidgets')
+    if widgets is None or widgets.QApplication.instance() is None:
+        return
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtGui import QWindow
+    from PySide6.QtTest import QTest
+    if widgets.QApplication.keyboardModifiers() != Qt.KeyboardModifier.NoModifier:
+        QTest.keyRelease(QWindow(), Qt.Key.Key_Control)         # a window nobody ever sees: Qt only has to be told
+    for button in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
+        if widgets.QApplication.mouseButtons() & button:
+            QTest.mouseRelease(QWindow(), button, Qt.KeyboardModifier.NoModifier, QPoint(0, 0))
 
 
 class FakeRegistry:

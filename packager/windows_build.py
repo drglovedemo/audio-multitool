@@ -45,7 +45,8 @@ def problem(paper: dict, version: str, tree: str, folder: Path) -> str:
 
 
 def run(*args) -> None:
-    done = subprocess.run([str(arg) for arg in args], cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    done = subprocess.run([str(arg) for arg in args], cwd=ROOT, stdout=sys.stdout, stderr=sys.stderr,         # (without a window its words get lost)
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if done.returncode:
         sys.exit(f'Failed: {" ".join(map(str, args[:4]))}…')
 

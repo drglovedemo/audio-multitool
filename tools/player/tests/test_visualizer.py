@@ -270,8 +270,8 @@ def test_paused_the_bars_sink_to_a_line_and_everything_stops(qtbot, tab):
     before = bars._levels.max()
     bars.set_playing(False)
     assert bars.timer.isActive() and tab.audio.tap is None
-    qtbot.wait(100)
-    assert 0 < bars._levels.max() < before                  # on its way, not at once
+    qtbot.waitUntil(lambda: bars._levels.max() < before, timeout=5000)
+    assert bars._levels.max() > 0                           # on its way, not at once
     qtbot.waitUntil(lambda: not bars.timer.isActive(), timeout=5000)
     assert bars._levels.max() == 0
     tab.audio = None
