@@ -15,6 +15,7 @@ The numbers of another computer may differ in the last digits, and a song that w
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -114,7 +115,7 @@ def main(args=None) -> int:
     unknown = [part for part in parts if part not in PARTS]
     if unknown:
         parser.error(f'there is no part called {", ".join(unknown)}; there are {", ".join(PARTS)}')
-    if hasattr(sys.stdout, 'reconfigure'):
+    if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding='utf-8')
     _by_itself()
     saved = json.loads(RESULTS.read_text('utf-8')) if RESULTS.exists() else {}

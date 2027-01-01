@@ -410,10 +410,10 @@ def _only_hits(sound: np.ndarray) -> np.ndarray:
     return fft.irfft(fft.rfft(sound, size) * np.interp(hertz, (2000, 2800, 8000, 9500), (0, 1, 1, 0)), size)[:len(sound)]
 
 
-def _beats_heard(made: Song, own: np.ndarray, sound: np.ndarray, when: np.ndarray, at: np.ndarray, seconds: float) -> dict[int, float]:
+def _beats_heard(made: Song, own: np.ndarray, sound: np.ndarray, places: np.ndarray, seconds: float) -> dict[int, float]:
     """{number of the beat in the song: when it is heard (s)}, found by laying the song's own sound at each beat over what came out.
     ``own``: the hits of that sound."""
-    out = _only_hits(sound)
+    out, (when, at) = _only_hits(sound), places
     look, size, found = round(LOOK_MS / 1000 * RATE), round(0.07 * RATE), {}
     lead = round(0.01 * RATE)                       # a little of what is before the beat too
     for number, beat in enumerate(made.beats):
@@ -447,8 +447,8 @@ def playback(pairs=PAIRS) -> tuple[dict, list]:
             if mix is None or not mix.on_beat:
                 said.append(f'{name}: not planned beat on beat')
                 continue
-            sound, places = _transition(*entries, mix)
-            heard_ = [_beats_heard(made, hits[side], sound[:, side], *places[side], mix.seconds) for side, made in enumerate(songs)]
+            sound, places = _transition(entries[0], entries[1], mix)
+            heard_ = [_beats_heard(made, hits[side], sound[:, side], places[side], mix.seconds) for side, made in enumerate(songs)]
             first, second = (np.array(sorted(each.values())) for each in heard_)
             if len(first) < 8 or not len(second):
                 said.append(f'{name}: too few beats to be heard ({len(first)} and {len(second)})')
