@@ -35,12 +35,12 @@ class Circle:
 
 
 def test_what_a_job_leaves_behind_is_freed_on_the_windows_thread(qtbot, started):
-    freed = []
+    freed, kept = [], []
 
     def job():
         for _ in range(3):
             Circle(freed)
-        kept = [[] for _ in range(gc.get_threshold()[0] * 5)]          # Python's own collector would have started here, on this thread
+        kept.extend([] for _ in range(gc.get_threshold()[0] * 5))          # Python's own collector would have started here, on this thread
         assert len(kept) and not freed
     assert not gc.isenabled()
     thread = threading.Thread(target=job)

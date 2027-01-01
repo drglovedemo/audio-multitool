@@ -1,8 +1,8 @@
 """Open-to-first-sound timing. Starts the real app with a timing probe (probe/sitecustomize.py) that
-logs each step; the volume is 0 and settings are temporary. Usage, from the project folder:
+logs each step; the sound goes nowhere (``no_sound``) and settings are temporary. Usage, from the project folder:
     .venv/bin/python perf/open_timing/drive.py 500 out.json      (500 = BATCH_MS for the probe; pass the app's value)
 Prints, for app closed (cold) and app open (warm), milliseconds from the open to each step; first_write = first sound
-handed to the output (about 40 ms more until it is heard). Windows: the same with .venv\\Scripts\\python.exe."""
+handed to the output (a real one needs some 40 ms more until it is heard). Windows: the same with .venv\\Scripts\\python.exe."""
 import shutil
 import tempfile
 import json
@@ -42,8 +42,9 @@ BATCH = sys.argv[1] if __name__ == '__main__' else None
 def env(log, name):
     cfg = S / f'cfg-{name}.json'
     cfg.write_text(json.dumps({'language': 'en', 'player': {'volume': 0, 'eq_on': False}}))
-    e = dict(os.environ, PYTHONPATH=os.pathsep.join([str(HERE / 'probe'), str(ROOT)]), PROBE_LOG=str(log), PROBE_BATCH_MS=BATCH,
-             AUDIO_MULTITOOL_INSTANCE=name, AUDIO_MULTITOOL_CONFIG=str(cfg), AUDIO_MULTITOOL_MOTION='off')
+    e = dict(os.environ, PYTHONPATH=os.pathsep.join([str(HERE / 'probe'), str(ROOT), str(HERE.parent)]), PROBE_LOG=str(log), PROBE_BATCH_MS=BATCH,
+             AUDIO_MULTITOOL_INSTANCE=name, AUDIO_MULTITOOL_CONFIG=str(cfg), AUDIO_MULTITOOL_MOTION='off',
+             AUDIO_MULTITOOL_TRIAL=str(S / f'trial-{name}'))
     return e
 
 def events(log):

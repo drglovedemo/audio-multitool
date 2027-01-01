@@ -22,6 +22,9 @@ A version for reliability: the whole app was gone through, tested harder and put
 - **A mix saved as one file is checked before you get it:** it can be read, is as long as it should be, and every song and chapter is in its place. If not, nothing is saved and the app says why.
   It takes a moment, also for long sets.
 
+**Lighter**
+- **The Windows app is about 55 MB smaller,** and the app sets about 1.5 GB less memory aside on a computer with many processor threads. Closed export and album windows no longer stay in memory.
+
 **Put right**
 - **In very rare cases the app could close by itself, without a message,** on Windows and on the Mac, since the first version. The cause is found and gone.
 - **DJ sets: a song you replaced with another version gets new transitions.** With the same BPM and key the old ones stayed, and did not fit any more.

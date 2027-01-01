@@ -49,6 +49,20 @@ QT_LIBRARIES = ('PySide6', 'PySide6_Essentials', 'PySide6_Addons', 'shiboken6')
 PYTHON_LICENCE_FOLDER = 'licenses/python'
 
 
+# Windows: files that come along because something could use them, and nothing in the app does (57 of 253 MB, v.9.2.0): a drawing engine for OpenGL without a
+# graphics card, Qt's PDF, QML, Quick, on-screen keyboard and its own https (the app's goes through Python's), Qt's words in other languages than Spanish, and
+# an OpenSSL of some other program on this computer that PyInstaller picked up for Qt's https. check.py starts the app without them.
+NEEDLESS_FILES = re.compile(r'''PySide6/(?:opengl32sw\.dll|Qt6(?:OpenGL|Pdf|Qml\w*|Quick\w*|VirtualKeyboard\w*)\.dll
+                                |plugins/(?:imageformats/qpdf\.dll|platforminputcontexts/.*|platforms/qdirect2d\.dll|tls/.*)
+                                |translations/(?!qtbase_es\.qm).*)
+                            |lib(?:crypto|ssl)-3-x64\.dll''', re.IGNORECASE | re.VERBOSE)
+
+
+def needed_files(entries: list, windows: bool = os.name == 'nt') -> list:
+    """PyInstaller's list of files (name inside the app, source, kind) without ``NEEDLESS_FILES``. A Mac app keeps everything: nothing was measured there."""
+    return [entry for entry in entries if not (windows and NEEDLESS_FILES.fullmatch(entry[0].replace('\\', '/')))]
+
+
 class LicenceMissing(RuntimeError):
     """A library's licence text cannot be found: the build must stop rather than ship a download without it."""
 

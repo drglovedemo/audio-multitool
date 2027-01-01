@@ -20,7 +20,7 @@ exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=recipe.NAME, console=F
           icon=str(recipe.MAC_ICON / 'AppIcon.icns' if IS_MAC else recipe.ICONS / 'app.ico'),
           version=None if IS_MAC else str(recipe.BUILD / 'version.txt'),
           argv_emulation=False)   # Mac: Finder's "open these files" events must reach Qt (app/single.py)
-coll = COLLECT(exe, a.binaries, a.datas, name=recipe.NAME, upx=False)
+coll = COLLECT(exe, recipe.needed_files(a.binaries), recipe.needed_files(a.datas), name=recipe.NAME, upx=False)
 if IS_MAC:
     app = BUNDLE(coll, name=f'{recipe.NAME}.app', icon=str(recipe.MAC_ICON / 'AppIcon.icns'),
                  bundle_identifier=recipe.BUNDLE_ID, version=recipe.version(), info_plist=recipe.info_plist())

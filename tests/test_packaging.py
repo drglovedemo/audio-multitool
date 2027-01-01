@@ -375,3 +375,15 @@ def test_what_a_step_of_the_build_says_is_seen(tool):
     done = subprocess.run([sys.executable, '-c', f'from packager.{tool} import run; {call}'], cwd=recipe.ROOT, capture_output=True, text=True,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert done.returncode == 0 and 'the reason' in done.stdout and 'more' in done.stderr
+
+
+def test_the_windows_app_leaves_out_what_nothing_in_it_uses():
+    def left(*names, windows=True):
+        return [entry[0] for entry in recipe.needed_files([(name, 'from', 'BINARY') for name in names], windows)]
+    needless = ('PySide6\\opengl32sw.dll', 'PySide6/Qt6Pdf.dll', 'PySide6/Qt6QmlModels.dll', 'PySide6/Qt6Quick.dll', 'PySide6/plugins/tls/qopensslbackend.dll',
+                'PySide6/plugins/imageformats/qpdf.dll', 'PySide6/translations/qtbase_de.qm', 'libcrypto-3-x64.dll')
+    needed = ('PySide6/Qt6Core.dll', 'PySide6/Qt6Gui.dll', 'PySide6/Qt6Multimedia.dll', 'PySide6/Qt6Network.dll', 'PySide6/Qt6Svg.dll', 'PySide6/avcodec-62.dll',
+              'PySide6/plugins/imageformats/qjpeg.dll', 'PySide6/plugins/platforms/qwindows.dll', 'PySide6/plugins/multimedia/ffmpegmediaplugin.dll',
+              'PySide6/translations/qtbase_es.qm', 'libcrypto-3.dll', 'libssl-3.dll', 'assets/fonts/a.ttf')
+    assert left(*needless) == [] and left(*needed) == list(needed)
+    assert left(*needless, windows=False) == list(needless)

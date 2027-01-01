@@ -189,6 +189,7 @@ class ExportDialog(QDialog):
         """Export, Cancel, Esc or the window's own Close: what it was still finding out about the songs is not needed any more."""
         self._looking.cancel()
         super().done(result)
+        self.deleteLater()                          # (the page is its parent: it would stay, one more with every export)
 
     def _facts_ready(self, facts):
         self.facts = facts

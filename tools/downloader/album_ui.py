@@ -114,7 +114,7 @@ class AlbumDialog(QDialog):
 
         relay = self.relay = _Relay()
         relay.named.connect(self._track_named)
-        relay.progress.connect(lambda done, total: self.status.setText(texts.READING_PROGRESS.format(done=done, total=total)))
+        relay.progress.connect(self._reading)
 
         def work(job):
             job.report(None, texts.READING_JOB.format(count=len(self.urls)))
@@ -124,6 +124,9 @@ class AlbumDialog(QDialog):
         self.job = ctx.jobs.submit(texts.READING_JOB_NAME, 'Download', work, on_done=self._listed)
 
     # ----- reading the links -----
+    def _reading(self, done: int, total: int):
+        self.status.setText(texts.READING_PROGRESS.format(done=done, total=total))
+
     def _listed(self, listings):
         if listings is None:
             if self.job.state != 'Cancelled':
@@ -270,3 +273,4 @@ class AlbumDialog(QDialog):
             if job is not None and job.active:
                 job.cancel()
         super().done(result)
+        self.deleteLater()                          # (the page is its parent: it would stay, one more with every album)
