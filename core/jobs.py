@@ -96,6 +96,8 @@ class Job(QObject):
             self.state = CANCELLED if self.token.cancelled else DONE
             if self.state == DONE:
                 self.progress = 100.0
+            elif self.message == texts.JOB_CANCELLING:      # it ended with what it had, and said nothing itself
+                self.message = texts.CANCELLED
         except Cancelled:
             self.state = CANCELLED
             self.message = texts.CANCELLED

@@ -98,7 +98,7 @@ class Knob(QDial):
             painter.drawArc(ring, round((90 - begin * SWEEP / 2) * 16), round(-(end - begin) * SWEEP / 2 * 16))
         arc(-1, 1, QColor(palette['line_strong']), 2.5)
         if on and self.value():
-            arc(*sorted((0.0, self.turn)), QColor(palette['playing']), 3)
+            arc(*sorted((0.0, self.turn)), QColor(palette['playing']), 3)  # pyright: ignore[reportCallIssue]
         face = ring.adjusted(5.5, 5.5, -5.5, -5.5)
         painter.setPen(QPen(QColor(palette['control_border']), 1))
         painter.setBrush(QColor(palette['key_face']))

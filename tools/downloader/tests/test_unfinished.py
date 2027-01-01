@@ -1,5 +1,6 @@
 """Links that were not finished are remembered, and offered (never started) at the next start (DOWNLOAD-6)."""
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -166,14 +167,14 @@ def test_an_album_without_its_cover_says_so(qtbot, make_tab, monkeypatch):
 
 def test_a_file_that_is_in_use_for_a_moment_is_tried_again(monkeypatch):
     keeper, tries = unfinished.UnfinishedFile(file().parent), []
-    real = unfinished.os.replace
+    real = os.replace
 
     def replace(*args):
         tries.append(1)
         if len(tries) < 3:
             raise PermissionError(13, 'in use')
         real(*args)
-    monkeypatch.setattr(unfinished.os, 'replace', replace)
+    monkeypatch.setattr(os, 'replace', replace)
     keeper.write([unfinished.entry_of(logic.Request(SET))])
     assert [entry['url'] for entry in kept()] == [SET] and len(tries) == 3
 
@@ -182,7 +183,7 @@ def test_a_file_that_is_in_use_for_a_moment_is_tried_again(monkeypatch):
 def in_use(monkeypatch):
     """A virus scanner has the file open while ``in_use.now``: it can be neither read nor replaced nor removed."""
     real = {name: getattr(Path, name) for name in ('read_text', 'unlink')}
-    replace = unfinished.os.replace
+    replace = os.replace
 
     def blocked(name):
         def call(path, *args, **kw):
@@ -200,7 +201,7 @@ def in_use(monkeypatch):
         now = True
     for name in real:
         monkeypatch.setattr(Path, name, blocked(name))
-    monkeypatch.setattr(unfinished.os, 'replace', put)
+    monkeypatch.setattr(os, 'replace', put)
     return state
 
 
