@@ -399,7 +399,7 @@ def set_role(widget: QWidget, role: str | None):
 # output's standard folders opened even before it holds anything asks the guard for it (``guard.folder``).
 
 def _launch(args: list[str]):
-    subprocess.Popen(args)
+    subprocess.Popen(args, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
 def _file_manager(path: Path, select: bool):

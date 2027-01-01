@@ -13,6 +13,8 @@ import time
 import uuid
 from pathlib import Path
 
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)          # no console window on the screen
+
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get('PERF_ROOT') or HERE.parents[1])      # PERF_ROOT: another copy of the code, to compare
 if os.name == 'nt':             # on an invisible desktop, one timing at a time (perf/hidden_desktop.py)
@@ -24,7 +26,7 @@ if os.name == 'nt':             # on an invisible desktop, one timing at a time 
         return hidden_desktop.run(args, env, cwd)
 else:
     def start(args, env, cwd):
-        return subprocess.Popen([str(a) for a in args], env=env, cwd=cwd)
+        return subprocess.Popen([str(a) for a in args], env=env, cwd=cwd, creationflags=NO_WINDOW)
 S = Path(tempfile.gettempdir()) / 'multitool-open-timing'
 S.mkdir(exist_ok=True)
 PY = sys.executable; RUN = str(ROOT / 'run.pyw')

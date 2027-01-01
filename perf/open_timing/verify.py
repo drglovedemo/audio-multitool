@@ -7,7 +7,7 @@ import time
 import uuid
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from drive import env, wait, events, PY, RUN, ROOT, MUSIC  # noqa
+from drive import env, wait, events, PY, RUN, ROOT, MUSIC, NO_WINDOW  # noqa
 import drive
 drive.BATCH = sys.argv[1]
 names = ['3 song.mp3', '12 song.mp3', '1 song.mp3', '5 song.mp3', '2 song.mp3']   # deliberately shuffled
@@ -18,11 +18,11 @@ def scenario(mode, gap_ms):
     procs = []
     server = None
     if mode == 'warm':
-        server = subprocess.Popen([PY, RUN], env=e, cwd=ROOT)
+        server = subprocess.Popen([PY, RUN], env=e, cwd=ROOT, creationflags=NO_WINDOW)
         wait(log, lambda ev: any(x['ev'] == 'window_shown' for x in ev)); time.sleep(3)
     t0 = time.time()
     for n in names:
-        procs.append(subprocess.Popen([PY, RUN, str(MUSIC / n)], env=e, cwd=ROOT))
+        procs.append(subprocess.Popen([PY, RUN, str(MUSIC / n)], env=e, cwd=ROOT, creationflags=NO_WINDOW))
         time.sleep(gap_ms / 1000)
     try:
         wait(log, lambda ev: [x for x in ev if x['ev'] == 'queue'] and len([x for x in ev if x['ev'] == 'queue'][-1]['order']) == 5, 40)

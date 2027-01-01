@@ -51,7 +51,8 @@ def run(*args) -> None:
 
 
 def git(*args) -> str:
-    return subprocess.run(['git', *args], cwd=ROOT, check=True, capture_output=True, text=True, encoding='utf-8').stdout.strip()
+    return subprocess.run(['git', *args], cwd=ROOT, check=True, capture_output=True, text=True, encoding='utf-8',
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout.strip()
 
 
 def main(argv=None) -> int:
