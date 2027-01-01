@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)          # no console window on the screen, whoever starts this
 FIRST = 'tests/test_sendto.py'          # fails after the Library's cover tests in one program: it goes before them
 
 
@@ -68,7 +69,8 @@ def main() -> int:
         running = []
         for number, part in enumerate(parts):
             log = open(Path(folder) / f'{number}.txt', 'w+', encoding='utf-8', errors='replace')
-            running.append((log, subprocess.Popen(command(part), cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT)))
+            running.append((log, subprocess.Popen(command(part), cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT,
+                                                   creationflags=NO_WINDOW)))
         outputs = []
         for log, program in running:
             code = program.wait()
@@ -83,7 +85,7 @@ def main() -> int:
         return 1
     if failed:
         again = subprocess.run(command(failed), cwd=ROOT, env=environment, capture_output=True, text=True, encoding='utf-8',
-                               errors='replace')
+                               errors='replace', creationflags=NO_WINDOW)
         if again.returncode:
             print(again.stdout[-4000:])
             print(f'{passed} tests passed, but these failed, also on their own:\n  ' + '\n  '.join(failed_in(again.stdout) or failed))

@@ -37,7 +37,7 @@ def make_icon() -> Path:
 
 def run(args: list[str]) -> None:
     print('>', ' '.join(args), flush=True)
-    subprocess.run(args, check=True, cwd=recipe.ROOT)
+    subprocess.run(args, check=True, cwd=recipe.ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
 def main() -> int:

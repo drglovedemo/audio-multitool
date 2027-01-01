@@ -45,13 +45,14 @@ def start_new_copy(*args: str):
 
 
 def on_its_own(args, **options):
-    """Start a program that goes on after this one ends."""
+    """Start a program that goes on after this one ends. Never with DETACHED_PROCESS: a console program (the project's python.exe, in a test) then
+    opens a console window of its own on the screen; with CREATE_NO_WINDOW its console is never shown. The app itself has none."""
     import os
     import subprocess
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True) | options
     if os.name != 'nt':
         return subprocess.Popen(args, start_new_session=True, **options)
-    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     try:                    # leave a job the app may run in (some launchers end their job's programs when they close)
         return subprocess.Popen(args, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
     except OSError:

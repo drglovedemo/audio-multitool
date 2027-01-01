@@ -96,7 +96,7 @@ def test_git_does_not_leave_the_mac_icon_out():
     import subprocess
     from packager import mac_icon
     for name in ('Assets.car', 'AppIcon.icns', 'AppIcon.icon/icon.json'):
-        ignored = subprocess.run(['git', 'check-ignore', '-q', str(mac_icon.FOLDER / name)], cwd=mac_icon.FOLDER)
+        ignored = subprocess.run(['git', 'check-ignore', '-q', str(mac_icon.FOLDER / name)], cwd=mac_icon.FOLDER, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         assert ignored.returncode == 1, name
 
 
