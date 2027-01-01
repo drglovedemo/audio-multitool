@@ -70,7 +70,7 @@ OUTPUT_FOLDER = 'Carpeta de salida'
 OUTPUT_FOLDER_TIP = 'Abre la carpeta de la descarga más reciente.'
 ALBUMS_FOLDER = 'Carpeta de álbumes'
 ALBUMS_FOLDER_TIP = 'Abre la carpeta “Albums”.'
-SEND_TO_LIBRARY_TIP = 'Abre los archivos seleccionados, o todos, en Biblioteca y etiquetas.'
+SEND_TO_LIBRARY_TIP = 'Abre los archivos seleccionados, o todos, en Biblioteca.'
 SEND_SELECTED = 'Enviar selección a Biblioteca{count}'
 SEND_ALL = 'Enviar todo a Biblioteca{count}'
 SEND_TO_LIBRARY = 'Enviar a Biblioteca'
@@ -156,7 +156,7 @@ LEFT_OVER_FORGET_TIP = 'Descarta estos enlaces. Las canciones que se guardaron s
 LEFT_OVER_FORGET_TITLE = 'Olvidar los enlaces sin terminar'
 LEFT_OVER_FORGET_CONFIRM = Plural('¿Olvidar {count} enlace sin terminar? Las canciones que se guardaron se quedan.',
                                   '¿Olvidar {count} enlaces sin terminar? Las canciones que se guardaron se quedan.')
-LEFT_OVER_COVER = 'La portada que elegiste para el álbum no se conservó: agrégala en Biblioteca y etiquetas.'
+LEFT_OVER_COVER = 'La portada que elegiste para el álbum no se conservó: agrégala en Biblioteca.'
 AGAIN_CONTINUE_LEFT_MSG = 'Siguiendo con los enlaces sin terminar…'
 LINKS_NOT_READ = 'Descargas: el archivo de los enlaces sin terminar está en uso, así que se leerá de nuevo en un momento: {reason}'
 LINKS_NOT_KEPT = 'Descargas: no se pudieron escribir los enlaces sin terminar en su archivo: {reason}'

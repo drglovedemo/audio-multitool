@@ -2,7 +2,7 @@
 docs/translation.md section 5)."""
 from core.language import Plural
 
-TOOL_NAME = 'Biblioteca y etiquetas'
+TOOL_NAME = 'Biblioteca'
 
 # ----- the sidebar tooltip -----
 DESCRIPTION = ('Edita etiquetas y portadas (se guardan como copias), numera y reordena canciones, '
@@ -352,16 +352,16 @@ SAVE_AND_SEND = 'Guardar cambios y enviar'
 SEND_SAVED = 'Enviar archivos guardados'
 EDITS_NOT_SENT = Plural('No incluye {count} cambio sin guardar.', 'No incluye {count} cambios sin guardar.')
 UNSAVED_CHANGES_TITLE = 'Cambios sin guardar'
-CLOSE_CONFIRM = Plural('{count} canción de Biblioteca y etiquetas tiene cambios sin guardar. ¿Guardarlos antes de '
+CLOSE_CONFIRM = Plural('{count} canción de Biblioteca tiene cambios sin guardar. ¿Guardarlos antes de '
                        'cerrar?\n\nAl guardar se crea una copia etiquetada en la carpeta Tagged; tu archivo se queda como '
                        'está.',
-                       '{count} canciones de Biblioteca y etiquetas tienen cambios sin guardar. ¿Guardarlos antes de '
+                       '{count} canciones de Biblioteca tienen cambios sin guardar. ¿Guardarlos antes de '
                        'cerrar?\n\nAl guardar se crean copias etiquetadas en la carpeta Tagged; tus archivos se quedan '
                        'como están.')
 _CLOSE_ORIGINALS = (' cambios sin guardar. ¿Guardarlos antes de cerrar?\n\nAl guardar se escriben en tus propios archivos, no en '
                     'copias. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac).')
-CLOSE_CONFIRM_ORIGINALS = Plural('{count} canción de Biblioteca y etiquetas tiene' + _CLOSE_ORIGINALS,
-                                 '{count} canciones de Biblioteca y etiquetas tienen' + _CLOSE_ORIGINALS)
+CLOSE_CONFIRM_ORIGINALS = Plural('{count} canción de Biblioteca tiene' + _CLOSE_ORIGINALS,
+                                 '{count} canciones de Biblioteca tienen' + _CLOSE_ORIGINALS)
 CLOSE_ANYWAY = 'Cerrar sin guardar'
 LEFT_BEHIND = Plural('{count} canción tenía cambios sin guardar cuando la app se cerró de forma inesperada.',
                      '{count} canciones tenían cambios sin guardar cuando la app se cerró de forma inesperada.')
@@ -529,8 +529,8 @@ NOT_ID3V23 = '{name}: las etiquetas no se escribieron como ID3v2.3.'
 NAME_THE_FOLDER = 'Ponle un nombre a la carpeta de la exportación.'
 
 # ----- the guided tour (tour.py); names in braces are the buttons' own words -----
-TOUR_TITLE = 'Biblioteca y etiquetas'
+TOUR_TITLE = 'Biblioteca'
 TOUR_TEXT = 'Corrige títulos, artistas, portadas y números de pista. Agrega canciones y haz clic en una para editarla.'
 
 # ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
-EXPLORER, EXPLORER_ALONE = 'Biblioteca y etiquetas', 'Editar etiquetas con Audio Multitool'
+EXPLORER, EXPLORER_ALONE = 'Biblioteca', 'Editar etiquetas con Audio Multitool'

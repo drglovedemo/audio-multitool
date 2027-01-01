@@ -2,7 +2,7 @@
 docs/translation.md section 5)."""
 from core.language import Plural
 
-TOOL_NAME = 'BPM y tonalidad'
+TOOL_NAME = 'BPM y tono'
 
 # ----- the sidebar tooltip -----
 DESCRIPTION = ('Encuentra el tempo (BPM) y la tonalidad de las canciones, con códigos Camelot para mezclar como DJ. '
@@ -21,7 +21,7 @@ RANGE_TIP = 'Un rango divide o duplica cada BPM para que quepa, como en los prog
 
 # ----- the list -----
 COLUMNS = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas')
-LIST_NAME = 'Resultados de BPM y tonalidad'
+LIST_NAME = 'Resultados de BPM y tono'
 CAMELOT_TIP = 'Mismo código, a un paso (8A–9A) o mismo número (8A–8B): se mezclan bien.'
 EMPTY_HINT = 'Agrega canciones, o suéltalas aquí.'
 STATUS_WAITING = 'En espera'
@@ -229,7 +229,7 @@ SAVED_GONE = 'Ya no se encuentran las canciones de “{name}”.'
 SET_NOT_KEPT = 'No se pudo recordar el set para el próximo inicio: {reason}'
 
 SET_ADD, SET_ADD_TIP = 'Agregar canciones', 'Cada una va a donde mejor queda.'
-SET_ADD_LIST, SET_ADD_FILES, SET_ADD_FOLDER = 'De BPM y tonalidad…', 'Archivos…', 'Carpeta…'
+SET_ADD_LIST, SET_ADD_FILES, SET_ADD_FOLDER = 'De BPM y tono…', 'Archivos…', 'Carpeta…'
 SET_PICK_MORE = 'Selecciona canciones, presiona “Hacer un set de DJ…” y elige “Agregar al set de DJ”.'
 SET_LISTENING = 'Escuchando las canciones: {done} de {total}'
 SET_FROM_FILES = 'Leyendo y analizando las canciones…'
@@ -247,7 +247,7 @@ EMPTY_TITLE = 'Haz tu primer set de DJ'
 EMPTY_TITLE_AGAIN = 'Set de DJ nuevo'
 EMPTY_CHOOSE = 'Elegir canciones'
 EMPTY_STEPS = ('1. Elige canciones', '2. Revisa el orden', '3. Guárdalo')
-EMPTY_STEPS_MORE = ('De BPM y tonalidad, o directo de tus carpetas.', 'La app las ordena. Ves qué cambios quedan bien.',
+EMPTY_STEPS_MORE = ('De BPM y tono, o directo de tus carpetas.', 'La app las ordena. Ves qué cambios quedan bien.',
                     'Una carpeta con canciones numeradas para tu USB o programa de DJ.')
 
 SHAPE_NAME = 'Orden'
@@ -357,7 +357,7 @@ NOT_REMEMBERED = 'Los resultados se muestran, pero no se pudieron recordar para 
 ANALYZED_FAILED = ' No se pudieron leer: {count}; mira Notas.'
 
 # ----- the Details window and the results -----
-DETAILS_TITLE = 'Detalles de BPM y tonalidad'
+DETAILS_TITLE = 'Detalles de BPM y tono'
 DETAILS_SUMMARY = '{name}: {state}'
 DETAILS_FAILED = 'no se pudo analizar'
 DETAILS_DONE = 'analizada'
@@ -367,7 +367,7 @@ COPIED = Plural('Se copió {count} resultado', 'Se copiaron {count} resultados')
 COPIED_LEFT = ' (quedaron fuera {left} sin resultado)'
 COPIED_SHOWN = ' (solo las canciones que se muestran)'
 COPIED_END = '. Pégalos en una hoja de cálculo o un documento.'
-JOB_SAVE = 'Guardar la lista de BPM y tonalidad'
+JOB_SAVE = 'Guardar la lista de BPM y tono'
 SAVED = Plural('Se guardó {count} resultado en “{name}” dentro de {folder}.',
                'Se guardaron {count} resultados en “{name}” dentro de {folder}.')
 JOB_PLAYLIST = 'Guardar las canciones como lista'
@@ -464,19 +464,19 @@ NOTE_PARTIAL = 'Solo se analizaron los primeros {minutes} minutos'
 RESULT_DONE = 'Listo'
 
 # ----- problems with a file -----
-NUMPY_MISSING = ('BPM y tonalidad necesita el paquete numpy, que no está instalado. Abre una terminal en la carpeta '
+NUMPY_MISSING = ('BPM y tono necesita el paquete numpy, que no está instalado. Abre una terminal en la carpeta '
                  'de la app y ejecuta:  python -m pip install -r requirements-lock.txt')
 NOT_FOUND = 'No encontrado: {path}'
 NO_AUDIO = 'Este archivo no tiene audio.'
 FFMPEG_CANT_READ = 'FFmpeg no pudo leer este archivo. {detail}'
-TOO_SHORT = 'Muy corto: BPM y tonalidad necesita al menos {seconds:.0f} segundos de audio.'
+TOO_SHORT = 'Muy corto: BPM y tono necesita al menos {seconds:.0f} segundos de audio.'
 SILENT = 'Este archivo está en silencio.'
 
 # ----- the guided tour (tour.py); names in braces are the buttons' own words -----
 TOUR_NAME = 'Cómo funcionan los sets'
 TOUR_TIP = 'Un recorrido corto con canciones de ejemplo.'
 TOUR_EXAMPLE = 'Canciones de ejemplo'
-TOUR_TITLE = 'BPM y tonalidad'
+TOUR_TITLE = 'BPM y tono'
 TOUR_TEXT = ('Encuentra la velocidad y la tonalidad de cada canción, y las pone en un buen orden para un set de DJ. Empieza con '
              '“{add}”.')
 
@@ -525,4 +525,4 @@ TOUR_TAGS_TEXT = ('En la lista de canciones, esto escribe el BPM y la tonalidad 
                   'los originales.')
 
 # ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
-EXPLORER, EXPLORER_ALONE = 'BPM y tonalidad', 'BPM y tonalidad con Audio Multitool'
+EXPLORER, EXPLORER_ALONE = 'BPM y tono', 'BPM y tono con Audio Multitool'

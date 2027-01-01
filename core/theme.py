@@ -359,7 +359,7 @@ QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
 QFrame#Sidebar {{ background: {p['nav_ground']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: {r}px;
     color: {p['nav_text']}; padding: 6px 1px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
-    /* little room on the right: "Biblioteca y etiquetas" in the open page's bolder letters just fits */
+    /* little room on the right: a long name in the open page's bolder letters just fits */
 QPushButton[nav="true"]:hover {{ background: {p['nav_hover']}; }}
 QPushButton[nav="true"][under="true"] {{ font-size: 9pt; padding-top: 4px; padding-bottom: 4px; }}      /* DJ sets, under BPM & Key */
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['nav_text']};

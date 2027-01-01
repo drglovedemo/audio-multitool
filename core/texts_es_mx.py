@@ -134,7 +134,7 @@ INTAKE_MORE = '\n…y {count} más'
 
 # ----- core.sendto -----
 SEND_TO = 'Enviar a'
-SEND_TARGETS = {'analyzer': 'BPM y tonalidad', 'converter': 'Convertir', 'library': 'Biblioteca y etiquetas'}
+SEND_TARGETS = {'analyzer': 'BPM y tono', 'converter': 'Convertir', 'library': 'Biblioteca'}
 SEND_SENT = Plural('Se envió {count} archivo a {tool}.', 'Se enviaron {count} archivos a {tool}.')
 SEND_NOTHING = 'No hay nada que enviar.'
 
