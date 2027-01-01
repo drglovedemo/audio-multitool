@@ -26,6 +26,7 @@ from app.update import prepare, releases, runner, swap, texts, where
 from core import __version__, shown_version, system
 from core.errors import Cancelled
 from core.proc import CancelToken
+from tests.windowless import PYTHON
 
 ROOT = Path(__file__).resolve().parent.parent
 NEWER, OLDER = '99.5', '0.5'            # always newer / older than the app's own version
@@ -465,7 +466,7 @@ def run_helper(tmp_path, *, crash=False, old_lives_s=1.0, close_s=30, hold=None)
     old = subprocess.Popen([sys.executable, '-c', f'import time; time.sleep({old_lives_s})'],
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     plan = swap.Plan(pid=old.pid, install=install, new=new, work=work, old_version='1.0', new_version='2.0',
-                     start=(sys.executable, str(install / 'fake_app.py'), str(log), str(ROOT)))
+                     start=(PYTHON, str(install / 'fake_app.py'), str(log), str(ROOT)))
     held = open(hold(install), 'rb') if hold else None
     try:
         helper = swap.start_helper(plan, dict(os.environ), close_s=close_s, move_s=3, start_s=30)
