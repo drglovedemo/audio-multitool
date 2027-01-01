@@ -24,6 +24,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Resizing the cover and the song list is smooth.** Both jumped to another size when the mouse went, for example, right and up at once. On a Mac a list
   that is scrolled half-way into a row stays there.
 - **Compact and Roomy are gone from Settings and from the setup.** The corner at the top left of the list does it, to any size.
+- **The Mac's icon is Monochrome now:** white and grey on black, as on Windows.
 - **The highlight in the side menu no longer jumps from button to button.** It fades in softly everywhere, as it did for Settings.
 
 ## v.9.1.0 — 31 December 2026
