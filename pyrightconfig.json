@@ -8,8 +8,7 @@
     "ignore": [
         "core/net.py",                          // parts of classes that only work in front of http.client's own
         "tools/analyzer/live/chain.py",         // values handed on with *, which pyright cannot count
-        "tools/analyzer/live/knob.py",          // the same
-        "perf/bench.py"                         // a real mistake, line 172: eq.py is in core/sound since v.8.44.0. Put it right, then take this out
+        "tools/analyzer/live/knob.py"           // the same
     ],
     "typeCheckingMode": "basic",
     "pythonVersion": "3.15",
