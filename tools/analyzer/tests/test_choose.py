@@ -281,3 +281,23 @@ def test_a_real_file_that_is_replaced(planner, tmp_path):
     after = planner.mixes(songs, [How()])
     assert before[0] is not None and after[0] is not None
     assert after == planned_anew(tmp_path, songs, [planner.ears.find(song.path, 120.0) for song in songs]) and after != before
+
+
+# ----- limits -----
+
+def test_a_set_of_more_songs_than_are_kept_is_heard_once(planner, tmp_path, monkeypatch):
+    monkeypatch.setattr(chain, 'MOST_SONGS', 2)
+    songs = songs_of(planner, tmp_path, *[(sketch(), result())] * 4)
+    assert planner.knows(songs)
+    planner.ears.save()
+    again = chain.Ears(tmp_path / 'songs.json')
+    assert [again.find(song.path, 120.0) is not None for song in songs] == [False, False, True, True]
+
+
+def test_forgetting_the_remembered_transitions_changes_no_answer(planner, tmp_path, monkeypatch, asked):
+    songs = songs_of(planner, tmp_path, *[(sketch(bpm), result(bpm)) for bpm in (120, 121, 122, 123)])
+    wanted = planner.points(songs, lambda a: [b for b in range(4) if b != a])
+    monkeypatch.setattr(chain, 'MOST_TRIES', 5)
+    assert planner.points(songs, lambda a: [b for b in range(4) if b != a]) == wanted and len(asked) == 12     # (still remembered)
+    planner._tries.clear()
+    assert planner.points(songs, lambda a: [b for b in range(4) if b != a]) == wanted and len(planner._tries) <= 5
