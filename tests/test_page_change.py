@@ -120,7 +120,7 @@ def test_a_page_seen_for_the_first_time_has_its_places_when_it_arrives(window):
 
 def test_the_marker_starts_with_the_page(window):
     window.show_tool('analyzer')
-    assert moving(window) is not None and motion.running(window.tabs.marker, 'slide') is not None
+    assert moving(window) is not None and motion.running(window.tabs.marker, 'fade') is not None
 
 
 def test_with_animations_off_the_page_is_there_at_once(window, monkeypatch):

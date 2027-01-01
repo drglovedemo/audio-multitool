@@ -354,7 +354,7 @@ QLabel[role="ok"] {{ color: {p['ok']}; }}
 QLabel[role="warning"] {{ color: {p['warning']}; }}
 QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
 
-/* sidebar: the faceplate; the open page is a raised panel with an outline (QFrame#NavMarker slides behind the
+/* sidebar: the faceplate; the open page is a raised panel with an outline (QFrame#NavMarker fades in behind the
    buttons) */
 QFrame#Sidebar {{ background: {p['nav_ground']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: {r}px;

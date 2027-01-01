@@ -20,6 +20,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Drop only lands on bass.** The next song's bass has to hit on that very beat and go on, best where it comes in after a calm part. Where a song has no such place, Drop
   cannot be chosen, and the card says why. It may take 32 beats now, so a whole intro can lead up to it, and the drum it lands on is no longer clipped.
 - Your songs are listened to once more for this, in the background.
+- **The highlight in the side menu no longer jumps from button to button.** It fades in softly everywhere, as it did for Settings.
 
 ## v.9.1.0 — 31 December 2026
 
