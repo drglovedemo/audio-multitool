@@ -9,8 +9,8 @@ The Mac app comes from a green **Mac** run (GetMac: all tests, then the build) o
 packager/mac_build.py uploaded from the MacBook. The Windows app is built here, unless it already was from the same files
 (packager/windows_build.py). Both must be made of exactly the target's files (default: ``origin/main``). It zips the Windows folder
 with ``Audio Multitool/`` at the top (what the self-update expects), uses the CHANGELOG entries since the last published version as
-the notes, publishes ``V<version>`` (a normal, stable release) on the target and checks that the self-update finds it, with exactly
-the bytes sent from here. Prints a few short lines; stops with a plain message if anything is off. Needs ``gh`` signed in. Not part of
+the notes, and uploads both as a draft that only the owner sees. When GitHub has exactly the bytes sent from here, it publishes ``V<version>``
+(a normal, stable release) on the target and checks that the self-update finds it. Prints a few short lines; stops with a plain message if anything is off. Needs ``gh`` signed in. Not part of
 the app. The tag may be there already, if it is on the target commit.
 """
 from __future__ import annotations
@@ -117,11 +117,19 @@ def published_problem(found: dict, version: str, sums: dict[str, str]) -> str:
     """What is wrong with the release as GitHub now lists it ('' if nothing). ``found``: {system: what the self-update sees};
     ``sums``: {system: checksum of the file made or checked here}."""
     if any(release is None or release.version != version for release in found.values()):
-        return f'Published V{version}, but the self-update does not see it for both systems: check the release.'
+        return 'the self-update would not see it for both systems'
     if wrong := [release.file for system, release in found.items() if release.sha256 != sums[system]]:
-        return (f'Published V{version}, but GitHub has other bytes than were sent: {", ".join(wrong)}. Nobody should get that: delete the release '
-                f'(gh release delete V{version}) and run this again.')
+        return f'GitHub has other bytes than were sent: {", ".join(wrong)}'
     return ''
+
+
+def at_github(version: str, draft: bool = False) -> dict:
+    """{system: what the self-update sees of this version}. ``draft``: as if it were published already (the self-update passes over drafts)."""
+    from app.update import releases
+    listing = json.loads(run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=20', retries=4))
+    if draft:
+        listing = [release | {'draft': False} for release in listing if release.get('draft') and release.get('tag_name') == f'V{version}']
+    return {system: releases.newest(json.dumps(listing), '0.0', system) for system in ('windows', 'mac')}
 
 
 def zip_windows(folder: Path, out: Path) -> None:
@@ -146,7 +154,6 @@ def main() -> None:
     if bool(args.run_id) == args.macbook:
         parser.error('either a Mac run, or --macbook')
     from core import __version__ as version
-    from app.update import releases
     from packager import run_tests, windows_build
     from packager.mac_build import draft_tag
     from packager.recipe import DIST
@@ -154,8 +161,8 @@ def main() -> None:
     run('git', 'fetch', '-q', 'origin', retries=4)
     target = run('git', 'rev-parse', args.target)
     tagged = run('git', 'rev-list', '-n', '1', f'V{version}') if run('git', 'tag', '-l', f'V{version}') else ''
-    listed = json.loads(run('gh', 'release', 'list', '--limit', '1000', '--json', 'tagName', retries=4))
-    published = {release['tagName'].lstrip('vV') for release in listed}
+    listed = json.loads(run('gh', 'release', 'list', '--limit', '1000', '--json', 'tagName,isDraft', retries=4))
+    published = {release['tagName'].lstrip('vV') for release in listed if not release['isDraft']}
     if problem := refusal(version, tagged, target, published):
         sys.exit(problem)
     if args.run_id:
@@ -198,13 +205,25 @@ def main() -> None:
         zip_windows(app, windows)
         sums = {'windows': sha256(windows), 'mac': sha256(mac)}
         (work / 'notes.md').write_bytes(notes(version, published).encode('utf-8'))
-        run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
-            '--notes-file', str(work / 'notes.md'), str(windows), str(mac), retries=2)
+        if any(release['isDraft'] and release['tagName'] == f'V{version}' for release in listed):       # left by a try that was interrupted
+            run('gh', 'release', 'delete', f'V{version}', '--yes')
+        run('gh', 'release', 'create', f'V{version}', '--draft', '--target', target, '--title', f'Audio Multitool v.{version}',
+            '--notes-file', str(work / 'notes.md'), str(windows), str(mac))
 
-    listing = run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=10', retries=4)
-    found = {system: releases.newest(listing, '0.0', system) for system in ('windows', 'mac')}
-    if problem := published_problem(found, version, sums):
-        sys.exit(problem)
+    for wait in (0, 3, 10, 30):                       # (GitHub may need a moment for the checksum of what it got)
+        time.sleep(wait)
+        if not (problem := published_problem(at_github(version, draft=True), version, sums)):
+            break
+    else:
+        run('gh', 'release', 'delete', f'V{version}', '--yes')
+        sys.exit(f'Nothing was published, and the draft is gone again: {problem}. Run this again.')
+    run('gh', 'release', 'edit', f'V{version}', '--draft=false', '--latest', retries=3)
+    for wait in (0, 3, 10, 30):
+        time.sleep(wait)
+        if not (problem := published_problem(at_github(version), version, sums)):
+            break
+    else:
+        sys.exit(f'Published V{version}, but {problem}: look at the release now (gh release view V{version}).')
     if args.macbook:                                  # its app is in the release now
         run('gh', 'release', 'delete', draft_tag(version), '--yes')
     print(f'Released V{version} on {target[:7]} (Windows from this PC, Mac from {'the MacBook' if args.macbook else f'run {args.run_id}'}); the self-update finds it on Windows and Mac.')

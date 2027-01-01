@@ -48,7 +48,7 @@ def test_the_notes_end_at_the_last_published_version():
 def shop(tmp_path, monkeypatch):
     """Everything in order for a release of this version: ``state`` says what git, GitHub and the records answer, ``state.asked`` what was asked."""
     from app.update import releases
-    state = SimpleNamespace(asked=[], untested='', steps={'Run all tests': 'success', 'Build and check': 'success'}, inside=__version__, damaged=False, sent={})
+    state = SimpleNamespace(asked=[], untested='', steps={'Run all tests': 'success', 'Build and check': 'success'}, inside=__version__, damaged=False, sent={}, draft=None, listed=[])
     app = tmp_path / 'dist' / release.TOP
     app.mkdir(parents=True)
     (app / f'{release.TOP}.exe').write_bytes(b'program')
@@ -57,7 +57,7 @@ def shop(tmp_path, monkeypatch):
         state.asked.append(args)
         match args:
             case ('git', 'rev-parse', *_): return 'abc1234'
-            case ('gh', 'release', 'list', *_): return '[]'
+            case ('gh', 'release', 'list', *_): return json.dumps(state.listed)
             case ('gh', 'run', 'view', *_):
                 return json.dumps({'workflowName': 'Mac', 'conclusion': 'success', 'headSha': 'abc1234',
                                    'jobs': [{'steps': [{'name': name, 'conclusion': end} for name, end in state.steps.items()]}]})
@@ -67,13 +67,17 @@ def shop(tmp_path, monkeypatch):
                 with zipfile.ZipFile(folder / releases.asset_name(__version__, 'mac'), 'w') as bundle:
                     bundle.writestr(f'{release.TOP}.app/Contents/Info.plist', plistlib.dumps({'CFBundleShortVersionString': state.inside}))
             case ('gh', 'release', 'create', *_):
+                state.draft = '--draft' in args
                 state.sent = {Path(arg).name: Path(arg).read_bytes() for arg in args if arg.endswith('.zip')}
             case ('gh', 'api', *_):
-                return json.dumps([{'tag_name': f'V{__version__}', 'assets': [
+                return json.dumps([{'tag_name': f'V{__version__}', 'draft': state.draft, 'assets': [
                     {'name': name, 'digest': 'sha256:' + hashlib.sha256(data + b'!' * (state.damaged and 'mac' in name)).hexdigest()}
                     for name, data in state.sent.items()]}])
+            case ('gh', 'release', 'edit', _, '--draft=false', *_): state.draft = False
+            case ('gh', 'release', 'delete', *_): state.sent = {}
         return ''
     monkeypatch.setattr(release, 'run', run)
+    monkeypatch.setattr(release.time, 'sleep', lambda _seconds: None)
     monkeypatch.setattr(release, 'notes', lambda *_args: 'New.\n')
     monkeypatch.setattr(recipe, 'DIST', tmp_path / 'dist')
     monkeypatch.setattr(windows_build, 'problem', lambda *_args: '')
@@ -83,7 +87,7 @@ def shop(tmp_path, monkeypatch):
 
 
 def published(state) -> bool:
-    return any(args[:3] == ('gh', 'release', 'create') for args in state.asked)
+    return state.draft is False and bool(state.sent)
 
 
 def test_a_release_with_everything_in_order_goes_out(shop, capsys):
@@ -110,9 +114,31 @@ def test_a_mac_app_of_another_version_does_not_go_out(shop):
     assert not published(shop)
 
 
-def test_other_bytes_at_github_than_were_sent_are_told(shop):
+def test_other_bytes_at_github_than_were_sent_are_never_public(shop):
     shop.damaged = True
-    with pytest.raises(SystemExit, match=r'other bytes than were sent: Audio-Multitool-\S+-mac\.zip\. .*delete the release'):
+    with pytest.raises(SystemExit, match=r'Nothing was published.*other bytes than were sent: Audio-Multitool-\S+-mac\.zip'):
+        release.main()
+    assert not published(shop) and not any(args[:3] == ('gh', 'release', 'edit') for args in shop.asked) and not shop.sent      # (the draft is gone)
+
+
+def test_it_is_a_draft_until_github_has_the_right_bytes(shop):
+    release.main()
+    steps = [args[1:3] for args in shop.asked if args[:2] in (('gh', 'release'), ('gh', 'api'))]
+    created, looked, public = steps.index(('release', 'create')), steps.index(('api', shop_listing(shop))), steps.index(('release', 'edit'))
+    assert created < looked < public
+
+
+def shop_listing(shop):
+    return next(args[2] for args in shop.asked if args[:2] == ('gh', 'api'))
+
+
+def test_a_draft_left_by_an_interrupted_try_makes_room(shop):
+    shop.listed = [{'tagName': f'V{__version__}', 'isDraft': True}]
+    release.main()
+    steps = [args[1:3] for args in shop.asked]
+    assert published(shop) and steps.index(('release', 'delete')) < steps.index(('release', 'create'))
+    shop.listed = [{'tagName': f'V{__version__}', 'isDraft': False}]
+    with pytest.raises(SystemExit, match='already released'):
         release.main()
 
 
