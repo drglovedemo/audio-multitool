@@ -526,4 +526,7 @@ TOUR_TAGS_TEXT = ('In the song list, this writes BPM and key into the songs’ t
 # ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
 EXPLORER, EXPLORER_ALONE = 'BPM & Key', 'BPM and key with Audio Multitool'
 
+# ----- only for a screen reader -----
+MIXFILE_SIZE_NAME = 'Quality of the file'
+
 language.register(__name__)

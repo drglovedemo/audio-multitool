@@ -67,6 +67,7 @@ class SetPlayerPanel(QFrame):
         self.setFixedWidth(WIDTH)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.setAccessibleName(texts.DECK_NAME)
+        self._waits: QWidget | None = None          # the key that had the keyboard until it could not be used for a moment
         self._covers: dict[str, QImage] = {}
         self._read.connect(self._cover_read)
         column = QVBoxLayout(self)
@@ -219,9 +220,8 @@ class SetPlayerPanel(QFrame):
         self.play_button.setToolTip(f'{words}\n{shortcut_text(PLAY_KEYS)}')
         self.play_button.setAccessibleName(words)
         ready = player.state != deck.GETTING
-        for key, on in ((self.back_button, ready), (self.next_button, ready and following is not None),
-                        (self.mix_button, player.state == deck.PLAYING and player.mix is not None), (self.wave, ready)):
-            key.setEnabled(on)
+        self._set_enabled(((self.back_button, ready), (self.next_button, ready and following is not None),
+                           (self.mix_button, player.state == deck.PLAYING and player.mix is not None), (self.wave, ready)))
         self.next_name.say(following.name if following is not None else '—')
         self.mix_key.setVisible(following is not None)
         self.mix_key.show_mix(player.how(song, following) if following is not None else How(), player.mix)
@@ -229,6 +229,19 @@ class SetPlayerPanel(QFrame):
         self._show_cover(self.next_cover, following)
         self._move()
         self._timer.start() if player.state == deck.PLAYING and self.isVisible() else self._timer.stop()
+
+    def _set_enabled(self, keys):
+        """Next is off while the next song is made ready: whoever pressed it with the keyboard is on it again afterwards, not on some knob."""
+        now = self.window().focusWidget()
+        if now is not self:                                     # (somebody went on)
+            self._waits = next((key for key, on in keys if not on and key is now), None)
+        if self._waits is not None:
+            self.setFocus(Qt.FocusReason.OtherFocusReason)      # before it is off: Qt would go on to the next key
+        for key, on in keys:
+            key.setEnabled(on)
+        if self._waits is not None and self.player.state != deck.GETTING:
+            (self._waits if self._waits.isEnabled() else self.play_button).setFocus(Qt.FocusReason.OtherFocusReason)
+            self._waits = None
 
     def showEvent(self, event):             # noqa: N802 (Qt's name)
         super().showEvent(event)

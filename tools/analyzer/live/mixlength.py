@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QToolTip
 
 from core import theme
+from core.widgets import PaintedSlider
 
 from .. import texts
 from ..setrows import heavy, small
@@ -16,7 +17,7 @@ HEIGHT = 47                     # px: the words, the line, the numbers
 LINE_AT, SIDE = 25, 7           # px: where the line is, and what it leaves beside it
 
 
-class MixLength(QWidget):
+class MixLength(PaintedSlider):
     chosen = Signal(int)            # beats; 0: the app chooses
     moving = Signal(int)            # while the handle is dragged
 
@@ -31,6 +32,7 @@ class MixLength(QWidget):
         self._soon = QTimer(self)               # a click counts once it cannot become a double click any more: that is one step of Undo, not two
         self._soon.setSingleShot(True)
         self._soon.timeout.connect(self._let_go)
+        self.asked.connect(self._asked_for)
 
     def sizeHint(self) -> QSize:            # noqa: N802 (Qt's name)
         return QSize(220, HEIGHT)
@@ -41,7 +43,15 @@ class MixLength(QWidget):
         if not self._drag and not self._soon.isActive():         # (what is being chosen right now stays)
             self.beats, self.auto = beats, auto
         self.setAccessibleDescription(self.words())
+        self.show_value(self.beats, LENGTHS[0], LENGTHS[-1])
         self.update()
+
+    def _asked_for(self, beats: int):
+        """A screen reader moves it: to the length next to that, no longer than there is room for."""
+        if self.isEnabled():
+            self._take(min((each for each in LENGTHS if each <= self.most), key=lambda each: abs(each - beats), default=LENGTHS[0]))
+            self._let_go()
+        self.show_value(self.beats, LENGTHS[0], LENGTHS[-1])
 
     def words(self) -> str:
         if not self.beats or not self.isEnabled():

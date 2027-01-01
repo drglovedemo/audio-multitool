@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtWidgets import QSizePolicy
 
 from core import theme
 from core.timetip import TimeTip
+from core.widgets import PaintedSlider
 
 from .. import texts
 
@@ -21,7 +22,7 @@ def time_text(seconds: float) -> str:
     return f'{seconds // 60}:{seconds % 60:02}'
 
 
-class Wave(QWidget):
+class Wave(PaintedSlider):
     sought = Signal(float)
 
     def __init__(self):
@@ -31,6 +32,7 @@ class Wave(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.tip = TimeTip(self, lambda x: time_text(self._time(x)) if self.length else '')
         self.setAccessibleName(texts.DECK_PLACE)
+        self.asked.connect(lambda seconds: self.sought.emit(float(seconds)))
         self.heard = None               # heard.Heard
         self.at, self.length = 0.0, 0.0
         self.mix: tuple[float, float] | None = None     # from … to: where both songs are heard
@@ -55,6 +57,7 @@ class Wave(QWidget):
         words = f'{time_text(at)} / {time_text(self.length)}'
         if self.accessibleDescription() != words:
             self.setAccessibleDescription(words)
+            self.show_value(int(at), 0, int(self.length))
 
     def _x(self, at: float) -> float:
         return at / self.length * self.width() if self.length else 0.0

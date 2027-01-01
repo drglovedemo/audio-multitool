@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QFrame, QLabel
+from PySide6.QtWidgets import QFrame, QLabel, QWidget
 
 from core import theme
 from core.widgets import button, label, set_icon
@@ -27,6 +27,12 @@ LINES_SMALL, LINES_WIDE = 3, 2          # lines of words there is always room fo
 PICTURE, PICTURE_LEAST = 118, 60        # px without its ruler: in a low list it is lower
 
 
+def holds_keyboard(part: QWidget) -> bool:
+    """Is the keyboard in this part of the page, or nowhere? (Asked of the window: it also knows while another program is in front.)"""
+    now = part.window().focusWidget()
+    return now is None or now is part or part.isAncestorOf(now)
+
+
 class MixCard(QFrame):
     how_chosen = Signal(int, object)        # (id of the song that goes, How)
     listen_wanted = Signal(int)
@@ -37,7 +43,7 @@ class MixCard(QFrame):
         super().__init__(parent)
         self.setProperty('role', 'panel')
         self.setAccessibleName(texts.MIX_NAME)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)          # (it has the keyboard only until its presets can be used: no stop for Tab)
         self.one = self.other = None            # the two songs
         self.how, self.look, self.mix = How(), None, None       # chosen; plan.Look; what will be done
         self.unread, self.spread = False, 0.0
@@ -80,6 +86,8 @@ class MixCard(QFrame):
     def _show(self):
         look, how, mix = self.look, self.how, self.mix
         ready = look is not None and mix is not None
+        if not ready and holds_keyboard(self):                  # it goes on to other songs: its presets have the keyboard again in a moment
+            self.setFocus(Qt.FocusReason.OtherFocusReason)
         self.tiles.setEnabled(ready)
         self.tiles.show_kinds(how.kind, look.works if look else {}, look.suggested if look else AUTO)
         beats = mix.beats if ready else 0
@@ -181,7 +189,14 @@ class MixCard(QFrame):
                 part.setGeometry(now)
         self.picture.settled = None if self.spread in (0, 1) else wide['picture'].toRect().size()
         self.picture.setVisible(self.spread > 0.05)
+        self.tiles.lay_out()
         self.tiles.update()
+
+    def order_tabs(self, after: QWidget):
+        """Tab goes through it from top to bottom, its size and Close at the end; ``after``: what comes before it on the page."""
+        order = [after, self.tiles.focusProxy(), self.length, self.listen_key, self.auto_key, self.size_key, self.close_key]
+        for before, then in zip(order, order[1:]):
+            QWidget.setTabOrder(before, then)
 
     def resizeEvent(self, event):           # noqa: N802 (Qt's name)
         super().resizeEvent(event)

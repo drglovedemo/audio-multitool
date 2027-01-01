@@ -102,6 +102,7 @@ class SettingsPage(QWidget):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget()
         scroll.setWidget(content)
+        scroll.setAccessibleName(texts.SETTINGS)        # (Tab stops here, for the keys that scroll)
         outer.addWidget(scroll)
         self.scroll = scroll
         across = QHBoxLayout(content)

@@ -526,3 +526,6 @@ TOUR_TAGS_TEXT = ('En la lista de canciones, esto escribe el BPM y la tonalidad 
 
 # ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
 EXPLORER, EXPLORER_ALONE = 'BPM y tono', 'BPM y tono con Audio Multitool'
+
+# ----- only for a screen reader -----
+MIXFILE_SIZE_NAME = 'Calidad del archivo'

@@ -116,6 +116,7 @@ class SwapPanel(QFrame):
         self.area = QScrollArea()
         self.area.setWidgetResizable(True)
         self.area.setFrameShape(QFrame.Shape.NoFrame)
+        self.area.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # (its keys are the stops for Tab; it scrolls along with them)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.area.viewport().setAutoFillBackground(False)
         outer.addWidget(self.area, 1)
@@ -148,6 +149,8 @@ class SwapPanel(QFrame):
         self.area.setWidget(inside)
         if old is not None:
             old.deleteLater()
+        for key, then in zip([self.close_button, *self.buttons], self.buttons):         # (new widgets are Tab's last stop, after the whole window)
+            QWidget.setTabOrder(key, then)
 
     @staticmethod
     def _song(rows, name: str, song, number: int, before, after, indent: int, place: str = '', key=None):
