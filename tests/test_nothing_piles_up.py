@@ -102,6 +102,43 @@ def test_a_job_that_left_the_list_is_gone(qtbot, monkeypatch):
     assert answers == [f'job {number}' for number in range(8)]
 
 
+def test_a_long_job_is_not_taken_away_before_it_gave_its_answer(qtbot, monkeypatch):
+    """It began before many short ones and ends after them: it is over and the oldest of all, but its thread is still telling everyone so. Deleted in that
+    moment, its answer was lost, and the thread used what was gone."""
+    import threading
+
+    from PySide6.QtCore import Qt
+
+    from core import jobs
+    monkeypatch.setattr(jobs, 'KEPT_JOBS', 2)
+    manager, answers, go, over, on = jobs.JobManager(), [], threading.Event(), threading.Event(), threading.Event()
+    long = manager.submit('long', 'Library', lambda job: go.wait(10) and 'the answer', on_done=answers.append, start=False)
+
+    def just_over():                            # in its own thread: the state is "done", the answer was not sent yet
+        if long.state == jobs.DONE and not over.is_set():
+            over.set()
+            on.wait(10)
+    long.changed.connect(just_over, Qt.ConnectionType.DirectConnection)
+    long.start()
+    for number in range(4):
+        manager.submit(f'short {number}', 'Library', lambda job: None)
+    qtbot.waitUntil(lambda: manager.active() == [long], timeout=10000)
+    go.set()
+    assert over.wait(10)
+    manager.submit('one more', 'Library', lambda job: None, on_done=lambda _result: answers.append('more'))
+    qtbot.waitUntil(lambda: bool(answers), timeout=10000)
+    qtbot.wait(50)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    on.set()
+    qtbot.waitUntil(lambda: 'the answer' in answers, timeout=3000)
+    long.thread.join(5)
+    manager.submit('the last', 'Library', lambda job: None)
+    qtbot.waitUntil(lambda: not manager.active(), timeout=10000)
+    qtbot.wait(50)
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert 'long' not in [job.title for job in manager.findChildren(jobs.Job)]          # … and then it goes too
+
+
 def test_the_maths_sets_no_memory_aside_for_every_processor_thread(monkeypatch):
     """numpy and scipy each bring their own OpenBLAS: it took 32 MB per processor thread as soon as it was loaded, 1.5 GB on a computer with 24."""
     import os

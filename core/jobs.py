@@ -132,6 +132,7 @@ class JobManager(QObject):
     def __init__(self, log=None, parent=None):
         super().__init__(parent)
         self.jobs: list[Job] = []
+        self._leaving: list[Job] = []           # taken off the list, not deleted yet (``_let_go``)
         self.stopping = False                   # stop() was called: the app is closing
         self._log = log
 
@@ -168,7 +169,13 @@ class JobManager(QObject):
         for old in finished[:-KEPT_JOBS]:
             self.jobs.remove(old)
             self.removed.emit(old)
-            old.deleteLater()                   # (this manager is its parent and would keep it, with its thread and its log lines, as long as the app runs)
+            self._leaving.append(old)
+        # This manager is their parent and would keep them, with their threads and log lines, as long as the app runs. One whose thread has not ended is
+        # still telling everyone that it is over, and one that was not let go of has an answer on its way: they wait for the next time.
+        gone = [old for old in self._leaving if old.fn is None and (old.thread is None or not old.thread.is_alive())]
+        self._leaving = [old for old in self._leaving if old not in gone]
+        for old in gone:
+            old.deleteLater()
 
     def active(self, tool: str | None = None) -> list[Job]:
         return [j for j in self.jobs if j.active and (tool is None or j.tool == tool)]
@@ -201,4 +208,5 @@ class JobManager(QObject):
         return [job.thread for job in self.jobs if job.thread is not None and job.thread.is_alive()]
 
     def clear_finished(self):
+        self._leaving += [j for j in self.jobs if not j.active]
         self.jobs = [j for j in self.jobs if j.active]
