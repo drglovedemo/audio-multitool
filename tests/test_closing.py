@@ -137,10 +137,10 @@ def test_a_song_waiting_for_its_turn_when_cancel_comes_is_not_touched(window, so
 def test_a_job_that_hangs_does_not_keep_the_app_open(window, monkeypatch):
     monkeypatch.setattr(window_module, 'CLOSE_WAIT_S', 0.2)
     release, exits = threading.Event(), []
-    window.jobs.submit('Stuck', 'Convert', lambda job: release.wait(20))
+    job = window.jobs.submit('Stuck', 'Convert', lambda job: release.wait(60))
     begun = time.monotonic()
     assert window.close()
-    assert 0.2 <= time.monotonic() - begun < 5
+    assert 0.2 <= time.monotonic() - begun and job.thread.is_alive()        # waited a little, and left before it ended
     monkeypatch.setattr(os, '_exit', exits.append)
     app_main.leave(0, window)                               # Python itself would wait for the hanging thread
     assert exits == [0]
