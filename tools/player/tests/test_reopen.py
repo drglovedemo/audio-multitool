@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from conftest import make_tone
-from core import settings
 from core.settings import REOPEN_LIST
 from tools.player import logic, remember, reopen, texts
 

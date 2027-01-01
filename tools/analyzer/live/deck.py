@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from core import proc, settings
 from core.errors import Cancelled, MultitoolError
 
-from .. import logic, texts
+from .. import logic
 from .knobs import DROP, FADE, How, Knobs
 
 if TYPE_CHECKING:

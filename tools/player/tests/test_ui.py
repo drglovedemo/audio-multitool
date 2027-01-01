@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication, QFileDialog, QStyle, QStyleOptionSlider
+from PySide6.QtWidgets import QFileDialog, QStyle, QStyleOptionSlider
 
 from conftest import make_tone
 from core.bus import Bus

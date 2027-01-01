@@ -4,10 +4,8 @@ from __future__ import annotations
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
                                QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -21,7 +19,7 @@ from core.toolkit import Context
 from core.settings import ASK_ORIGINALS, COVER_CENTRE, MEDIA_KEYS, REOPEN_LIST, SAVE_TO_ORIGINALS, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
-from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
+from core.widgets import (EmptyHint, FoldRow, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
 from .visualizer_settings import VisualizerSettings

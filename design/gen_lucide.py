@@ -5,7 +5,10 @@
 
 Add an icon: put its key and Lucide name in MAP, run again. Lucide is ISC (THIRD-PARTY-NOTICES.md).
 """
-import re, sys, pathlib, json
+import re
+import sys
+import pathlib
+import json
 src = pathlib.Path(sys.argv[1]); out = pathlib.Path(sys.argv[2])
 version = json.loads((src.parent / 'package.json').read_text())['version']
 MAP = {  # app key -> Lucide name

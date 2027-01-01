@@ -1,0 +1,29 @@
+# The rules for `ruff check .` (packager/quality.py runs it). They look for mistakes, not for taste: what is left out below is this project's own style.
+# There is no `ruff format` here on purpose: it would rewrite nearly every file and bury the history of each line.
+target-version = "py315"
+line-length = 180
+extend-exclude = ["build", "dist"]
+
+[lint]
+select = [
+    "F",                        # unused and undefined names
+    "E4", "E7", "E9",           # imports, comparisons, syntax
+    "W605",                     # wrong escapes
+    "B",                        # likely bugs
+    "PLE",                      # certain errors
+]
+ignore = [
+    "E402",                     # an import after code: start-up order matters here (docs/app-and-core.md, 5)
+    "E701", "E702", "E731",     # short things on one line
+    "E741", "E743",             # one-letter names in formulas
+    "B007", "B008",             # a loop variable that is not used; How() as a standard value (it never changes)
+    "B904",                     # raise … from …: Python keeps the first error with the second anyway
+    "B905", "B912",             # zip() of lists of different length is meant in most places
+]
+
+[lint.per-file-ignores]
+# pytest hands fixtures over by name (an import that looks unused, an argument that looks like a second definition), and a small function made
+# and used inside one round of a loop is fine in a test.
+"**/tests/**" = ["F811", "B017", "B023"]
+"tests/**" = ["F811", "B017", "B023"]
+"perf/**" = ["B023"]

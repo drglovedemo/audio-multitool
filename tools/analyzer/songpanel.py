@@ -5,7 +5,6 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
-from core import icons, theme
 from core.widgets import Segmented, divider, label, set_icon, set_role, set_stacked
 
 from . import logic, setorder, texts

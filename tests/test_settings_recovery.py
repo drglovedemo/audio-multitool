@@ -9,7 +9,6 @@ import pytest
 
 from app import texts
 from app.window import MainWindow
-from core import settings
 from core.settings import DEFAULTS, Settings
 
 

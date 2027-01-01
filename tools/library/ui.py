@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QEvent, QIODevice, QItemSelection, QItemSelectionModel,
-                            QItemSelectionRange, QModelIndex, QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
+                            QItemSelectionRange, QModelIndex, QPoint, QSize, Qt, QObject, QTimer, QUrl, Signal)
 from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImage, QImageReader, QKeySequence,
                            QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
@@ -33,7 +33,7 @@ from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, drop_menu, fade_new_rows, file_manager_name, footer, info, label,
-                          page, row_line, set_icon, set_role, shortcut_text, show_file, status_width, style_table)
+                          page, row_line, set_role, shortcut_text, show_file, status_width, style_table)
 
 from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
@@ -1411,9 +1411,9 @@ class LibraryTab(QWidget):
         tracks, skipped, folder_of, already = result
         if tracks:
             self.show_all()                         # what was just added must be in sight
-        for folder, found in group_by_folder(folder_of, tracks, lambda track: track.path):
+        for folder, songs in group_by_folder(folder_of, tracks, lambda track: track.path):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
-            self.model.add(logic.album_order(found) if folder is not None else found, folder)
+            self.model.add(logic.album_order(songs) if folder is not None else songs, folder)
         header = self.view.header()                 # the list may be sorted by a column (also from the last time)
         self.model.sort(header.sortIndicatorSection(), header.sortIndicatorOrder())
         self.update_counts()

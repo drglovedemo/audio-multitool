@@ -20,7 +20,6 @@ import json
 import os
 import time
 import weakref
-from pathlib import Path
 
 from PySide6.QtCore import QDir, QEvent, QLockFile, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket

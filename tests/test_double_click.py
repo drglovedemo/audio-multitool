@@ -75,7 +75,7 @@ def test_a_double_click_still_works_when_every_click_arrives_twice(qtbot, monkey
     tree.show()
     qtbot.waitExposed(tree)
     widgets._key_guard()
-    doubled, expanded = [], []
+    doubled = []
     tree.itemDoubleClicked.connect(lambda item, _c: doubled.append(item.text(0)))
     window = tree.window().windowHandle()
     where = tree.viewport().mapTo(tree.window(), tree.visualItemRect(tree.topLevelItem(1)).center())

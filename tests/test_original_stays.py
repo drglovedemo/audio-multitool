@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from mutagen import flac, id3
 
-from conftest import ffmpeg, make_tone
+from conftest import ffmpeg
 from core import media, safety, tags, texts
 from core.encode import EncodeSettings, Engine
 

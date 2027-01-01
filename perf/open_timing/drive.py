@@ -3,8 +3,14 @@ logs each step; the volume is 0 and settings are temporary. Usage, from the proj
     .venv/bin/python perf/open_timing/drive.py 500 out.json      (500 = BATCH_MS for the probe; pass the app's value)
 Prints, for app closed (cold) and app open (warm), milliseconds from the open to each step; first_write = first sound
 handed to the output (about 40 ms more until it is heard). Windows: the same with .venv\\Scripts\\python.exe."""
-import shutil, tempfile
-import json, os, subprocess, sys, time, uuid
+import shutil
+import tempfile
+import json
+import os
+import subprocess
+import sys
+import time
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

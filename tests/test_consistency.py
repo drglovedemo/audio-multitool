@@ -12,8 +12,6 @@ from app.window import MainWindow
 from core import intake, jobs
 from core import texts as core_texts
 from core.widgets import MenuButton, SettingRow, Switch
-from tools.converter import texts as convert_texts
-from tools.library import texts as library_texts
 
 pytestmark = pytest.mark.gui
 

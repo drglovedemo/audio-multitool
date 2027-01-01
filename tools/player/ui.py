@@ -16,10 +16,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
-                               QLabel, QMenu, QScrollArea, QSlider, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QMenu, QScrollArea, QVBoxLayout, QWidget)
 
-from core import icons, media, motion, playlist, startlog, system, tags, theme
+from core import media, motion, playlist, startlog, system, tags, theme
 from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow

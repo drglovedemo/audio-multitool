@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QPushButton,
-                               QSlider, QTabBar, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QSlider, QTabBar, QToolButton, QTreeWidget, QVBoxLayout, QWidget)
 
 from app.window import MainWindow
 from core import skins, theme, widgets

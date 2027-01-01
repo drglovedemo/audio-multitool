@@ -829,7 +829,6 @@ class RowFadeIn(QObject):
 
     def __init__(self, view):
         super().__init__(view)
-        from . import theme
         self.setObjectName('RowFadeIn')
         self.view = view
         self._rows: list = []         # (QPersistentModelIndex, how much of the row showed when this fade began)

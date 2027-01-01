@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.setup import install, runner, sources, texts
+from app.setup import install, texts
 from core import programs, proc, settings, system
 from core.errors import Cancelled, ProcessFailed, TooSlow
 from core.jobs import DONE

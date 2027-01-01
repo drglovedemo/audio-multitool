@@ -1,5 +1,11 @@
 """Timing probe for Audio Multitool: logs JSON lines (wall-clock times) to $PROBE_LOG. Not part of the app."""
-import importlib.abc, importlib.machinery, json, os, sys, threading, time
+import importlib.abc
+import importlib.machinery
+import json
+import os
+import sys
+import threading
+import time
 
 LOG = os.environ.get('PROBE_LOG')
 _lock = threading.Lock()

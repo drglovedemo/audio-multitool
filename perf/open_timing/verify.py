@@ -1,6 +1,10 @@
 """Open five songs as separate copies of the app (like Explorer), 0-300 ms apart, app closed and open. Each line: which
 songs started playing (more than one = an interruption) and the final queue order. Usage: verify.py 500"""
-import json, subprocess, sys, time, uuid
+import json
+import subprocess
+import sys
+import time
+import uuid
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from drive import env, wait, events, PY, RUN, ROOT, MUSIC  # noqa

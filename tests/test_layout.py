@@ -5,13 +5,11 @@ Sizes are measured with the style sheet at Windows / real-Mac scale (``scale_poi
 """
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
 
 from app import titlebar
 from app.window import MainWindow
 from core import settings, theme
-from core.columns import Columns
 from core.flow import FlowRow
 
 pytestmark = pytest.mark.gui
