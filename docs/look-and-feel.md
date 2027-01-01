@@ -112,7 +112,7 @@ to the outside, so once; 0.5 s → 0.2 s, on the Settings page 0.75 s → 0.32 s
 built inside `theme.bind(widget, build)` (or a `retheme()` method) so a switch rebuilds them; palette colours stored in
 list rows are mapped to the new palette. The body font (Schibsted Grotesk 10 pt) is the application's font
 (`theme.app_font`, v.8.6.1), not a rule of the sheet: a `*` font rule made Qt set every widget's font again at each
-restyle; `theme.hold_font` (called from `core/style.py`) keeps the platform's own fonts off menus and lists. Not themed by us: native file choosers and the tray menu follow the system; on
+restyle; `theme.hold_font` (called from `core/style.py`) keeps the platform's own fonts off menus and lists. since v.9.1.1 hidden pages and closed sections wait (`core/latestyle.py`): what is seen is restyled first (about 200 → 50-80 ms), they follow one at a time, or at once when opened. Not themed by us: native file choosers and the tray menu follow the system; on
 Windows the app draws its own title bar (themed), on a Mac Qt tells the system the chosen scheme. The pictures:
 `python design/shots_qt.py --mode dark --lang es --out <folder>` and `python design/contact_sheet.py <folder>`.
 The dark tile and its draft palette: `design/dark-tile/`.

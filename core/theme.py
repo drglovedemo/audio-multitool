@@ -12,11 +12,11 @@ import sys
 from functools import cache
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QGuiApplication, QIcon, QImage, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QWidget
 
-from . import fonts, skins, system
+from . import fonts, latestyle, skins, system
 from .skins.base import LOGO
 
 
@@ -691,7 +691,9 @@ def _restyle(app, before: dict) -> None:
         if (icon := window_icon()) is not None:
             app.setWindowIcon(icon)
         app.setPalette(native_palette())      # before the sheet, so each widget's colours are worked out only once
-        aside = _Aside(app)
+        later = latestyle.later(_restyle_page)
+        waits = latestyle.waiting(app)
+        aside = _Aside(app, waits)
         try:
             if app.styleSheet():
                 app.setStyleSheet('')
@@ -700,20 +702,48 @@ def _restyle(app, before: dict) -> None:
         finally:
             aside.back()
         app.setFont(app_font())     # for widgets made from now on, also where core.style is not in use (tests)
-        _remap_items(app, before, PALETTE)
-        for widget in app.allWidgets():
-            retheme = getattr(widget, 'retheme', None)
-            if callable(retheme):
-                try:
-                    retheme()
-                except Exception:       # one widget must not stop the others from restyling
-                    pass
-            widget.update()
+        now = [widget for widget in app.allWidgets() if widget not in aside.waits]
+        _remap_items(now, before, PALETTE)
+        _retheme(now)
         aside.restyle_own_sheets()
         _lay_out(app)
+        later.put_off(waits, before)
     finally:
         for window in windows:
             window.setUpdatesEnabled(True)      # and repaint, once
+
+
+def _retheme(widgets) -> None:
+    for widget in widgets:
+        retheme = getattr(widget, 'retheme', None)
+        if callable(retheme):
+            try:
+                retheme()
+            except Exception:       # one widget must not stop the others from restyling
+                pass
+        widget.update()
+
+
+def _restyle_page(page, worn: dict) -> None:
+    """A page that was left out of a switch gets the look in use. ``worn``: the palette it still has."""
+    every = [page, *page.findChildren(QWidget)]
+    own = [widget for widget in every if widget.styleSheet()]
+    inside = {part for widget in own for part in (widget, *widget.findChildren(QWidget))}
+    style = QApplication.style()
+    for widget in every:
+        if widget not in inside:
+            style.unpolish(widget)
+    for widget in every:
+        if widget not in inside:
+            style.polish(widget)
+            QApplication.sendEvent(widget, QEvent(QEvent.Type.StyleChange))
+            widget.updateGeometry()
+    sheets = [(widget, widget.styleSheet()) for widget in own]
+    _remap_items(every, worn, PALETTE)
+    _retheme(every)
+    for widget, before in sheets:
+        if widget.styleSheet() == before:       # (else ``retheme`` has just given it a new one)
+            widget.setStyleSheet(before)
 
 
 class _Aside:
@@ -725,11 +755,13 @@ class _Aside:
       those with WA_WState_Polished): Qt would restyle them again for each level of boxes, more than half of a switch.
       Setting their own sheet again once the new app sheet is on restyles them, once."""
 
-    def __init__(self, app):
+    def __init__(self, app, waits=()):
+        """``waits``: pages that are left out too; who asked for it restyles them later (``latestyle``)."""
         every = app.allWidgets()
+        self.waits = {part for page in waits for part in (page, *page.findChildren(QWidget))}
         polished, own_style = Qt.WidgetAttribute.WA_WState_Polished, Qt.WidgetAttribute.WA_SetStyle
-        self.own_sheets = [(widget, widget.styleSheet()) for widget in every if widget.styleSheet()]
-        self.inside = {part for widget, _ in self.own_sheets for part in (widget, *widget.findChildren(QWidget))}
+        self.own_sheets = [(widget, widget.styleSheet()) for widget in every if widget.styleSheet() and widget not in self.waits]
+        self.inside = {part for widget, _ in self.own_sheets for part in (widget, *widget.findChildren(QWidget))} | self.waits
         self.marks = [(widget, own_style, False) for widget in every if not widget.testAttribute(own_style)]
         self.marks += [(widget, polished, True) for widget in self.inside if widget.testAttribute(polished)]
         for widget, mark, usual in self.marks:
@@ -790,7 +822,7 @@ ITEM_ROLES = ('list_text', 'list_dim', 'faint', 'playing', 'danger', 'warning', 
               'selection')
 
 
-def _remap_items(app, old: dict, new: dict) -> None:
+def _remap_items(widgets, old: dict, new: dict) -> None:
     """Rows and cells of the item lists that were given a palette colour (a warning's amber, a failed row's red) take
     the same role's colour in the new palette. A colour that is not in the old palette is left alone."""
     if not old or old == new:
@@ -806,7 +838,7 @@ def _remap_items(app, old: dict, new: dict) -> None:
         return QBrush(QColor(new[role])) if role in new and role else None
 
     from PySide6.QtWidgets import QListWidget, QTableWidget, QTreeWidget
-    for view in app.allWidgets():
+    for view in widgets:
         try:
             if isinstance(view, QTreeWidget):
                 stack = [view.topLevelItem(i) for i in range(view.topLevelItemCount())]
