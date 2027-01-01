@@ -1,6 +1,7 @@
 """The DJ set's own player (v.8.44.0): what it plays, how it goes on when the set changes, and its panel. A pretend sound card, no FFmpeg."""
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -103,7 +104,17 @@ def test_a_song_whose_file_was_replaced_is_listened_to_again(qtbot, player, song
     stamps[first] = (2, 2)
     player.play(songs, 0)
     until(qtbot, lambda: player.state == deck.PLAYING and player.mix is not None)
-    assert listened.count(first) == 2
+    until(qtbot, lambda: listened.count(first) == 2)
+
+
+def test_a_drive_that_is_asleep_does_not_hold_the_window(qtbot, player, songs, monkeypatch):
+    """Whether a file is still the same is asked in the background, never on the window's thread."""
+    going(qtbot, player, songs)
+    asked = []
+    monkeypatch.setattr(deck, 'memory', SimpleNamespace(stamp=lambda path: asked.append(threading.current_thread() is threading.main_thread())))
+    player.play(songs, 0)
+    until(qtbot, lambda: player.state == deck.PLAYING and player.mix is not None and bool(asked))
+    assert not any(asked)
 
 
 def test_pause_seek_and_going_on_while_paused(qtbot, player, songs):

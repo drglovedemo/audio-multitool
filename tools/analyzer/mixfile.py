@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from core import encode, media, proc, safety
+from core import texts as core_texts
 from core.errors import MultitoolError
 from core.safety import OutputGuard, safe_filename
 
@@ -109,6 +110,8 @@ def make(songs, hows, name: str, kind: str, guard: OutputGuard, *, small: bool =
     mixes = plans(heards, songs, hows, whole, cancel=cancel)
     total, starts = lasts(heards, mixes), []
     extension, muxer = encode.PRESETS[kind][2], encode.PRESETS[kind][1]
+    if muxer == 'aiff' and total * rate * 4 > encode.BIGGEST_IFF:            # known before all the work: it would only be refused at its end
+        raise MultitoolError(core_texts.ENCODE_AIFF_TOO_BIG.format(size=f'{total * rate * 4 / 1e9:.1f}'))
     title = ' '.join(name.split()) or texts.SETSAVE_NAME.format(date=date.today().isoformat())
     with guard.workspace(safety.DJ_SETS) as work:
         temp, made = work / f'{TEMP}.{extension}', [0]
@@ -145,7 +148,8 @@ def make(songs, hows, name: str, kind: str, guard: OutputGuard, *, small: bool =
 
 def _wrong(made: Path, count: int, starts, seconds: float, chapters, cancel) -> str:
     """What is wrong with the finished file, '' when nothing is. Only what it says about itself is read (about 0.05 s, however long it is): that FFmpeg said
-    "done" is not yet a file with the whole mix in it. ``chapters``: where they have to be, None for a file without."""
+    "done" is not yet a file with the whole mix in it. (MP3, M4A, FLAC and WavPack write their length at the front: one whose end was lost afterwards, without
+    FFmpeg hearing of it, still says the full length.) ``chapters``: where they have to be, None for a file without."""
     if len(starts) != count or list(starts) != sorted(starts):
         return texts.MIXFILE_WRONG['songs'].format(found=min(len(starts), count), wanted=count)
     try:
@@ -312,4 +316,5 @@ def _with_chapters(made: Path, songs, starts, seconds: float, title: str, muxer:
 
 
 def _escaped(words: str) -> str:
-    return ''.join('\\' + letter if letter in '=;#\\\n' else letter for letter in words)
+    """(A space after a last backslash: FFmpeg takes one at the end of a line for "the line goes on", also when it is escaped, and the next chapter was lost.)"""
+    return ''.join('\\' + letter if letter in '=;#\\\n' else letter for letter in words) + ' ' * words.endswith('\\')

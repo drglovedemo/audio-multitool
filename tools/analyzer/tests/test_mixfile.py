@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -254,3 +255,20 @@ def test_no_thread_and_no_program_stays_behind(guard, songs, monkeypatch, progra
     for song in songs:
         os.rename(song.path, song.path.with_suffix('.moved'))
     assert [path.name for path in guard.root.rglob('.multitool-*') if path.is_dir()] == []
+
+
+@pytest.mark.parametrize('kind', ['MP3', 'FLAC', 'AAC / M4A'])
+def test_a_title_that_ends_in_a_backslash_loses_no_chapter(guard, songs, kind):
+    """FFmpeg read the next chapter's first line as part of the title, and the check of the finished file then refused a good mix, every time."""
+    songs = [replace(songs[0], title='Slash\\'), replace(songs[1], title='Two\\\\'), songs[2]]
+    made = mixfile.make(songs, HOWS, 'Friday\\', kind, guard)
+    found = media.probe(made.path, chapters=True)['chapters']
+    assert len(found) == 3 and 'Slash\\' in (found[0]['tags'].get('title') or found[0]['tags'].get('TITLE'))
+
+
+def test_an_aiff_that_gets_too_big_is_refused_before_the_work(guard, songs, monkeypatch):
+    monkeypatch.setattr(encode, 'BIGGEST_IFF', 100_000)
+    monkeypatch.setattr(proc, 'feed', lambda *_args, **_more: pytest.fail('the mix was begun'))
+    with pytest.raises(MultitoolError, match='AIFF'):
+        mixfile.make(songs, HOWS, 'Friday', 'AIFF / PCM', guard)
+    assert leftovers(guard) == []

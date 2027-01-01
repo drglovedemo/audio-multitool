@@ -343,7 +343,7 @@ class SetPlayer(QObject):
         play = play or self.state != PAUSED
         self.current, self._last_song, self._last_number = song.id, song, next((n for n, one in enumerate(self.songs) if one.id == song.id), 0)
         self.mix = self._mix_for = self._planned = None
-        known = self._still_known(song)
+        known = self._known.get(str(song.path))             # (whether the file is still the same is asked in the background: a drive may be asleep)
         if known is not None:
             self._start(song, known.begins, play)
             return
