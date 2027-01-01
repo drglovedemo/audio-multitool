@@ -23,6 +23,7 @@ A version for reliability: the whole app was gone through, tested harder and put
   It takes a moment, also for long sets.
 
 **Put right**
+- **In very rare cases the app could close by itself, without a message,** on Windows and on the Mac, since the first version. The cause is found and gone.
 - **DJ sets: a song you replaced with another version gets new transitions.** With the same BPM and key the old ones stayed, and did not fit any more.
 - **Settings are always saved.** One folder with a damaged character in its name was enough, and nothing was remembered any more until the next start, not even the volume. The same for the list
   of unfinished downloads.

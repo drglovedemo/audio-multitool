@@ -197,6 +197,8 @@ Deliberate design decisions. Don't break them.
   Failed with that message, `Cancelled` → Cancelled; an expected OSError → Failed with the `FileProblem` text.
 - `JobManager.submit(title, tool, fn, on_done=, on_failed=, start=True, ask_before_close=True)`; use `start=False` and
   `job.start()` if a fast job might finish before signals are connected.
+- **Python's collector of unused objects runs on the GUI thread only** (`core/tidying.py`, v.9.2.0): on a job's thread it could delete a Qt object in use, and the
+  app ended without a word. Never call `gc.enable()` or `gc.collect()` on another thread.
 - Signals emitted from a worker reach widgets on the GUI thread. Catch `RuntimeError` when a thread may outlive a widget.
 - Batches inside a job use `parallel.run_all` with `file_workers()` / `download_workers()`.
 - Frequent progress (yt-dlp prints a line per step) is calmed before it reaches widgets: the Download page shows a

@@ -183,8 +183,9 @@ def main(argv=None) -> int:
 def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool, page: str = '', tour: str = '') -> int:
     """Build and show the window and run it until the app closes."""
     from . import single
-    from core import startlog
+    from core import startlog, tidying
     start_log()
+    tidying.start(app)                          # before the first thread of the app's own begins
     single.watch_file_open(app, incoming)       # the Mac's "open these files" events (Finder, Open with)
     translator = use_language(app)
 

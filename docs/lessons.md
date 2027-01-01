@@ -184,3 +184,8 @@
   console program, the way the app is started: `DETACHED_PROCESS`, or `Start-Process` in a PowerShell script. Each start opened a window. An invisible desktop
   (`perf/hidden_desktop.py`) does not help: Windows hands new consoles to Windows Terminal, which opens on the real one. So: `CREATE_NO_WINDOW` for every start,
   never `DETACHED_PROCESS`, and `pythonw.exe` for what stands in for the app. `tests/test_windowless.py` checks every Python file for it.
+- **A crash once in seventy runs (1 January 2027):** the tests on the Mac ended with a segmentation fault, and sixty runs after that did not. What found it: the crash report's list of loaded libraries
+  (it is in the order of loading, so it says between which two tests the crash was), then a pytest plugin that made Python tidy up all the time and on a second thread, and the C stack that
+  Python 3.15 prints on a Mac. Cause: Python starts its collector on whatever thread makes the next object. On a job's thread it deleted an event filter while Qt's event loop was calling it. It was
+  as old as the app, on both systems. Since then `core/tidying.py` collects on the window's thread only, and `conftest.py` does the same after each test. Don't run a rare crash again until it is green:
+  make it frequent.
