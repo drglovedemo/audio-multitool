@@ -19,15 +19,16 @@ import numpy as np
 from scipy import fft
 
 WINDOW = 4096 / 48000               # s: the piece of sound that is looked at …
-OVER = 4                            # … and so many of them lie over each other at any moment
-LOOSE = 0.0044                      # s: the sound may be this far from its place
+OVER = 6                            # … and so many of them lie over each other at any moment
+LOOSE = 0.0049                      # s: the sound may be this far from its place (half a swing of a deep voice: with less, no place goes on like the last one)
+AIM = -0.33                         # steps ahead it aims, so that hits are as often early as late
 EARLY, FITS = 0.5, 0.85             # from this share of it on it may jump, if the other place sounds so much the same (0..1)
 FAR = 0.2                           # so much better a near place must sound to be taken instead of one that keeps the next jump far off
 VOICE = 150, 300, 4000, 6000        # Hz: what the search listens to (rising between the first two, falling between the last two)
-NEW = 1.8                           # a tone this much stronger (in power) than one step ago has begun anew: it is not turned
-SUDDEN = 1.6                        # a band this much stronger than one step ago: a drum, no moment for an early jump
+NEW = 1.48                           # a tone this much stronger (in power) than one step ago has begun anew: it is not turned
+SUDDEN = 1.37                        # a band this much stronger than one step ago: a drum, no moment for an early jump
 BANDS = 30, 150, 600, 2500, 10000   # Hz
-BACK, HOME, MOST = 0.005, 0.01, 0.05    # turns go back by this share of a tone's swings (at the own speed the second), at most so far a step (radians)
+BACK, HOME, MOST = 0.0033, 0.0067, 0.033    # turns go back by this share of a tone's swings (at the own speed the second), at most so far a step (radians)
 DEEP = 120                          # Hz: a bass keeps its turn until the song is at its own speed: it is heard as steady only when left alone
 SAME = 1e-6
 
@@ -133,7 +134,7 @@ class Stretcher:
 
     def _window_at(self, tempo: float, own: bool) -> np.ndarray:
         """The next window's sound (channels, samples), moved and turned as it has to be."""
-        off = self._place + self._half * (tempo - 1) - self._here       # (the middle of the window is what counts)
+        off = self._place + (self._half + AIM * self._step) * (tempo - 1) - self._here      # (the middle of the window is what counts)
         now, before = self._look(self._here), self._was
         jump = round(off) if own else self._jump(off, tempo, now)
         if jump:
