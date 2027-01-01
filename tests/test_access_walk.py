@@ -3,6 +3,9 @@ without a name, a bar or picture that takes the keyboard without saying what it 
 In Spanish, so that a name left in English fails too. Nothing is shown or read aloud."""
 from __future__ import annotations
 
+import re
+import sys
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAccessible
@@ -70,6 +73,8 @@ def faults(top: QWidget) -> list[str]:
 def window(qtbot, monkeypatch):
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
     language.use(language.SPANISH)
+    for name in [name for name in sys.modules if re.fullmatch(r'tools\.\w+\.tool', name)]:
+        monkeypatch.delitem(sys.modules, name)      # what a tool says about itself is read once: after the language was chosen, as in the app
     win = MainWindow()
     qtbot.addWidget(win)
     win.resize(1280, 800)
