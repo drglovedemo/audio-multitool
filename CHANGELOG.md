@@ -12,6 +12,31 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.9.2.0 — 1 January 2027
+
+A version for reliability: the whole app was gone through, tested harder and put right where something could go wrong. It looks as before.
+
+**New**
+- **DJ sets without the mouse.** Ctrl+D (⌘D on a Mac) opens the transition after the chosen song, and the keyboard stays where it was when something closes. Screen readers say what each
+  transition, its length and the place in the song are, and read the messages of the page.
+- **A mix saved as one file is checked before you get it:** it can be read, is as long as it should be, and every song and chapter is in its place. If not, nothing is saved and the app says why.
+  It takes a moment, also for long sets.
+
+**Put right**
+- **DJ sets: a song you replaced with another version gets new transitions.** With the same BPM and key the old ones stayed, and did not fit any more.
+- **Settings are always saved.** One folder with a damaged character in its name was enough, and nothing was remembered any more until the next start, not even the volume. The same for the list
+  of unfinished downloads.
+- **A wrong value in the settings file** no longer keeps the app from opening: the usual one is taken, and the app says which it was.
+- **Updates also work in a folder with ’ or [ ] in its name.** If yours is in such a folder, download this version by hand once.
+- **The time over the playback bar can be read** in the light looks of Tracker and Two-ink.
+- **Cancelled work says "Cancelled"** and no longer "Cancelling…" for good. Closing the export window stops its work, and "Checking…" in Settings always ends.
+- **A cut-off Ogg file** is refused in plain words.
+- **A mix as AIFF that would get larger than 4 GB** is refused at once, not after all the work.
+
+**Safer**
+- An update that was made ready earlier is only used if the app itself made it. On Windows, files you open are only handed to a copy of the app of the same sign-in.
+- On a Mac older than macOS 14.4 the system says that the app needs a newer one, instead of an app that does not open.
+
 ## v.9.1.2 — 31 December 2026
 
 - **Spanish: two pages have shorter names,** Biblioteca and BPM y tono. In Monochrome the old ones were cut off or ran into the arrow.
