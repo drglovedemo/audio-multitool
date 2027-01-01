@@ -12,7 +12,7 @@ import time
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from core import settings, system
+from core import settings, smallfile, system
 
 from .place import same
 
@@ -57,14 +57,7 @@ def read() -> Note | None:
 def write(note: Note) -> Note:
     """On the disk before this returns, whole or not at all."""
     note.at = time.time()
-    path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fresh = path.with_name(NAME + '.tmp')
-    with open(fresh, 'wb') as file:
-        file.write(json.dumps(asdict(note)).encode())
-        file.flush()
-        os.fsync(file.fileno())
-    os.replace(fresh, path)
+    smallfile.write(_path(), smallfile.to_json(asdict(note)), patience=0.1, to_disk=True)
     return note
 
 
@@ -86,6 +79,8 @@ def alive(pid: int) -> bool:
         except OSError:
             pass
         return True
+    if not 0 <= pid < 2 ** 32:
+        return False                    # (no program of Windows has such a number)
     import _winapi
     try:
         handle = _winapi.OpenProcess(0x00100000, False, pid)            # SYNCHRONIZE
