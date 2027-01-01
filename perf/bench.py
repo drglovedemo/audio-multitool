@@ -54,6 +54,11 @@ def _window(**how) -> Any:
     """The app's window as ``app.main`` makes it, in a hidden Qt."""
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
+    try:
+        from core import tidying
+        tidying.start(app)
+    except ImportError:                 # (before v.9.2.0)
+        pass
     from app.window import MainWindow
     from core import fonts, theme
     from core.style import AppStyle

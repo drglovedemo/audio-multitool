@@ -34,7 +34,9 @@ audio-multitool/
 │                            its own for the pictures: never the computer's)
 ├── perf/                    Measuring tools (not the app): accuracy.py with accuracy_measure.py, accuracy_sounds.py and accuracy-results.json (how right
 │                            tempo, key, beats, voices, stretching and mixing are on made-up music; a quick part runs as a test), and speed:
-│                            bench.py, memory.py, results-darwin.json, results-windows.json, open_timing/ (drive.py, verify.py, probe/ with
+│                            bench.py (start, pages, lists, songs, Player, DJ sets; against results-windows.json / results-darwin.json or another copy
+│                            of the code), long_session.py (long use in short: leaks, how long the window stands still), memory.py (what the process
+│                            uses now), no_sound.py (a sound output nobody hears, for all of these), open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process); Windows, on an invisible desktop:
 │                            hidden_desktop.py, cold_start.py and warm_open.py (a start with a song, app closed / open),
 │                            in_use.py (skins, pages, lists)

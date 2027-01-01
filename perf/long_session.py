@@ -1,14 +1,14 @@
 """Hours of use in a few minutes: does the app keep taking more memory, threads or windows, and for how long does its window ever stand still?
 
     Mac  .venv/bin/python perf/long_session.py      Windows  .venv\\Scripts\\python.exe perf\\long_session.py
-    --only skins,windows     only these parts (skins, windows, player, sets, all)
+    --only skins,windows     only these parts (skins, windows, player, library, sets, all)
     --songs FOLDER           real songs (copies: they are only read) instead of made-up ones
     --times 0.3              less of everything
     --code FOLDER            another copy of the code, to see whether an older version does it too
 
 Each part is one process that does the same things over and over. Every line says what it used after so many times: what still grows late in a part is a leak
-(the first rounds fill what the app keeps on purpose). "held" is the longest time the window did not answer since the line before. Nothing is seen or heard:
-on Windows it runs on an invisible desktop with the real drawing (``hidden_desktop``), on a Mac in a hidden Qt. Exit code 1: something grew to the end.
+(the first rounds fill what the app keeps on purpose). "held" is the longest time the window did not answer since the line before, "tidied" the
+longest time Python looked for unused objects (ms). Nothing is seen or heard: on Windows it runs on an invisible desktop with the real drawing (``hidden_desktop``), on a Mac in a hidden Qt. Exit code 1: something grew to the end.
 """
 from __future__ import annotations
 
@@ -52,6 +52,8 @@ class Session:
         self.kinds: list[Counter] = []          # how many widgets of each kind, at every line
         self.more: list[str] = []               # … and which there are more of than after the first round
         self.window: Any = bench._window()
+        self.tidied: list[float] = []           # ms of every time Python looked for unused objects by itself since the last line
+        gc.callbacks.append(self._tidies)
         no_sound.use()
         self.window.warm_up()
         self.window.build_all()
@@ -78,6 +80,14 @@ class Session:
                                   and (found := self._lines(frame))), [])
                 place = f'{self.now}: ' + ' '.join(lines[:1] + lines[1:][-1:])
                 self.where[place] = self.where.get(place, 0) + 1
+
+    def _tidies(self, phase: str, _info: dict):
+        if phase == 'start':
+            self._tidying = time.perf_counter()
+        elif not self._noting:
+            self.tidied.append((time.perf_counter() - self._tidying) * 1000)
+            if threading.current_thread() is not threading.main_thread():
+                self.found['tidied on another thread'] = {threading.current_thread().name: 'a Qt object could be deleted there'}
 
     @staticmethod
     def _lines(frame) -> list[str]:
@@ -115,11 +125,14 @@ class Session:
         for _ in range(3):
             self.bench.settle()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-            gc.collect()
+            if gc.isenabled():                  # (else the app does it itself: what it leaves lying counts too)
+                gc.collect()
         self.kinds.append(Counter(type(widget).__name__ for widget in self.app.allWidgets()))
         if len(self.kinds) > 2 and (more := self.kinds[-1] - self.kinds[1]):
             self.more = [f'{count} {kind}' for kind, count in more.most_common(6)]
-        self.rows.append({'after': step, 's': round(time.perf_counter() - self.begun), **memory.now(), 'widgets': len(self.app.allWidgets()), 'objects': len(gc.get_objects()), 'held': round(held), 'in': where})
+        self.rows.append({'after': step, 's': round(time.perf_counter() - self.begun), **memory.now(), 'widgets': len(self.app.allWidgets()), 'objects': len(gc.get_objects()), 'tidied': round(max(self.tidied, default=0)),
+                          'held': round(held), 'in': where})
+        self.tidied.clear()
         self.write()
         self.held, self._last, self._noting = 0.0, time.perf_counter(), False
 
@@ -232,6 +245,26 @@ def player(session: Session):
             session.note(number)
 
 
+def library(session: Session):
+    """Music while there are 5,000 songs in the list, and somebody looks around."""
+    from tools.player.logic import PlayerTrack
+    page = session.pages['player']
+    page.load(session.songs[:10])
+    session.until(lambda: len(page.queue) == 10)
+    page.queue.add([PlayerTrack(Path(f'C:/none/{n // 10}/Song {n}.mp3'), title=f'Song {n}', artist=f'Artist {n // 40}', album=f'Album {n // 10}')
+                    for n in range(5000)])
+    session.do('show 5000 songs', page._refill, 1)
+    session.do('play', lambda: page.play_row(0), 1)
+    session.note(0)
+    for turn in range(1, 7):
+        end = time.perf_counter() + 25 * session.times
+        while time.perf_counter() < end:
+            for name in ('library', 'analyzer', 'player', 'settings', 'player'):
+                session.do(f'page {name}', lambda name=name: session.window.show_tool(name), 0.3)
+        session.note(turn)
+    session.write(music={'times the sound ran dry': page.audio._feeder._dropouts, 'state at the end': page.audio.state})
+
+
 def _hash(paths) -> dict[str, str]:
     import hashlib
     return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
@@ -333,7 +366,7 @@ def all_at_once(session: Session):
         session.note(turn)
 
 
-PARTS = {'skins': skins, 'windows': windows, 'player': player, 'sets': sets, 'all': all_at_once}
+PARTS = {'skins': skins, 'windows': windows, 'player': player, 'library': library, 'sets': sets, 'all': all_at_once}
 
 
 def grows(rows: list[dict]) -> list[str]:
