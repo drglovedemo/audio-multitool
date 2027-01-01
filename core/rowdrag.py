@@ -106,8 +106,8 @@ class RowDrag(QObject):
             if was:
                 self._drop(event.position().toPoint())
             return was
-        elif kind in (QEvent.Type.MouseButtonDblClick, QEvent.Type.Hide):
-            self.stop()
+        elif kind in (QEvent.Type.MouseButtonDblClick, QEvent.Type.Hide) and (self.dragging or self._pressed is not None):
+            self.stop()                         # (only then: a list is also hidden while its window is taken down)
         return False
 
     def _moved(self, mouse: QPoint) -> bool:

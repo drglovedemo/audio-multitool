@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
-from core import motion, timetip
+from core import motion, skins, timetip
+from tests.test_access import contrast
 from tools.player.compact import SeekSlider
 
 
@@ -84,3 +85,15 @@ def test_another_window_takes_it_along(bar, qtbot):
     other.show()
     move(bar, 50)
     assert bar.tip.strip.parentWidget() is other and bar.tip.strip.y() == 50 - timetip.GAP - timetip.HEIGHT
+
+
+@pytest.mark.parametrize('mode', ['light', 'dark'])
+@pytest.mark.parametrize('name', skins.NAMES)
+def test_the_time_can_be_read_in_every_skin(name, mode, monkeypatch):
+    """In the light looks of Tracker and Two-ink it had the colour of its own label."""
+    palette = skins.get(name).palette(mode)
+    monkeypatch.setattr(timetip.theme, 'PALETTE', palette)
+    words = timetip.words_on(QColor(palette['text'])).name()
+    assert contrast(words, palette['text']) >= 4.5
+    if contrast(palette['on_primary'], palette['text']) >= 4.5:
+        assert words == QColor(palette['on_primary']).name()        # where it could be read it looks as before

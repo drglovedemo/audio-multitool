@@ -13,6 +13,13 @@ from . import motion, theme
 HEIGHT, PAD, GAP = 22, 8, 3         # px: the label, beside its words, and from it to the bar
 
 
+def words_on(ground: QColor) -> QColor:
+    """The colour of the words on the label. In most skins that is the one of the words on a main key; where that is as light or dark as the label
+    itself (the light looks of Tracker and Two-ink: nothing could be read), the one of a text box's ground."""
+    words = QColor(theme.PALETTE['on_primary'])
+    return words if abs(words.lightnessF() - ground.lightnessF()) > 0.5 else QColor(theme.PALETTE['field'])
+
+
 class _Strip(QWidget):
     """As wide as the bar and right above it; the label is painted in it. So nothing but its place along the bar can change."""
 
@@ -52,7 +59,7 @@ class _Strip(QWidget):
         painter.setBrush(QColor(palette['text']))
         round_ = min(theme.skin().radius_panel, HEIGHT / 2)
         painter.drawRoundedRect(place, round_, round_)
-        painter.setPen(QColor(palette['on_primary']))
+        painter.setPen(words_on(QColor(palette['text'])))
         painter.drawText(place, Qt.AlignmentFlag.AlignCenter, self.words)
 
 
