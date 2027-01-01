@@ -26,6 +26,7 @@ TO = '--to='                              # + a page's id: these go to that page
 NAME_ENV = 'AUDIO_MULTITOOL_INSTANCE'     # another name for the socket (tests, a test copy of the app)
 CONNECT_S = 1.0                           # reaching the running copy
 REPLY_S = 3.0                             # waiting for its "ok" (the files are in its queue)
+ONLY_WHO = 0x00100000 | 0x00010000        # SECURITY_SQOS_PRESENT, SECURITY_IDENTIFICATION: the pipe's other end may not act as this account
 
 
 def server_name() -> str:
@@ -104,24 +105,44 @@ def _send_unix(path: str, data: bytes) -> bool:
         return True
 
 
+def _session() -> int | None:
+    """The number of the sign-in this program runs in."""
+    import ctypes
+    number = ctypes.c_ulong()
+    return number.value if ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(number)) else None
+
+
+def of_others(handle: int) -> bool:
+    """Whether the pipe ``handle`` is connected to was opened in another sign-in: a pipe's name belongs to whoever takes it first on the whole
+    computer, so another account (or a service) could stand there, be told which files are opened, and keep the app from starting."""
+    import ctypes
+    number, own = ctypes.c_ulong(), _session()
+    known = ctypes.windll.kernel32.GetNamedPipeServerSessionId(ctypes.c_void_p(handle), ctypes.byref(number))
+    return bool(known) and own is not None and number.value != own
+
+
 def _send_pipe(pipe: str, data: bytes) -> bool:
     try:
         import _winapi                       # what Python's own multiprocessing uses for named pipes
     except ImportError:
         return False
+
+    def connect():
+        return _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL, _winapi.OPEN_EXISTING,
+                                  ONLY_WHO, _winapi.NULL)
     try:
         try:
-            handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL,
-                                        _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+            handle = connect()
         except OSError as error:
             if getattr(error, 'winerror', None) != _winapi.ERROR_PIPE_BUSY:
                 return False                 # no running copy
             _winapi.WaitNamedPipe(pipe, int(CONNECT_S * 1000))
-            handle = _winapi.CreateFile(pipe, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL,
-                                        _winapi.OPEN_EXISTING, 0, _winapi.NULL)
+            handle = connect()
     except OSError:
         return False
     try:
+        if of_others(handle):
+            return False
         try:
             written, _ = _winapi.WriteFile(handle, data)
         except OSError:

@@ -4,13 +4,14 @@ On Windows a console program (python.exe, ffmpeg, git, powershell) gets a consol
 something that has no console, when it is started with DETACHED_PROCESS, and by PowerShell's Start-Process. Windows Terminal then shows it over whatever
 the person is doing. So these rules hold for every Python file here:
 - every ``subprocess`` call has ``creationflags`` (or hands on ``**options`` that hold them);
-- DETACHED_PROCESS and CREATE_NEW_CONSOLE are not used;
+- DETACHED_PROCESS, CREATE_NEW_CONSOLE and, in a script for PowerShell, Start-Process are not used;
 - what stands in for the app, which is started as the app is, runs with ``tests.windowless.PYTHON``.
 """
 from __future__ import annotations
 
 import ast
 import os
+import re
 import subprocess
 import sys
 import time
@@ -33,7 +34,8 @@ STAND_INS = ('test_update.py', 'test_setup.py', 'test_moving.py', 'test_moving_w
 
 
 def python_files():
-    return [path for folder in FOLDERS for path in sorted((ROOT / folder).rglob('*.py'))] + [ROOT / 'conftest.py', ROOT / 'run.pyw']
+    found = [path for folder in FOLDERS for path in sorted((ROOT / folder).rglob('*.py'))] + [ROOT / 'conftest.py', ROOT / 'run.pyw']
+    return [path for path in found if path != Path(__file__).resolve()]         # (the examples of what is not allowed are in here)
 
 
 def window_starts(source: str) -> list[str]:
@@ -43,6 +45,8 @@ def window_starts(source: str) -> list[str]:
         name = getattr(node, 'attr', getattr(node, 'id', None))
         if name in NEVER:
             found.append(f'{node.lineno}: {name}')
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and re.search(r'^[^#\n]*Start-Process\s+-', node.value, re.MULTILINE):
+            found.append(f'{node.lineno}: Start-Process (use ProcessStartInfo with CreateNoWindow)')
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
         if node.func.attr not in STARTS or ast.unparse(node.func.value) != 'subprocess' or not node.args:
@@ -85,6 +89,7 @@ def test_no_stand_in_runs_with_the_console_python(file):
 def test_the_checks_see_what_they_look_for():
     assert window_starts('subprocess.run(["git"])\nflags = subprocess.DETACHED_PROCESS') == ['1: subprocess.run without creationflags', '2: DETACHED_PROCESS']
     assert window_starts('subprocess.run(["git"], creationflags=1)\nsubprocess.Popen(args, **options)\nsubprocess.run(["/bin/ps"])') == []
+    assert window_starts('SCRIPT = "if (1) {\\n  $p = Start-Process -FilePath $app"') == ['1: Start-Process (use ProcessStartInfo with CreateNoWindow)']
     assert console_stand_ins('Plan(start=(sys.executable, "a.py"))\nstart_there(command=lambda f: [sys.executable, f])') == [1, 2]
     assert console_stand_ins('Popen([sys.executable], creationflags=1)\nstart_check([sys.executable])') == []
 

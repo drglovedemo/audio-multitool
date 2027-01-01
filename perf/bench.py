@@ -171,7 +171,7 @@ def tag_save(files):
 def equalizer():
     import numpy as np
     t = time.perf_counter()
-    from tools.player import eq
+    from core.sound import eq
     note('equalizer: import numpy+scipy+eq (ms)', round((time.perf_counter() - t) * 1000))
     e = eq.Equalizer(48000, 2, [6, 5, 4, 2, 0, -1, 0, 2, 3, 4])
     block = np.random.default_rng(1).standard_normal((48000 // 100, 2)).astype(np.float32) * 0.2   # 10 ms blocks
