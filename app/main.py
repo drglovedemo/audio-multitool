@@ -140,6 +140,9 @@ def wait_while_moving(files, queue: bool, page: str = '') -> bool:
 
 
 def main(argv=None) -> int:
+    # Before numpy and scipy are loaded: each brings OpenBLAS, which would set 32 MB aside for every processor thread and never use them (1.5 GB with 24
+    # threads). With one thread the app's sums take as long or a little less: several songs are worked on at once anyway.
+    os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
     hidden = '--background' in args[1:]     # started at sign-in (app.autostart): only the tray icon, no window

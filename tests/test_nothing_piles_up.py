@@ -100,3 +100,23 @@ def test_a_job_that_left_the_list_is_gone(qtbot, monkeypatch):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert [job.title for job in manager.findChildren(jobs.Job)] == [job.title for job in manager.jobs] == ['job 5', 'job 6', 'job 7']
     assert answers == [f'job {number}' for number in range(8)]
+
+
+def test_the_maths_sets_no_memory_aside_for_every_processor_thread(monkeypatch):
+    """numpy and scipy each bring their own OpenBLAS: it took 32 MB per processor thread as soon as it was loaded, 1.5 GB on a computer with 24."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from app import handover, main
+    monkeypatch.setenv('OPENBLAS_NUM_THREADS', '')          # (so that it is as before afterwards)
+    monkeypatch.delenv('OPENBLAS_NUM_THREADS')
+    monkeypatch.setattr(handover, 'send', lambda *_args, **_more: True)          # as if a running copy took it: nothing else is started
+    assert main.main(['run.pyw']) == 0
+    if sys.platform != 'win32':
+        return                                  # (on a Mac the packages use the system's own maths)
+    look = 'import memory, numpy, scipy.signal; print(memory.now()["MB"])'
+    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parent.parent / 'perf'))
+    done = subprocess.run([sys.executable, '-c', look], env=env, capture_output=True, text=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+    assert float(done.stdout) < 250, done.stderr
