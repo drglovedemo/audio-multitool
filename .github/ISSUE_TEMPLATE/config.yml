@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How does it work?
+    url: https://github.com/drglovedemo/audio-multitool/blob/main/docs/guide.md
+    about: The user guide explains every page, the shortcuts, and what to do when something goes wrong.
+  - name: I found a security hole
+    url: https://github.com/drglovedemo/audio-multitool/blob/main/SECURITY.md
+    about: Please report it in private, not in an issue. This page says how.

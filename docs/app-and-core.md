@@ -46,7 +46,7 @@
      (every page since v.8.10.0: Download 61 → 42 ms, the Player 152 → 85 ms, measured when they joined). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
      A page that fails halfway is hidden and deleted, and the error page takes its place.
      **v.8.6.2 (lazy pages):** `app.main` builds `MainWindow(lazy=True, first=...)`: only the first page (the Player
-     when songs were opened, else Download) is built; every other tool gets an empty page and its sidebar
+     when songs were opened, else the page open last time, on the very first start the Player) is built; every other tool gets an empty page and its sidebar
      button, and its code is imported only when it is built. `build_rest()` builds them one per event-loop turn (the
      Player first, so its sidebar panel and ▾ menu arrive at once); with songs it waits for `startlog.when_finished`
      (first sound) or `BUILD_AFTER_SONG_MS` (3 s), so building never competes with starting playback (40 ms buffer).
@@ -144,7 +144,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   moves and shrinks a saved place into the screen that shows most of its title strip; when no screen shows 120 px of it, the
   first start's size is used. A window nobody moved keeps the place saved before, so an unplugged monitor gets it back.
   Settings is never the start page (showing it starts every program for its version): the last tool page is.
-  - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
+  - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px, more in a skin with wide letters: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
     through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller (kept for the next start, v.8.10.0: `placement.activity`). It opens at
@@ -209,11 +209,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 
 ### `app/activity.py`
 - **`BottomBar`**: one line: the running job's message/progress, or the last message
-  (`show_message(text, error=)`), plus the Activity toggle button. **V4.6 (UX-18):** while the Player has a song playing or
-  paused, a small control shows its title (`_ShrinkingLabel`, ends in "…" when narrow), **Pause/Play** and **Open Player**, on
-  every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
-  window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
-  when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
+  (`show_message(text, error=)`), the note of an update, and the Activity toggle button. The words give way first when the window is
+  narrow, so the buttons are never cut off at 960 px. (What the Player plays stood here once; since then it is in the sidebar: 5.1.)
   **v.8.10.0:** the words are a `StatusText`: too long for the room, they are painted with "…" (`text()`, screen readers and
   the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
   (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them. A running job is shown before one
@@ -336,6 +333,9 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   `_winapi.CreateFile` (waits up to 1 s with `WaitNamedPipe` when every pipe instance is busy), writes, then polls
   `PeekNamedPipe` for the "ok" (a blocking read could hang, and closing a handle during a read blocks on Windows).
 - **True once the message is written**, even without the "ok", so nothing is ever sent twice; False only before that.
+- **Windows: only to a copy in the same sign-in** (`of_others`, 1 January 2027; `single.send` asks it too). A pipe's name belongs to whoever takes it first on
+  the whole computer, so another account or a service could stand there and learn which files are opened. Then nothing is sent and this copy starts by
+  itself. The pipe is opened so that its other end may not act as the sender (`ONLY_WHO`).
 - Why not Qt's `QLocalSocket` without an application: importing QtCore alone is ~47 ms, and a `QLocalServer` made before
   the `QApplication` has no event dispatcher ("QSocketNotifier: current thread's event dispatcher…"), so listening stays
   in `single.claim`, after the `QApplication`.
@@ -404,7 +404,8 @@ Every control, attribute name and text of before is kept (tooltips that only exp
 ### `app/launch.py` and `app/startcheck.py` (V7.15): packaged builds
 - `launch.packaged()` (PyInstaller's `sys.frozen`), `program()` → `(pythonw, run.pyw)` or `(the app's program, None)`,
   `command_line(program, script, *args)` (quoted Windows command, used by `autostart` and `fileassoc`), `mac_bundle()`
-  (the packaged `.app` around `sys.executable`, else None).
+  (the packaged `.app` around `sys.executable`, else None). `on_its_own(args)` starts a program that goes on after this one ends (a new copy of the app), on
+  Windows with `CREATE_NO_WINDOW`.
 - `startcheck`: only when `AUDIO_MULTITOOL_CHECK` names a file (`main()` checks the variable; the module is not imported
   otherwise): once the window is up it records the time, imports every app module (`pkgutil.walk_packages`, tests and
   `__main__` left out) plus numpy, scipy.signal and Qt Multimedia, runs one scipy filter, counts sound outputs, writes
@@ -474,12 +475,14 @@ nothing else starts one. Starting the app loads only `tours.py` and the texts (a
 - `releases.py` (no Qt): `RELEASES_API` (list, pre-releases included), `version_key`/`newer` (hundredths), `this_system()`
   ('windows', 'mac' on Apple silicon, else None), `asset_name`, `Release`, `parse`/`newest` (drafts, odd tags, missing
   zip or `digest` skipped), `due(last, now)` (a day unless told otherwise; a check "in the future" counts as due).
-- `prepare.py` (no Qt): `this_copy()` (the folder holding the .exe, or the .app; None for source), `cannot_write`,
+- `where.py` (small, no Qt): which folder or `.app` an update replaces, and what starts it.
+- `prepare.py` (no Qt): `cannot_write`,
   `GitHub` (list + downloads from the app's release addresses only, through `app.setup.install.Web`), `Folder` (testing:
   `AUDIO_MULTITOOL_UPDATE_SOURCE`), `check`, `prepare` (temporary `.Audio Multitool-update-…` next to the app, SHA-256,
-  `unpack_zip` / `unpack_mac` + `check_signature`, `start_check` with `child_env`), `sweep`, `remove_tree`.
+  `unpack_zip` / `unpack_mac` + `check_signature`, `start_check` with `child_env`), `remember` / `find_ready` (an update made ready earlier; only the
+  very folder `update-ready.json` names), `sweep`, `remove_tree`.
 - `swap.py` (no Qt): `Plan`, `WINDOWS_SCRIPT` (PowerShell) / `MAC_SCRIPT` (`/bin/sh`) filled by `script_text`,
-  `start_helper` (writes `update-running.json`, the script, starts it detached), `confirm_started(version)` (the new
+  `start_helper` (writes `update-running.json` and the script, starts it without a window, so that it outlives the app), `confirm_started(version)` (the new
   copy's marker), `take_result()` (reads and deletes `update-result.txt`), `busy()`.
 - `runner.py`: `Updates` (QObject): `startup` (confirm + result, then `quiet_check` after 5 s), `check_now`,
   `start_update` (Job, tool "Updates"), `cancel`, `restart_now` → `restart_wanted`, `finish`/`abort_finish`; state
@@ -547,9 +550,10 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ## 7. Shared code (`core/`)
 
 ### `core/toolkit.py`
-- `ToolSpec(id, title, order, widget, description)`: frozen dataclass a tool declares in
-  `tool.py`. `widget` is `'module:Class'`, imported lazily by the registry.
-- `Context(settings, jobs, bus, log, guard, update_program=None)`: handed to every tool widget. `guard` is a
+- `ToolSpec(id, title, order, widget, description, tour, tour_name, explorer, under)`: frozen dataclass a tool declares in
+  `tool.py`. `widget` is `'module:Class'`, imported lazily by the registry; `tour` names the module with its steps of the guided tours;
+  `explorer` its lines in Explorer's right-click menu (`Line`); `under` smaller pages of its own (`Under`: DJ sets).
+- `Context(settings, jobs, bus, log, guard, update_program=None, tours=None)`: handed to every tool widget. `guard` is a
   function (`safety.current_guard`) so it always follows the current output folder.
 
 ### `core/errors.py`
@@ -570,11 +574,10 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
   tests use this). Missing/broken file → defaults; a single value of the wrong kind → that setting's default
   (v.8.10.0, `problem` kind `values`).
-- `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
-  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
-  settings files without a key simply get its default (`_merge`).
-- `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, atomic via temp file +
-  `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
+- `DEFAULTS` has every global setting with a comment beside it (output folder, program paths, how many at once, look, skin, updates…). Older
+  settings files without a key simply get its default (`_merge`), but one from before there were skins keeps Hi-fi silver. A value of the wrong kind, also
+  inside a setting that holds several (`_usable`), counts as its default; what a newer version saved is left as it is.
+- `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, in one step through `core/smallfile.py`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
   block (v.8.6.1: writes and notifies nothing when every value is already the same, compared as saved, so `True`
   and `1` differ), `on_change(listener)`.
 - Saving never raises for a file that is busy (v.8.10.0): the value stays in use and the listeners are told; 3 quick tries,
@@ -582,10 +585,22 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   The next change tries again, and closing calls `flush()`.
 - `current()`: cached singleton (re-created if the config path changes); `reset()` for tests.
 
+### `core/smallfile.py` (no Qt): the app's own small files
+Settings, lists and remembered results, never songs or reports (those go through `OutputGuard`).
+- `write(path, data, patience=, to_disk=)`: a new file with a name of its own, then `os.replace`: the file is always the old one or the new one, never
+  half. `patience`: how long to try again while another program holds it; `to_disk`: on the drive before it returns (about 4 ms, now and then 100: not on
+  the window's thread). After a failure nothing is left beside it; new files an ended app left behind go after 24 hours.
+- `to_json(data)`: readable UTF-8. Windows allows half a character (half an emoji) in a file name, which UTF-8 cannot write; then the same data is written
+  with `\ud83d` and the like, and reads back alike. (v.9.1.2 and older read that too, but cannot save such a name themselves.)
+- `ListFile(path, usable, thread_name)`: a list kept for the next start, in a file that is there only while the list has something in it. The newest call
+  wins, also over a write still on its way; entries that make no sense are left out; a file that is there but cannot be read right now raises `OSError`, so
+  nothing is written over it.
+- Used by: settings, Download's unfinished links, Library's unsaved edits, the Player's list, BPM & Key's results, DJ sets and their songs, the note of a move.
+
 ### `core/safety.py`
-- Output subfolders: `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
-  `Spotify Export`, `Playlists`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
-  export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
+- Output subfolders (`SUBFOLDERS`): `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
+  `Spotify Export`, `Playlists`, `DJ Sets`, `Edited`, `Reports`, `Artwork`, `Albums`, and `Originals backup` (old versions that could not go to the Recycle
+  Bin). (`Edited` is defined but unused; export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
 - `safe_filename(name)`: valid Windows file name (bad characters, reserved names like `CON`,
   trailing dots/spaces, length). Valid names are returned unchanged.
 - `resolve(path)`: `Path.resolve()` but never the `\\?\C:\…` long form (Windows sometimes
@@ -662,6 +677,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   stdout (the Player's decoded audio): `on_chunk(bytes)` with chunks of any length (not aligned to
   audio frames; `read1`). `on_chunk` may block (the program then waits on the full pipe); if it
   raises, the program is killed and the exception passes on.
+- `feed(args, chunks, on_stderr=, cancel=)` (v.9.1.0): the other way round, writes pieces of bytes to a program's stdin (a DJ set into FFmpeg); the program
+  sets the pace. A source that is a generator is closed before this returns or raises, so nothing it opened (the songs' decoders) goes on.
 - Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
   Windows, `start_new_session=True` on Mac (the program leads its own process group).
 - **Windows job objects** (`core/winjob.py`, v.8.10.0): each program started by `run`/`stream`/`stream_bytes` gets a job of its

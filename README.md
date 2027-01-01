@@ -4,7 +4,8 @@
 play them with an equalizer.** One app instead of five, open source, without ads or accounts.
 
 [![Latest version](https://img.shields.io/github/v/release/drglovedemo/audio-multitool?label=latest%20version&color=444)](https://github.com/drglovedemo/audio-multitool/releases/latest)
-[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-444)](LICENSE)
+[![Licence: GPL-3.0 or later](https://img.shields.io/badge/licence-GPL--3.0--or--later-444)](LICENSE)
+[![Systems: Windows 10 and 11, macOS 14.4 or newer on Apple silicon](https://img.shields.io/badge/systems-Windows%2010%2F11%20%C2%B7%20macOS%2014.4%2B%20%28Apple%20silicon%29-444)](docs/platforms.md)
 
 **[Download for Windows or Mac](https://github.com/drglovedemo/audio-multitool/releases/latest)** · [How to install](#install) ·
 [What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Website](https://geruiz.com/audio-multitool/) · [Report a problem](https://github.com/drglovedemo/audio-multitool/issues)
@@ -19,7 +20,7 @@ play them with an equalizer.** One app instead of five, open source, without ads
 | **Library & Tags** | Edit title, artist, album, cover, genre, year, BPM and key of MP3, M4A, FLAC, Ogg, Opus, WAV, AIFF and WMA files, one song or hundreds at once. Ready-made exports for Apple Music and Spotify local files. |
 | **Convert** | MP3, AAC, ALAC, FLAC, Opus, WAV and more, with presets or your own settings. Tags and covers come along. |
 | **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well and saves the results into the tags. |
-| **DJ sets** | Puts songs in a good order for mixing and shows how well each change fits. Move, pin and swap songs, then play it as a live set: mixes on the beat with eight transitions to choose from, EQ and filter. Or save it as a folder for your DJ program. |
+| **DJ sets** | Puts songs in a good order for mixing and shows how well each change fits. Move, pin and swap songs, then play it as a live set: mixes on the beat with eight transitions to choose from, EQ and filter. Save it as a numbered folder for your DJ program, or as one file with the whole mix. |
 | **Player** | Plays your files with a live equalizer (3 to 20 bands), big view, mini player, sleep timer and playlists. |
 
 - **Your original files stay as they are** unless you press one of the buttons that say otherwise. Those ask first and keep the old version.
@@ -41,16 +42,18 @@ These pictures show the **Monochrome** skin, the one a new copy begins with. **[
 Get the zip for your computer from the **[latest release](https://github.com/drglovedemo/audio-multitool/releases/latest)**
 (under **Assets**). No GitHub account and no Python needed.
 
-**Windows 10 or 11**
+**Windows 10 (version 1809 or newer) or 11, 64-bit**
 1. Right-click the zip → **Properties** → tick **Unblock** → OK. (This stops the "Windows protected your PC" warning.)
 2. Right-click it → **Extract All…** → **Extract**.
 3. Double-click **Audio Multitool.exe** in the new `Audio Multitool` folder. If Windows still warns: **More info → Run anyway**. The app then offers to
    move itself to your Programs folder.
 
-**Mac with Apple silicon (M1 or newer)**
+**Mac with Apple silicon (M1 or newer) and macOS 14.4 or newer**
 1. Double-click the zip and drag **Audio Multitool.app** to **Applications**.
 2. Open it. The app is not signed by Apple (that needs a paid account), so macOS refuses the first time: click **Done**, open
-   **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (macOS 14 or older: right-click the app → **Open**.)
+   **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (macOS 14: right-click the app → **Open**.)
+
+There is no download for Intel Macs or Linux. What was tried on which system: [Supported systems](docs/platforms.md).
 
 **The first start** asks for your language and your look, and installs the three free programs it needs (ffmpeg, yt-dlp and Deno)
 with one click. **Updates** come from inside the app: Settings → General → Updates.
@@ -61,6 +64,8 @@ with one click. **Updates** come from inside the app: Settings → General → U
 |---|---|
 | [User guide](docs/guide.md) | Every tool in detail, keyboard shortcuts, output folders, sign-in for downloads, opening songs with the app, problems |
 | [Changelog](CHANGELOG.md) | What each version changed |
+| [Report a problem, suggest something, help](CONTRIBUTING.md) | What to write, what to cut out of the log first, how to send in a change |
+| [Security](SECURITY.md) | What the app protects and what not, and how to report a hole in private |
 | [Run it from source](docs/from-source.md) | Python setup on Windows and Mac, command-line tools, tests |
 | [Architecture](ARCHITECTURE.md) | How the code is built, for contributors |
 | [Video Multitool](https://github.com/drglovedemo/video-multitool) | The sister app for video files: shrink, convert, trim, subtitles |

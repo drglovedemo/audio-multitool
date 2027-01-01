@@ -255,7 +255,7 @@ every file its download made, `link_files[index]`; a song's row: its File cell),
 each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with
 nothing to send; Clear list empties `link_files` (Clear list is greyed out while downloads run).
 After **Cancel**, `_mark_cancelled` sets every row still waiting or mid-way (any status not in
-`FINISHED`: Done, Downloaded, Skipped…, Failed, Same cover, Cancelled) to "Cancelled" and stops
+Done, Downloaded, Skipped…, Failed, Same cover, Cancelled) to "Cancelled" and stops
 its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system's own separator.
 
 ### 8.2 Library & Tags (`tools/library`)
@@ -470,7 +470,7 @@ order; V4.2 `on_output(index, path)` reports each file as soon as it is publishe
 `capabilities_text`. `Item.made_with` = the `EncodeSettings` its `output` was made with.
 
 `convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
-(`WARNING_STATUS`) and the UI draws it in the amber `WARNING` text colour (V4.0; `CHANGED` is only a row tint); failures stay red.
+(`texts.STATUS_WARNING`) and the UI draws it in the amber `WARNING` text colour (V4.0; `CHANGED` is only a row tint); failures stay red.
 
 **Form (V4.8, UX-15):** each label sits with its control in a `FlowRow` (nothing cut off on a small window). Shown are only the
 controls that apply (`_set_enabled`): Preset, Sample rate, Channels always; Rate control when the encoder has more than one; the
@@ -508,7 +508,7 @@ goes over the network. Analyzing only reads; written are an optional CSV and, wh
 
 **`dsp.py`** (numpy only, mono float32 at `RATE` = 22050 Hz):
 - **Tempo** (`estimate_tempo → Tempo(bpm, strength, alternative)`):
-  1. `onset_curve`: STFT 1024/hop 256 (86 frames/s) → 36 log-spaced bands, `log1p(100·E)`,
+  1. `onset_curves`: STFT 1024/hop 256 (86 frames/s) → 36 log-spaced bands, `log1p(100·E)`,
      positive frame-to-frame increase. Summed separately for **low (<200 Hz), middle
      (200–2500) and high (>2500)** regions, each normalized so they get an equal say
      (otherwise hi-hats outvote the kick and slow songs come out doubled). `MIN_FLUX`: a
@@ -529,7 +529,7 @@ goes over the network. Analyzing only reads; written are an optional CSV and, wh
      is shown at half speed down to `HALF_LOW` (80), below that at double (75 counts as 150: trap), and without any sign up to 160 the upper one of a pair
      whose lower one is under 85. 165-180 without a sign stays unsure. `Tempo.octave_sure` says that it is clear; the other one is kept in `alternative`.
      **Measured** with dice-rolled drum songs (`patterns.random_style`; the limits were found on 550, then checked on 400 others): shown right 385 of 400,
-     sure about 386, 377 of those right. Before: sure about a quarter, as reliable. The owner's 17 test songs: BPM sure 14 (was 5), key sure 12 (was 11).
+     sure about 386, 377 of those right. Before: sure about a quarter, as reliable. On 17 real songs: BPM sure 14 (was 5), key sure 12 (was 11).
   6. `_changes` (v.8.10.0): a song of a minute or more is heard in 3–8 parts of at least 20 s; each finds its own
      tempo within 10 % of the song's (parts without a clear beat, and one that agrees with no neighbour, have no say).
      Fastest 2.5 % above the slowest → `Tempo.changes`, the note "Tempo changes (118–130 BPM)", an unsure BPM, and the
@@ -680,17 +680,32 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
   own length is halved while it is longer than 24 s; one chosen by hand only ends where there is no room (`_Two.room`: 12 s of the song alone, 40 % of the next). "Mix now" is the same with a
   place (`now`). `look` says what can be chosen: which presets work, the room, and a suggestion from a few rules (`_suggest`: speeds, keys, a soft start, energy, a quiet end, bass). Auto is that suggestion, with its usual length (v.9.0.1; before, a simpler rule of speeds and keys).
 - **Where to leave and enter (v.9.1.0).** `form.py` reads how a whole song is built (one exact grid of bars, phrases, parts; its docstring says how), `voice.py` where there is a voice.
-  Both are kept per song in `dj-songs.json` (`chain.Ears`; raise `chain.VERSION` when they change). `choose.py` tries every good place, preset and length for two songs and counts points
+  Both are kept per song in `dj-songs.json` (`chain.Ears`, at most 5,000 songs, about 45 KB each; raise `chain.VERSION` when they change), with the file's size and time. `choose.py` tries every good place, preset and length for two songs and counts points
   against each: voices together, a line cut in half, a hole, a jump, clashing keys, bending, off the phrase. `chain.Planner` does it for a whole set, because a preset should not come again
-  and again; the player, the card, Listen, "Order again" and the export all ask it. Songs whose bars are not sure go the old way (`plan.make`, end into beginning).
+  and again; the player, the card, Listen, "Order again" and the export all ask it. Its answers belong to those two recordings, not to their names: a file that was
+  replaced, also by one with the same BPM and key, is listened to again and gets new transitions (the player looks the same way, `deck._still_known`). Songs whose bars are not sure go the old way (`plan.make`, end into beginning).
   A song is never left before 60 % and never entered after 30 %, so two mixes of one song cannot meet.
 - **A cut (v.9.1.1)** takes 12 ms and is over before the beat (`plan.before_the_beat`: a drum begins 15 to 25 ms before the place where the grid counts it, so a cut on the grid softened the
   next song's first drum and let the other song's be heard). It takes along what is played before the first full bar (`chain._from_its_start`), and enters in the middle only where `one_sure`.
 - **A drop (v.9.1.1)** lands only where `Form.hits` says that the bass hits on the "one" and the bass goes on (`Side.drop_cost`); a part that was going on already costs `PLAIN_DROP`. Its
   place is counted back from there, so it need not begin with a phrase. Bars not known: `Heard.drop` says the same of the song's first 48 s. None: `plan.NO_BASS`, and another preset is taken.
-- **Measured** on 46 songs with their voices separated by another program (Demucs, only for the test): see the plan of v.9.1.0 in the maintainer's notes.
+- **The voice detector (`voice.py`), what it is and is not.** Only the choice of transitions uses it: a wrong answer costs a transition points, it never
+  changes or deletes a sound.
+  - *What it does:* says for every tenth of a second how likely somebody sings or raps. A very small network of our own (3,137 numbers, in the file itself)
+    looks at 20 bands of the sound (how loud, how much of it is at the sides, how much of it is new) and at what stands out from the beat that repeats.
+  - *What it learned from:* 47 songs, nearly all of them rap by the same few artists, and mixes made of their beats and voices. They are the maintainer's own
+    copies and are not handed out. What was a voice was said by Demucs, a program that takes songs apart, and errs too. So Demucs made the answers it
+    learned from, not only those of the test. Demucs is not in the app and not needed to run it.
+  - *How good it is,* measured once, on artists it had not learned from: right in 94 % of the bars (91 % when bars with and without a voice count the same).
+    Where it says more than 0.8, 97 % had a voice; below 0.2, 13 % had one after all. It finds the exact start or end of a line less than half of the time.
+  - *Limits:* other music may come out worse. Lead melodies, swelling strings and rhythmic noise can pass for a voice.
+  - *What cannot be repeated or checked any more:* the program that trained it, its settings, the list of songs and the answers are lost. So nobody can
+    make it again or check these figures. Whether the rights to those songs and Demucs' terms allow such training could not be settled either.
+  - `tests/test_voice_model.py` holds its numbers and its answers to made-up sounds still, so that no change goes unnoticed.
 - **The export (`mixfile.py`):** `plans` → `sound` (the same `MixStream`, it gives way while something plays) → `proc.feed` → FFmpeg; chapters in a second `-c copy` pass. FFmpeg writes Opus
-  chapters up to a second late, so Opus, Ogg and FLAC get them as tags; WAV and WavPack have only the list.
+  chapters up to a second late, so Opus, Ogg and FLAC get them as tags; WAV and WavPack have only the list. **The finished file is looked at before it is saved**
+  (`_wrong`, about 0.05 s however long it is): ffprobe can read it, it has one audio track, it is as long as the sound that went in (`LOST_S`), every song came
+  in, and the chapters stand where the songs begin (`BESIDE_S`). Otherwise nothing is saved and the reason is said. However it ends, no decoder goes on.
 - **The echo** (`MixStream._echo_of`, v.9.1.2) is the last beat in which something was heard, without its bass, each time fainter (`recipes.echo_at`, silent before it stops) and darker.
   The repeats come on the next song's beats: speeds within 3 % (`plan.ECHO_BEND`) are matched, beyond it the next song stays as it is and the gap between repeats is one of its beats. It
   begins as a cut does: before the beat, with the whole start of the next song, in its middle only where `one_sure`. 8 beats instead of 4 where the next song starts thin.
@@ -710,7 +725,7 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
 - **`column.py`** gives the player and the song's panel their room: in a low window the player leaves out what comes next, then the song's panel goes.
 - To judge it by ear: `design/ear-check/` (not in git) can hold a page with real mixes.
 
-**The tour of DJ sets (v.8.41.0, `tour.py`, `tour_example.py`):** 15 steps on an example: a second `AnalyzerTab`, put over the person's page in its
+**The tour of DJ sets (v.8.41.0, `tour.py`, `tour_example.py`):** 16 steps on an example: a second `AnalyzerTab`, put over the person's page in its
 `QStackedLayout` and deleted afterwards. The person's page stays behind it and goes on working, so nothing has to be put back and it can run
 during an analysis. The example lasts nowhere: `Nowhere` instead of `setstore.Store` (`AnalyzerTab(store=)`, `SetView(store=)`: the 0.7 s timer
 writes into nothing), `NoJobs` (it cannot analyze, order or save), a bus of its own (no Player), no output folder, and settings it can only
@@ -728,7 +743,7 @@ a new analysis and removed songs; adding songs, Clear or removing the chosen son
 
 The engine (`stream.py`, `output.py`, `eq.py`, `limiter.py`, `bands.py`) is in `core/sound` since v.8.44.0: the DJ sets' player uses it too.
 
-Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
+Plays songs, through a live equalizer of 3 to 20 bands, ten at first (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
 Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decided: after
 BPM & Key, Settings moved to Ctrl+6, videos play as sound only).
 
@@ -832,7 +847,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 sound thread waited up to 5 ms for each of its many turns, and the output ran dry.)
 - `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
   (`play(path, start)`, `next(path, token)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
-  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread, while there is something to do) carries them out, looks at the outputs if a
+  `close`); `tick()` (every `TICK_MS` = 5 ms on the sound thread, while there is something to do) carries them out, looks at the outputs if a
   change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
   `ended` (path), `joined` (token), `error` (a message for the user), `device` (name of the output being opened), `format`.
@@ -948,7 +963,7 @@ sound thread waited up to 5 ms for each of its many turns, and the output ran dr
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs; `LIST_LOW_HEIGHT`, 124 px, while the sliders are closed) instead of shrinking to its header.
 Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯**;
-**Edit tags** / **Big view** / **Mini player** at their right (`OneLine`: icons alone when narrow); *now playing* (`arrange_head`: the cover, 140 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
+**Edit tags** / **Big view** / **Mini player** at their right (`OneLine`: icons alone when narrow); *now playing* (the cover, 140 px at first, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
 next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the equalizer row; the search bar (`find.py`); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with three level marks on its small cover (v.8.2.0,
 `levels.py`: `LevelDelegate` draws them, `LevelClock` moves them while playing and the

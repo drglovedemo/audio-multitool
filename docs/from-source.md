@@ -1,11 +1,12 @@
 # Run Audio Multitool from source
 
 For everyone who wants to change the code or use the command-line tools. The ready-made app needs none of this:
-[download it](https://github.com/drglovedemo/audio-multitool/releases/latest).
+[download it](https://github.com/drglovedemo/audio-multitool/releases/latest). Which Windows and macOS it needs:
+[docs/platforms.md](platforms.md). How to send in a change: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Setup (Windows)
 
-1. Install **Python 3.15** from [python.org](https://www.python.org/) (the version in `.python-version`; GitHub's checks use the same). Enable **Add Python to PATH** if the installer offers it.
+1. Install **Python 3.15** from [python.org](https://www.python.org/) (the version in `.python-version`, which the app is tested and built with). Enable **Add Python to PATH** if the installer offers it.
 2. Get the project: on [its GitHub page](https://github.com/drglovedemo/audio-multitool) click **Code → Download ZIP** and extract it (or `git clone https://github.com/drglovedemo/audio-multitool.git`). Open the project folder in File Explorer. Click the address bar, type `powershell`, and press Enter. Create the project's private Python environment and install its packages:
    ```powershell
    py -3.15 -m venv .venv
@@ -43,7 +44,7 @@ To start with the console visible (to see errors), run this from the project fol
    ```bash
    brew install python@3.15 ffmpeg yt-dlp deno
    ```
-   Use Python 3.15 (the version in `.python-version`; GitHub's checks use the same). Available audio formats depend on the installed ffmpeg: Convert only offers presets it supports. The Mac build checked for this project lacks `libvorbis`, so it does not offer Ogg Vorbis.
+   Use Python 3.15 (the version in `.python-version`, which the app is tested and built with). Available audio formats depend on the installed ffmpeg: Convert only offers presets it supports. The Mac build checked for this project lacks `libvorbis`, so it does not offer Ogg Vorbis.
 2. Get the project: on [its GitHub page](https://github.com/drglovedemo/audio-multitool) click **Code → Download ZIP** and open the zip (or `git clone https://github.com/drglovedemo/audio-multitool.git`). In Terminal, type `cd ` (with a space), drag the project folder from Finder into Terminal, and press Enter. Then set up its own Python environment:
    ```bash
    python3.15 -m venv .venv
@@ -86,14 +87,14 @@ On a Mac, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. The Play
 
 ```
 app/      the window: sidebar, Activity log, Settings
-packager/ builds the packaged app (PyInstaller); see docs/packaging.md
-core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, theme
+packager/ builds the packaged app (PyInstaller), runs all tests, checks the code; see docs/packaging.md
+core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, sound engine, theme
 tools/    one folder per tool (downloader, library, converter, analyzer = BPM & Key, player)
           each has logic.py (the work), ui.py (its page) and tests/
           the first four also have cli.py and __main__.py for command-line use
 ```
 
-Tools never import from each other, so each one can be changed on its own. Colours all come from one palette in `core/theme.py`.
+Tools never import from each other, so each one can be changed on its own. Colours come from `core/theme.py` and the skins in `core/skins`. The whole picture: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Tests
 
@@ -111,6 +112,19 @@ On a Mac:
 .venv/bin/python -m pytest -q --online -m online   # only real-download tests
 ```
 
-The ordinary run skips online tests; add `--online` without `-m online` to run everything, including real downloads. Tests need ffmpeg, ffprobe and yt-dlp on PATH, even if you set their paths in the app. They use temporary settings and test sounds, leaving your music and real settings alone. Allow roughly a minute on the Mac; timing varies by computer.
+The ordinary run skips online tests; add `--online` without `-m online` to run everything, including real downloads. Tests need ffmpeg, ffprobe and yt-dlp on PATH, even if you set their paths in the app. They use temporary settings and test sounds, leaving your music and real settings alone, and they open no window and make no sound.
 
-GitHub also runs the offline tests on Windows and macOS for every push and pull request (the repository's **Actions** tab shows the result). How the tests work: [docs/tests.md](tests.md).
+There are more than 5,000 tests, so one after another they take a while. `packager/run_tests.py` runs them in parts beside each other (a few minutes on
+a fast computer), and a few test files alone take seconds: `… -m pytest -q tools/library/tests`.
+
+**Before you send in a change**, also let the code be looked over (about 15 seconds; the first time it gets its own programs from the internet and
+keeps them in `build/quality-env`):
+
+```powershell
+.\.venv\Scripts\python.exe packager\quality.py
+```
+
+On a Mac: `.venv/bin/python packager/quality.py`.
+
+Nothing runs on GitHub: no tests start by themselves on a push or a pull request. The maintainer runs all of them on a Windows PC and on a rented Mac
+before each release. How the tests work: [docs/tests.md](tests.md).
