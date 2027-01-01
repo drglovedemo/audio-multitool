@@ -59,7 +59,8 @@ versions are kept. User-facing download and start steps are in README.md ("Insta
 behind if it crashes). **Measured start (window up, off-screen, a Windows PC):** packaged 0.64 s (3.15) / 0.69 s (3.14)
 vs source 0.84 s with a normal `.venv`. The packaged copy does not import anything earlier than the source version:
 the same lazy imports (numpy, scipy only when used) stay lazy inside the build.
-Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB); downloads (v.9.1.2): Windows 111 MB, Mac 77 MB.
+Size: ~200 MB unpacked on Windows (v.9.2.0; 253 MB before: `recipe.NEEDLESS_FILES` says what is left out and why); downloads: Windows 89 MB, Mac 76 MB. Most of it is
+Qt, then scipy with its maths library and numpy with the same one again. scipy cannot be cut down: `scipy.signal` loads nearly all of it.
 
 ## 3. External programs: not bundled, installed on first start (V7.3)
 

@@ -69,18 +69,31 @@ def faults(top: QWidget) -> list[str]:
     return sorted(set(found))
 
 
+def take_out_tools() -> dict:
+    """What a tool says about itself (its tool.py) is read once, in the language of that moment: forget it, so that it is read again."""
+    names = [name for name in sys.modules if re.fullmatch(r'tools\.\w+\.tool', name)]
+    for name in names:
+        package = sys.modules[name.rpartition('.')[0]]
+        if hasattr(package, 'tool'):            # (a package remembers its module as well)
+            del package.tool
+    return {name: sys.modules.pop(name) for name in names}
+
+
 @pytest.fixture
 def window(qtbot, monkeypatch):
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+    before = take_out_tools()
     language.use(language.SPANISH)
-    for name in [name for name in sys.modules if re.fullmatch(r'tools\.\w+\.tool', name)]:
-        monkeypatch.delitem(sys.modules, name)      # what a tool says about itself is read once: after the language was chosen, as in the app
     win = MainWindow()
     qtbot.addWidget(win)
     win.resize(1280, 800)
     win.show()
     yield win
     language.use(language.ENGLISH)
+    take_out_tools()                            # the Spanish ones: also when nobody had read them before this test
+    for name, module in before.items():
+        sys.modules[name] = module
+        sys.modules[name.rpartition('.')[0]].tool = module
 
 
 def a_set(window, tmp_path):

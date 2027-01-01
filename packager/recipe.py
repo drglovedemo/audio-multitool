@@ -49,7 +49,7 @@ QT_LIBRARIES = ('PySide6', 'PySide6_Essentials', 'PySide6_Addons', 'shiboken6')
 PYTHON_LICENCE_FOLDER = 'licenses/python'
 
 
-# Windows: files that come along because something could use them, and nothing in the app does (57 of 253 MB, v.9.2.0): a drawing engine for OpenGL without a
+# Windows: files that come along because something could use them, and nothing in the app does (54 of 253 MB, v.9.2.0): a drawing engine for OpenGL without a
 # graphics card, Qt's PDF, QML, Quick, on-screen keyboard and its own https (the app's goes through Python's), Qt's words in other languages than Spanish, and
 # an OpenSSL of some other program on this computer that PyInstaller picked up for Qt's https. check.py starts the app without them.
 NEEDLESS_FILES = re.compile(r'''PySide6/(?:opengl32sw\.dll|Qt6(?:OpenGL|Pdf|Qml\w*|Quick\w*|VirtualKeyboard\w*)\.dll

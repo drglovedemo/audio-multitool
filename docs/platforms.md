@@ -15,7 +15,7 @@
 version for Windows 10. Python 3.15 [needs](https://docs.python.org/3.15/using/windows.html) Windows 10 or newer. On an older system the app does not
 start. Microsoft itself no longer updates the usual editions of Windows 10.
 
-**Room:** about 250 MB for the app and a few hundred MB for ffmpeg, yt-dlp and Deno, which the app gets on its first start. The equalizer, BPM & Key and DJ
+**Room:** about 200 MB for the app and a few hundred MB for ffmpeg, yt-dlp and Deno, which the app gets on its first start. The equalizer, BPM & Key and DJ
 sets need no graphics card.
 
 ## 15. Windows and macOS: what differs
