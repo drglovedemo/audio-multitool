@@ -371,6 +371,7 @@ def test_a_folder_build_is_installed_whole_and_found_before_an_old_single_file(r
 @pytest.mark.parametrize('members, message', [
     ({'../escaped.exe': b'x', 'PROGRAM': b'y'}, 'damaged'),
     ({'/abs.exe': b'x', 'PROGRAM': b'y'}, 'damaged'),
+    ({'_internal/C:/escaped.exe': b'x', 'PROGRAM': b'y'}, 'damaged'),      # a drive further on also leads out of the folder
     ({'sub/PROGRAM': b'y'}, 'is not in it'),
 ])
 def test_a_folder_build_with_unsafe_or_missing_names_is_refused(recipes, empty_path, monkeypatch, tmp_path, members,

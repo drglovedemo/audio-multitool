@@ -1,0 +1,30 @@
+// The rules for pyright (packager/quality.py runs it and leaves out the kinds of message that are nearly always noise: NOISE there).
+// It looks for what goes wrong when code is moved or renamed: a name that is no longer in a module, a wrong number of arguments, an import of a
+// file that is gone. It runs without PySide6 and numpy on purpose: with their type files there were 1300 messages and not one more real mistake.
+{
+    "include": ["app", "core", "tools", "packager", "perf", "design", "run.pyw", "conftest.py"],
+    "exclude": ["**/__pycache__", "**/tests"],
+    // Nothing is reported in these. Take a file out as soon as its reason is gone.
+    "ignore": [
+        "core/net.py",                          // parts of classes that only work in front of http.client's own
+        "tools/analyzer/live/chain.py",         // values handed on with *, which pyright cannot count
+        "tools/analyzer/live/knob.py"           // the same
+    ],
+    "typeCheckingMode": "basic",
+    "pythonVersion": "3.15",
+    "pythonPlatform": "All",
+    "reportMissingModuleSource": false,
+    // "this could be None" and "this could be another type": 800 messages here, one of them a (very rare) real mistake
+    "reportOptionalMemberAccess": false,
+    "reportOptionalSubscript": false,
+    "reportOptionalIterable": false,
+    "reportOptionalCall": false,
+    "reportOptionalOperand": false,
+    "reportArgumentType": false,
+    "reportAssignmentType": false,
+    "reportReturnType": false,
+    "reportOperatorIssue": false,
+    "reportIndexIssue": false,
+    "reportGeneralTypeIssues": false,
+    "reportRedeclaration": false            // the same function made for each system; Ruff (F811) finds the real ones
+}

@@ -18,6 +18,8 @@ import tempfile
 import time
 from pathlib import Path
 
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)          # no console window on the screen
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -60,15 +62,15 @@ def make_songs():
     base.mkdir()
     cover = base / 'cover.png'
     subprocess.run([ffmpeg, '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=600x600', '-frames:v', '1', str(cover)],
-                   check=True)
+                   check=True, creationflags=NO_WINDOW)
     long_mp3 = base / 'long.mp3'
     subprocess.run([ffmpeg, '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=30', '-f', 'lavfi', '-i',
-                    'sine=frequency=440:duration=30', '-filter_complex', 'amerge', '-b:a', '192k', str(base / 'plain.mp3')], check=True)
+                    'sine=frequency=440:duration=30', '-filter_complex', 'amerge', '-b:a', '192k', str(base / 'plain.mp3')], check=True, creationflags=NO_WINDOW)
     subprocess.run([ffmpeg, '-loglevel', 'error', '-i', str(base / 'plain.mp3'), '-i', str(cover), '-map', '0', '-map', '1',
                     '-c', 'copy', '-id3v2_version', '3', '-metadata', 'title=Song', '-metadata', 'artist=Bench',
-                    '-metadata', 'album=Bench', str(long_mp3)], check=True)
+                    '-metadata', 'album=Bench', str(long_mp3)], check=True, creationflags=NO_WINDOW)
     flac = base / 'song.flac'
-    subprocess.run([ffmpeg, '-loglevel', 'error', '-i', str(base / 'plain.mp3'), '-metadata', 'title=Song', str(flac)], check=True)
+    subprocess.run([ffmpeg, '-loglevel', 'error', '-i', str(base / 'plain.mp3'), '-metadata', 'title=Song', str(flac)], check=True, creationflags=NO_WINDOW)
     for i in range(N_SONGS):
         folder = music / f'Artist {i // 50}' / f'Album {i // 10}'
         folder.mkdir(parents=True, exist_ok=True)
@@ -86,10 +88,10 @@ def startup():
             'print(a-t, b-a, c-b, d-c, len(sys.modules), memory.rss_mb())') % (ROOT, ROOT / 'perf')
     rows, lazy = [], []
     for _ in range(3):
-        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=dict(os.environ))
+        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=dict(os.environ), creationflags=NO_WINDOW)
         rows.append([float(x) for x in out.stdout.split()[-6:]])
         out = subprocess.run([sys.executable, '-c', code.replace('MainWindow()', 'MainWindow(lazy=True)')],
-                             capture_output=True, text=True, env=dict(os.environ))
+                             capture_output=True, text=True, env=dict(os.environ), creationflags=NO_WINDOW)
         lazy.append([float(x) for x in out.stdout.split()[-6:]])
     note('startup: build MainWindow as the app does, first page only (ms)',
          round(statistics.median(r[2] for r in lazy) * 1000))
@@ -102,11 +104,11 @@ def startup():
     note('startup: show + first paint (ms)', round(med[3] * 1000))
     note('startup: modules loaded at first paint', int(med[4]))
     t = time.perf_counter()
-    subprocess.run([sys.executable, '-c', 'pass'])
+    subprocess.run([sys.executable, '-c', 'pass'], creationflags=NO_WINDOW)
     note('startup: bare python interpreter (ms)', round((time.perf_counter() - t) * 1000))
     out = subprocess.run([sys.executable, '-X', 'importtime', '-c', 'import sys; sys.path.insert(0, r"%s"); '
                           'from PySide6.QtWidgets import QApplication; app=QApplication([]); from app.window import MainWindow; '
-                          'MainWindow()' % ROOT], capture_output=True, text=True, env=dict(os.environ))
+                          'MainWindow()' % ROOT], capture_output=True, text=True, env=dict(os.environ), creationflags=NO_WINDOW)
     tops = []
     for line in out.stderr.splitlines():
         parts = line.split('|')
@@ -169,7 +171,7 @@ def tag_save(files):
 def equalizer():
     import numpy as np
     t = time.perf_counter()
-    from tools.player import eq
+    from core.sound import eq
     note('equalizer: import numpy+scipy+eq (ms)', round((time.perf_counter() - t) * 1000))
     e = eq.Equalizer(48000, 2, [6, 5, 4, 2, 0, -1, 0, 2, 3, 4])
     block = np.random.default_rng(1).standard_normal((48000 // 100, 2)).astype(np.float32) * 0.2   # 10 ms blocks

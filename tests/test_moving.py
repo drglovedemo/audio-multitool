@@ -20,6 +20,7 @@ from app.update.where import Copy, program_in
 from core import __version__, system
 from app.update.where import NAME
 from core.proc import CancelToken
+from tests.windowless import PYTHON
 
 windows = pytest.mark.skipif(not system.IS_WINDOWS, reason='Windows only')
 ROOT = Path(__file__).resolve().parent.parent
@@ -633,7 +634,7 @@ def test_with_a_real_program(downloaded, monkeypatch, ending):
     ready = work.prepare(downloaded, cancel=CancelToken())
     said = work.put_in_place(ready, {})
     begun = time.monotonic()
-    runs = work.start_there(ready, said, seconds=60, command=lambda folder: [sys.executable, folder / 'stand_in.py', ROOT, ending, __version__])
+    runs = work.start_there(ready, said, seconds=60, command=lambda folder: [PYTHON, folder / 'stand_in.py', ROOT, ending, __version__])
     assert runs == (ending == 'runs') and time.monotonic() - begun < 50
     assert files.version_of(there().folder) == (__version__ if runs else '0.2.0')
 

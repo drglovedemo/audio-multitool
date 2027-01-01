@@ -64,6 +64,9 @@ def send(name: str, paths, queue: bool = False, to: str = '') -> bool:
     socket.connectToServer(name)
     if not socket.waitForConnected(CONNECT_MS):
         return False
+    if system.IS_WINDOWS and handover.of_others(int(socket.socketDescriptor())):
+        socket.abort()                           # somebody else's under our name: nothing is told to it, and this copy starts
+        return False
     socket.write(handover.message(paths, queue, to))
     socket.flush()
     written = socket.waitForBytesWritten(CONNECT_MS) or socket.bytesToWrite() == 0

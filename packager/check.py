@@ -48,7 +48,7 @@ def run_once(args: list[str], timeout: float = TIMEOUT_S) -> tuple[dict, float]:
                    AUDIO_MULTITOOL_CHECK=str(report), AUDIO_MULTITOOL_MOTION='off')
         env.setdefault('QT_QPA_PLATFORM', 'offscreen')
         started = time.time()
-        done = subprocess.run(args, env=env, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(args, env=env, capture_output=True, text=True, timeout=timeout, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if not report.is_file():
             raise RuntimeError(f'The app ended (code {done.returncode}) without writing its report.\n'
                                f'{(done.stderr or done.stdout)[-3000:]}')

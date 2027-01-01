@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -26,6 +27,7 @@ from app.update import prepare, releases, runner, swap, texts, where
 from core import __version__, shown_version, system
 from core.errors import Cancelled
 from core.proc import CancelToken
+from tests.windowless import PYTHON
 
 ROOT = Path(__file__).resolve().parent.parent
 NEWER, OLDER = '99.5', '0.5'            # always newer / older than the app's own version
@@ -406,6 +408,19 @@ def test_a_prepared_update_that_is_not_exactly_the_tested_one_is_never_used(inst
     assert prepare.find_ready(release, copy) is None
 
 
+@pytest.mark.parametrize('name', ['another', 'the same'])
+def test_a_ready_folder_somebody_else_put_there_is_never_used(installed, no_start_check, name):
+    """Where another account of the computer may make folders beside the app, it could put a copy of a ready update there, note and all,
+    and change it later. Only the folder this app made itself counts."""
+    ready = made_ready(installed)
+    planted = ready.work.with_name(prepare.WORK_PREFIX + 'planted')
+    shutil.copytree(ready.work, planted)
+    ready.work.rename(ready.work.with_name('put away'))
+    if name == 'the same':
+        planted.rename(ready.work)
+    assert prepare.find_ready(release_of(), installed) is None
+
+
 def test_a_note_that_cannot_be_written_does_not_stop_the_update(installed, no_start_check, monkeypatch):
     def refuse(folder, cancel=None):
         raise PermissionError(13, 'Access is denied')
@@ -465,7 +480,7 @@ def run_helper(tmp_path, *, crash=False, old_lives_s=1.0, close_s=30, hold=None)
     old = subprocess.Popen([sys.executable, '-c', f'import time; time.sleep({old_lives_s})'],
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     plan = swap.Plan(pid=old.pid, install=install, new=new, work=work, old_version='1.0', new_version='2.0',
-                     start=(sys.executable, str(install / 'fake_app.py'), str(log), str(ROOT)))
+                     start=(PYTHON, str(install / 'fake_app.py'), str(log), str(ROOT)))
     held = open(hold(install), 'rb') if hold else None
     try:
         helper = swap.start_helper(plan, dict(os.environ), close_s=close_s, move_s=3, start_s=30)
@@ -478,8 +493,10 @@ def run_helper(tmp_path, *, crash=False, old_lives_s=1.0, close_s=30, hold=None)
         if old.poll() is None:
             old.kill()
     result = swap.take_result()
-    deadline = time.time() + 10         # let the started stand-in finish, so its folder can be cleaned up
-    while time.time() < deadline and log.exists() and not log.read_text().strip():
+    # Let the started stand-in finish, so its folder can be cleaned up. On a busy computer it starts after the helper has ended.
+    starts = {'not-closed': 0, 'did-not-start': 2}.get(result.code if result else '', 1)
+    deadline = time.time() + 15
+    while time.time() < deadline and (log.read_text().count('\n') if log.exists() else 0) < starts:
         time.sleep(0.1)
     time.sleep(1.3)
     return install, work, result, (log.read_text().split('\n')[:-1] if log.exists() else [])
@@ -502,6 +519,18 @@ def test_the_helper_puts_the_old_copy_back_when_the_new_one_does_not_start(tmp_p
     assert (install / 'version.txt').read_text() == '1.0'
     assert started == ['started 2.0', 'started 1.0']            # the old version is started again
     assert any('closed at once' in line for line in result.log)
+
+
+@pytest.mark.parametrize('crash', [False, True])
+@pytest.mark.parametrize('name', ["it's $HOME `x` $(exit) & %TEMP% \u00e9 \u65e5\u672c", 'O\u2019Brien\u2019s \u2018apps\u2019 \u201ax\u201b', 'apps [new] (1)'],
+                         ids=['signs', 'curly quotes', 'brackets'])
+def test_the_helper_works_in_a_folder_with_any_name(tmp_path, name, crash):
+    """PowerShell takes curly quotes for plain ones, and brackets in a folder's name for a pattern."""
+    (tmp_path / name).mkdir()
+    install, _, result, started = run_helper(tmp_path / name, crash=crash)
+    assert result.code == ('did-not-start' if crash else 'ok'), result
+    assert (install / 'version.txt').read_text() == ('1.0' if crash else '2.0')
+    assert started == (['started 2.0', 'started 1.0'] if crash else ['started 2.0'])
 
 
 def test_the_helper_changes_nothing_when_the_app_does_not_close(tmp_path):
