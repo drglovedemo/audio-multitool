@@ -846,6 +846,7 @@ class LibraryTab(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setAccessibleName(texts.TOOL_NAME)          # (Tab stops here, for the keys that scroll)
         content = QWidget()
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll, 1)

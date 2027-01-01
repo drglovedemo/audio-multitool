@@ -466,8 +466,8 @@ def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monke
     assert any(isinstance(b, QToolButton) for b in buttons)            # the sidebar's ▾ is among them
     kinds = {b.metaObject().className() for b in buttons
              if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, PictureCard, Swatch, MixKey, QCheckBox))}
-    assert kinds <= {'QTableCornerButton'}, kinds        # a new kind of button needs its own fade (Qt's table corner is
-                                                         # the headers' empty corner, not a button anyone sees)
+    assert kinds <= {'QTableCornerButton', '_Choice'}, kinds        # a new kind of button needs its own fade (Qt's table corner is the headers'
+                                                                    # empty corner, and live/mixtiles.py's _Choice paints nothing: no button anyone sees)
 
 
 def test_a_switch_fades_its_hover_colours(qtbot, app_style, monkeypatch):

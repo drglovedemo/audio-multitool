@@ -11,10 +11,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPersistentModelIndex, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QAbstractItemView, QWidget
+from PySide6.QtWidgets import QAbstractItemView
 
 from core import theme
 from core.settings import ROWS_ROOMY
+from core.widgets import PaintedSlider
 
 from . import logic, texts
 from .logic import ROW_COVER_LEAST as LEAST, ROW_COVER_MOST as MOST
@@ -28,7 +29,7 @@ KEYS = {Qt.Key.Key_Down: STEP, Qt.Key.Key_Right: STEP, Qt.Key.Key_Plus: STEP,
 RESET_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)
 
 
-class RowSize(QWidget):
+class RowSize(PaintedSlider):
     """The grip, and the size it sets."""
 
     def __init__(self, tab):
@@ -43,6 +44,7 @@ class RowSize(QWidget):
         self.setCursor(Qt.CursorShape.SizeFDiagCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setAccessibleName(texts.ROW_GRIP)
+        self.asked.connect(self.choose_for_good)
         self.setToolTip(texts.ROW_GRIP_TIP)
         self.header.lead = {0: LEFT + SIDE}      # the word "Title" makes room
         self.header.installEventFilter(self)
@@ -86,6 +88,7 @@ class RowSize(QWidget):
             bar = table.verticalScrollBar()
             bar.setValue(bar.value() + round(away * table.visualRect(table.model().index(top.row(), 0, top.parent())).height()))
         self.setAccessibleDescription(texts.ROW_GRIP_SIZE.format(size=self.side))
+        self.show_value(self.side, LEAST, MOST)
 
     def _row_at_top(self) -> tuple[QPersistentModelIndex, float]:
         """(the row, the share of it that is above the list's edge)"""
@@ -95,6 +98,10 @@ class RowSize(QWidget):
 
     def choose(self, side: float):
         self.show_size(round(max(LEAST, min(MOST, side))))
+
+    def choose_for_good(self, side: float):
+        self.choose(side)
+        logic.save_options(row_cover=self.side)
 
     def reset(self):
         """Back to the usual size."""
@@ -134,8 +141,7 @@ class RowSize(QWidget):
 
     def keyPressEvent(self, event):         # noqa: N802
         if event.key() in KEYS:
-            self.choose(self.side + KEYS[event.key()])
-            logic.save_options(row_cover=self.side)
+            self.choose_for_good(self.side + KEYS[event.key()])
         elif event.key() in RESET_KEYS:
             self.reset()
         else:

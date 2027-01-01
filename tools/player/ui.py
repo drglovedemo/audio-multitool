@@ -168,6 +168,7 @@ class PlayerTab(QWidget):
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setAccessibleName(texts.TOUR_TITLE)         # (Tab stops here, for the keys that scroll)
         content = _Content()
         self.scroll.setWidget(content)
         self.scroll.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self, self._drop_scroll_bar))

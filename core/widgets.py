@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QKeySequence, QShortcut, QWindow
+from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlider, QApplication, QCheckBox, QComboBox, QFrame,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
                                QStyledItemDelegate, QTabBar, QTextEdit, QToolButton, QTreeView, QWidget)
@@ -87,6 +87,43 @@ def tab_focus(widget: QWidget):
     """Make a button reachable with the Tab key but not by a mouse click, so the
     keyboard stays where it was (a list, a text box) after a click."""
     widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
+
+# ---------- what a screen reader is told ----------
+
+def tell_reader(widget: QWidget, words: str, urgent: bool = False):
+    """Have a screen reader say ``words``, without a sound. Never ``QAccessible.Event.Alert`` for this: with it Windows
+    plays its error sound for every message, also "Saved 1 song"."""
+    if QAccessible.isActive():
+        event = QAccessibleAnnouncementEvent(widget, words)
+        if urgent:
+            event.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
+        QAccessible.updateAccessibility(event)
+
+
+class PaintedSlider(QAbstractSlider):
+    """The base of a bar that paints itself and has its own mouse and keys: to a screen reader it is a slider with a value, not just
+    something with a name. ``show_value`` says where it stands; ``asked`` comes when the screen reader itself moves it."""
+    asked = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._showing = False
+        self.valueChanged.connect(lambda value: None if self._showing else self.asked.emit(value))
+
+    def show_value(self, value: float, least: float, most: float):
+        self._showing = True
+        try:
+            self.setRange(round(least), round(most))
+            self.setValue(round(value))
+        finally:
+            self._showing = False
+
+    def wheelEvent(self, event):            # noqa: N802 (Qt's name)
+        event.ignore()                      # (the page behind it scrolls, as with any other part of it)
+
+    def keyPressEvent(self, event):         # noqa: N802 (Qt's name)
+        event.ignore()                      # Qt's own keys for a slider would move only the value a screen reader hears
 
 
 def opens_menu(widget: QAbstractButton, show):
@@ -1011,6 +1048,7 @@ class Segmented(QWidget):
         for number, (key, text) in enumerate(options):
             item = _Segment(text)
             item.setCheckable(True)
+            item.setAutoExclusive(True)         # (the group sees to that; it makes them radio buttons to a screen reader)
             item.setProperty('role', 'segment')
             item.setProperty('place', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
             item.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1019,6 +1057,12 @@ class Segmented(QWidget):
             self.buttons[key] = item
             layout.addWidget(item)
         self.set_value(value or options[0][0])
+
+    def setAccessibleName(self, name: str):     # noqa: N802 (Qt's name)
+        """What is chosen here. The keyboard is always on one of the parts, so each of them says it too."""
+        super().setAccessibleName(name)
+        for item in self.buttons.values():
+            item.setAccessibleDescription(name)
 
     def value(self) -> str:
         return next(key for key, item in self.buttons.items() if item.isChecked())

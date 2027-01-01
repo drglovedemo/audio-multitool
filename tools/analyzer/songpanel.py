@@ -27,6 +27,7 @@ class SongPanel(QFrame):
         self.area = QScrollArea()                       # in a low window it scrolls; what is not placed stays in sight under it
         self.area.setWidgetResizable(True)
         self.area.setFrameShape(QFrame.Shape.NoFrame)
+        self.area.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # (its keys are the stops for Tab; it scrolls along with them)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.area.viewport().setAutoFillBackground(False)
         inside = QWidget()
@@ -52,6 +53,7 @@ class SongPanel(QFrame):
         speeds.addWidget(label(texts.PANEL_SPEED), 1)
         self.speeds = speeds
         self.speed: Segmented | None = None
+        self._asked: tuple | None = None                # (song id, its two speeds): what it asks now
         column.addWidget(self.speed_box)
         self.parts = [divider(), divider()]
         column.addWidget(self.parts[0])
@@ -108,20 +110,30 @@ class SongPanel(QFrame):
             set_icon(self.better, 'converter')
 
     def _show_speed(self, song):
+        unsure = song is not None and song.unsure_bpm
+        asked = (song.id, *song.speeds()) if unsure else None
+        if unsure and self.speed is not None and asked == self._asked:      # the same question: its keys stay, so the keyboard does too
+            self.speed.set_value(self._nearest(song))
+            return
+        self._asked = asked
         if self.speed is not None:
             self.speeds.removeWidget(self.speed)
             self.speed.setVisible(False)
             self.speed.deleteLater()
             self.speed = None
-        unsure = song is not None and song.unsure_bpm
         if unsure:
-            slow, fast = song.speeds()
-            now = min((slow, fast), key=lambda bpm: abs(bpm - song.result.bpm))
-            self.speed = Segmented([(bpm, logic.bpm_text(bpm)) for bpm in (slow, fast)], now)
+            self.speed = Segmented([(bpm, logic.bpm_text(bpm)) for bpm in song.speeds()], self._nearest(song))
             self.speed.setAccessibleName(texts.PANEL_SPEED)
             self.speed.group.buttonClicked.connect(lambda _button, song=song: self.speed_chosen.emit(song.id, self.speed.value()))
             self.speeds.addWidget(self.speed)
+            for before, after in zip([self.area, *self.speed.buttons.values()], self.speed.buttons.values()):       # (new widgets are Tab's last stop)
+                QWidget.setTabOrder(before, after)
         self.speed_box.setVisible(unsure)
+
+    @staticmethod
+    def _nearest(song) -> float:
+        """The one of the two speeds that counts now."""
+        return min(song.speeds(), key=lambda bpm: abs(bpm - song.result.bpm))
 
     def show_aside(self, on: bool):
         self.aside.setVisible(on)

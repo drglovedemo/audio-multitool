@@ -2,18 +2,27 @@
 room for it (v.8.45.0). It opens and closes, goes from one size to the other, moves with the list, and follows the player to the next transition."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QEvent, QObject, QRect, QRectF
+from PySide6.QtCore import QEasingCurve, QEvent, QObject, QRect, QRectF, Qt
 from PySide6.QtGui import QRegion
+from PySide6.QtWidgets import QWidget
+
+from shiboken6 import isValid
 
 from core import motion
 
 from .. import logic
 from ..setrows import CARD, GAP, LINK
-from .mixcard import SMALL_WIDTH, MixCard
+from .mixcard import SMALL_WIDTH, MixCard, holds_keyboard
 
 MORPH_MS, OPEN_MS = 320, 220
 EDGE = 12                       # px between the small card and what stands beside it
 EASING = QEasingCurve.Type.InOutCubic
+
+
+def give_keyboard(before: QWidget | None, table: QWidget):
+    """Back to what had it, else to the songs."""
+    there = before is not None and isValid(before) and before.window() is table.window() and before.isVisible() and before.isEnabled()
+    (before if there else table).setFocus(Qt.FocusReason.OtherFocusReason)
 
 
 class MixPlace(QObject):
@@ -29,6 +38,7 @@ class MixPlace(QObject):
         self.follows = False                            # it goes on to the next transition with the player
         self.wide = bool(logic.options()['mix_wide'])
         self._from: QRectF | None = None                # where the small card was when it began to grow
+        self._before: QWidget | None = None             # what had the keyboard when it opened
         table.verticalScrollBar().valueChanged.connect(lambda _value: self.put())
         for watched in (table.viewport(), beside, self.card):
             watched.installEventFilter(self)
@@ -54,6 +64,9 @@ class MixPlace(QObject):
             self.table.set_gap(None, 0)
         current = self.player.current is not None and pair[0] == self.player.current
         was_open, self.pair, self.follows = self.open, pair, current
+        if not was_open:
+            self._before = self.view.window().focusWidget()
+            self.card.order_tabs(self.table)
         self.refresh()
         if self.wide:
             if was_open:
@@ -74,6 +87,7 @@ class MixPlace(QObject):
             return
         self.pair = None
         motion.stop(self, 'morph')
+        back = holds_keyboard(self.card)
 
         def gone():
             self.card.setVisible(False)
@@ -83,7 +97,8 @@ class MixPlace(QObject):
             self._grow_gap(1.0, 0.0, gone)
         else:
             gone()
-        self.table.setFocus()
+        if back:                                    # (it also closes by itself, while somebody is at another key)
+            give_keyboard(self._before, self.table)
 
     def _grow_gap(self, start: float, end: float, done=None):
         """The list makes room for the wide card, or closes it."""

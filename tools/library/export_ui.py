@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdi
 from core import safety
 from core.album_form import CoverPicker
 from core.flow import FlowRow
+from core.proc import CancelToken
 from core.settings import SAVE_TO_ORIGINALS
 from core.toolkit import Context
 from core.widgets import button, label
@@ -170,16 +171,24 @@ class ExportDialog(QDialog):
         self._update()
         self._relay = _FactsRelay()
         self._relay.ready.connect(self._facts_ready)
-        snapshots = [(id(t), t.snapshot()) for t in tracks]
+        self._looking = CancelToken()               # stopped when the window closes
+        snapshots, looking = [(id(t), t.snapshot()) for t in tracks], self._looking
 
         def read():                                 # ffprobe and tag reads: never on the window's thread
-            found = logic.export_facts_many([copy for _key, copy in snapshots])     # several files at a time
+            found = logic.export_facts_many([copy for _key, copy in snapshots], cancel=looking)     # several files at a time
+            if looking.cancelled:                   # the window was closed meanwhile
+                return
             facts = {key: one for (key, _copy), one in zip(snapshots, found)}
             try:
                 self._relay.ready.emit(facts)
             except RuntimeError:                    # the window was closed meanwhile
                 pass
         threading.Thread(target=read, name='export preview', daemon=True).start()
+
+    def done(self, result: int):
+        """Export, Cancel, Esc or the window's own Close: what it was still finding out about the songs is not needed any more."""
+        self._looking.cancel()
+        super().done(result)
 
     def _facts_ready(self, facts):
         self.facts = facts

@@ -1,10 +1,11 @@
 """The presets of a transition as small pictures to click (v.8.45.0). One widget draws them all, so that they can glide from three rows of three to one row
-of nine while the card changes its size (``spread``: 0 … 1)."""
+of nine while the card changes its size (``spread``: 0 … 1). Over each picture lies a ``_Choice`` that paints nothing: it has the keyboard, and a screen
+reader finds a row of radio buttons with names instead of one picture."""
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
+from PySide6.QtWidgets import QAbstractButton, QSizePolicy, QToolTip, QWidget
 
 from core import icons, theme
 
@@ -36,6 +37,24 @@ def tile(number: int, width: float, wide: bool) -> QRectF:
     return QRectF(number % columns * (size + GAP), number // columns * (high + GAP), size, high)
 
 
+class _Choice(QAbstractButton):
+    """One preset for the keyboard and a screen reader. The mouse goes through it, and its keys are the tiles'."""
+
+    def __init__(self, parent: QWidget, name: str):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCheckable(True)
+        self.setAutoExclusive(True)
+        self.setAccessibleName(name)
+
+    def paintEvent(self, _event):           # noqa: N802 (Qt's name)
+        pass
+
+    def keyPressEvent(self, event):         # noqa: N802 (Qt's name)
+        event.ignore()
+
+
 class MixTiles(QWidget):
     chosen = Signal(str)
 
@@ -43,8 +62,10 @@ class MixTiles(QWidget):
         super().__init__()
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setAccessibleName(texts.MIX_NAME)
+        self.choices = [_Choice(self, texts.MIX_KINDS[kind]) for kind in KINDS]
+        for number, choice in enumerate(self.choices):
+            choice.clicked.connect(lambda _=False, number=number: self._pressed(number))
         self.kind, self.suggested, self.works = AUTO, AUTO, {}
         self.spread = 0.0
         self.sizes = (400.0, 800.0)             # the widths of the compact and of the wide card
@@ -58,8 +79,36 @@ class MixTiles(QWidget):
         self.update()
 
     def _describe(self):
-        why = self.works.get(self.kind)
-        self.setAccessibleDescription(f'{texts.MIX_KINDS[self.kind]}: {texts.MIX_NOT[why] if why else texts.MIX_TIPS[self.kind]}')
+        """Say it to a screen reader, and give Tab and the keyboard to the chosen one."""
+        had_keyboard, now = self.hasFocus(), self.choices[KINDS.index(self.kind)]
+        now.setChecked(True)
+        now.setEnabled(True)                    # (it may not work any more: the keyboard has to go on from it)
+        for kind, choice in zip(KINDS, self.choices):
+            why = self.works.get(kind)
+            choice.setAccessibleDescription(texts.MIX_NOT[why] if why else texts.MIX_TIPS[kind])
+        before = self.focusProxy()
+        if before is not now:
+            now.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            if before is not None:
+                self.setTabOrder(before, now)                   # Tab's one stop in here stays at its place in the card
+            self.setFocusProxy(now)
+        if had_keyboard and not now.hasFocus():
+            now.setFocus(Qt.FocusReason.OtherFocusReason)
+        for kind, choice in zip(KINDS, self.choices):
+            if choice is not now:
+                choice.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                choice.setEnabled(not self.works.get(kind))
+
+    def _pressed(self, number: int):
+        """By a screen reader: the one that counts stays the checked one until the choice was taken."""
+        self.choices[KINDS.index(self.kind)].setChecked(True)
+        self._choose(number)
+
+    def lay_out(self):
+        """The choices over their pictures (not at every step of a movement: nobody sees them)."""
+        if self.spread in (0, 1):
+            for number, choice in enumerate(self.choices):
+                choice.setGeometry(self.place(number).toRect())
 
     def place(self, number: int) -> QRectF:
         one, other, share = tile(number, self.sizes[0], False), tile(number, self.sizes[1], True), self.spread

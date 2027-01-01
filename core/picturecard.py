@@ -24,6 +24,7 @@ class PictureCard(QAbstractButton):
         self.name, self.note = name, note
         self._hover = 0.0                               # 0 = resting colours, 1 = hover colours; between while fading
         self.setCheckable(True)
+        self.setAutoExclusive(True)             # (their group sees to that; to a screen reader they are radio buttons, not check boxes)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(self.name)

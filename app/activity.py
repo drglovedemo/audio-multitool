@@ -5,8 +5,7 @@ import html
 from datetime import datetime
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
-                           QPainter)
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QPainter
 from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMenu, QPlainTextEdit,
                                QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -19,7 +18,7 @@ from core.columns import Columns
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
 from core.settings import config_path
-from core.widgets import add_shortcut, button, label, set_role, show_file, tab_focus
+from core.widgets import add_shortcut, button, label, set_role, show_file, tab_focus, tell_reader
 
 from . import texts
 
@@ -543,16 +542,6 @@ class BottomBar(QFrame):
     # The window's message API (also used by tests)
     def currentMessage(self) -> str:
         return self.text.text()
-
-
-def tell_reader(widget: QWidget, words: str, urgent: bool = False):
-    """Have a screen reader say ``words``, without a sound. Never ``QAccessible.Event.Alert`` for this: with it Windows
-    plays its error sound for every message, also "Saved 1 song"."""
-    if QAccessible.isActive():
-        event = QAccessibleAnnouncementEvent(widget, words)
-        if urgent:
-            event.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
-        QAccessible.updateAccessibility(event)
 
 
 class MessagePopup(QFrame):
