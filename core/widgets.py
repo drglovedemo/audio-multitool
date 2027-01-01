@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QKeySequence, QShortcut, QWindow
+from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlider, QApplication, QCheckBox, QComboBox, QFrame,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
                                QStyledItemDelegate, QTabBar, QTextEdit, QToolButton, QTreeView, QWidget)
@@ -87,6 +87,43 @@ def tab_focus(widget: QWidget):
     """Make a button reachable with the Tab key but not by a mouse click, so the
     keyboard stays where it was (a list, a text box) after a click."""
     widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
+
+# ---------- what a screen reader is told ----------
+
+def tell_reader(widget: QWidget, words: str, urgent: bool = False):
+    """Have a screen reader say ``words``, without a sound. Never ``QAccessible.Event.Alert`` for this: with it Windows
+    plays its error sound for every message, also "Saved 1 song"."""
+    if QAccessible.isActive():
+        event = QAccessibleAnnouncementEvent(widget, words)
+        if urgent:
+            event.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
+        QAccessible.updateAccessibility(event)
+
+
+class PaintedSlider(QAbstractSlider):
+    """The base of a bar that paints itself and has its own mouse and keys: to a screen reader it is a slider with a value, not just
+    something with a name. ``show_value`` says where it stands; ``asked`` comes when the screen reader itself moves it."""
+    asked = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._showing = False
+        self.valueChanged.connect(lambda value: None if self._showing else self.asked.emit(value))
+
+    def show_value(self, value: float, least: float, most: float):
+        self._showing = True
+        try:
+            self.setRange(round(least), round(most))
+            self.setValue(round(value))
+        finally:
+            self._showing = False
+
+    def wheelEvent(self, event):            # noqa: N802 (Qt's name)
+        event.ignore()                      # (the page behind it scrolls, as with any other part of it)
+
+    def keyPressEvent(self, event):         # noqa: N802 (Qt's name)
+        event.ignore()                      # Qt's own keys for a slider would move only the value a screen reader hears
 
 
 def opens_menu(widget: QAbstractButton, show):
@@ -399,7 +436,7 @@ def set_role(widget: QWidget, role: str | None):
 # output's standard folders opened even before it holds anything asks the guard for it (``guard.folder``).
 
 def _launch(args: list[str]):
-    subprocess.Popen(args)
+    subprocess.Popen(args, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
 def _file_manager(path: Path, select: bool):
@@ -423,7 +460,7 @@ def missing_text(path: Path, folder: bool = False) -> str:
 
 
 def file_manager_name() -> str:
-    """Explorer or Finder, in the language in use (``system.FILE_MANAGER`` is the English name)."""
+    """Explorer or Finder, in the language in use."""
     return texts.FINDER if system.IS_MAC else texts.EXPLORER
 
 
@@ -829,7 +866,6 @@ class RowFadeIn(QObject):
 
     def __init__(self, view):
         super().__init__(view)
-        from . import theme
         self.setObjectName('RowFadeIn')
         self.view = view
         self._rows: list = []         # (QPersistentModelIndex, how much of the row showed when this fade began)
@@ -1012,6 +1048,7 @@ class Segmented(QWidget):
         for number, (key, text) in enumerate(options):
             item = _Segment(text)
             item.setCheckable(True)
+            item.setAutoExclusive(True)         # (the group sees to that; it makes them radio buttons to a screen reader)
             item.setProperty('role', 'segment')
             item.setProperty('place', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
             item.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1020,6 +1057,12 @@ class Segmented(QWidget):
             self.buttons[key] = item
             layout.addWidget(item)
         self.set_value(value or options[0][0])
+
+    def setAccessibleName(self, name: str):     # noqa: N802 (Qt's name)
+        """What is chosen here. The keyboard is always on one of the parts, so each of them says it too."""
+        super().setAccessibleName(name)
+        for item in self.buttons.values():
+            item.setAccessibleDescription(name)
 
     def value(self) -> str:
         return next(key for key, item in self.buttons.items() if item.isChecked())
@@ -1209,7 +1252,7 @@ class Turning:
         from . import motion
         self._open = bool(open_)
         target = 90.0 if self._open else 0.0
-        if not self.isVisible():
+        if not self.isVisible():  # pyright: ignore[reportAttributeAccessIssue] (the button class behind this one has it)
             motion.stop(self, 'chevron')
             self._turn(target)
             return
@@ -1217,7 +1260,7 @@ class Turning:
 
     def _turn(self, angle: float):
         self._angle = angle
-        self._draw()
+        self._draw()  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class MenuArrow(Turning, QToolButton):
@@ -1227,7 +1270,7 @@ class MenuArrow(Turning, QToolButton):
     SIZE = 16                       # px, the arrow's square
 
     def __init__(self, colour, parent: QWidget | None = None):
-        super().__init__(parent)
+        super().__init__(parent)  # pyright: ignore[reportCallIssue]
         self._colour = colour
         self.setProperty('navmenu', True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1257,7 +1300,7 @@ class FoldButton(Turning, QPushButton):
     SIZE = 14                       # px, the chevron's square
 
     def __init__(self, text: str, slot=None, tip: str = ''):
-        super().__init__(text)
+        super().__init__(text)  # pyright: ignore[reportCallIssue]
         self.setProperty('role', 'ghost')
         self.setAccessibleName(text)
         if slot:

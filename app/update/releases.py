@@ -2,9 +2,9 @@
 list GitHub's API gives (``RELEASES_API``), the rest is version arithmetic and the rule for how often to look.
 
 Releases are tagged ``V<version>`` (``V7.35``) and carry ``Audio-Multitool-<version>-windows.zip`` and
-``Audio-Multitool-<version>-mac.zip`` with the SHA-256 GitHub computed for each (its ``digest``). Every release so far
-is a pre-release, so pre-releases count; drafts never do. GitHub's ``/releases/latest`` skips pre-releases, so the
-list is read instead.
+``Audio-Multitool-<version>-mac.zip`` with the SHA-256 GitHub computed for each (its ``digest``). Releases up to
+v.8.8.0 were pre-releases, later ones are stable: both count, drafts never do. (GitHub's ``/releases/latest`` skips
+pre-releases, so the list is read instead.)
 """
 from __future__ import annotations
 

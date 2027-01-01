@@ -8,7 +8,6 @@ import pytest
 
 from app import lostsongs
 from core import language, safety
-from core.safety import OutputGuard
 
 
 class Killed(BaseException):

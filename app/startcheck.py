@@ -57,6 +57,11 @@ def report(window) -> dict:
         work['sound_outputs'] = len(QMediaDevices.audioOutputs())
     except Exception:
         failed['sound_outputs'] = traceback.format_exc(limit=4)
+    try:                                          # Qt's parts for pictures really load: covers and icons would be missing without a word
+        from PySide6.QtGui import QImageReader
+        work['picture_kinds'] = sorted(bytes(kind).decode() for kind in QImageReader.supportedImageFormats())
+    except Exception:
+        failed['picture_kinds'] = traceback.format_exc(limit=4)
     try:                                          # the setup window can be made, and https downloads can be checked
         from core import system
         from .setup.window import SetupWindow

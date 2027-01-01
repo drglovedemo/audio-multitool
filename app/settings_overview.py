@@ -19,7 +19,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QWidget
 
 from core import icons, motion, theme
-from core.widgets import FoldRow, SettingGroup, SettingRow, add_box_button, add_shortcut, button, label, set_role, shortcut_text
+from core.widgets import FoldRow, SettingGroup, SettingRow, add_box_button, add_shortcut, button, label, set_role, shortcut_text, tell_reader
 
 from . import texts
 from .parts import StatusLabel, set_problem
@@ -229,6 +229,8 @@ class Overview(QWidget):
             section.body.setVisible(inside if words else key == self.open_key)
             found = found or inside
         self.nothing.setText(texts.FIND_SETTING_NONE.format(text=self.box.text().strip()[:60]) if words and not found else '')
+        if words and not found and self.nothing.isHidden():
+            tell_reader(self.nothing, self.nothing.text())
         self.nothing.setVisible(bool(words) and not found)
 
     # ----- the search -----

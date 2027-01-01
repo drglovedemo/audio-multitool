@@ -6,7 +6,7 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
 
 **Skins (v.8.9.0):** this file describes "Hi-fi silver", the look all others are made from (a new copy of the app begins with
 Monochrome since v.8.42.0). Seven more looks live in `core/skins`; their sources,
-reasons and rules are in `docs/skins.md`. Layout, controls, states and words below hold for all of them; the palette,
+reasons and rules are in `docs/look-and-feel.md` (pictures of each: `docs/skins.md`). Layout, controls, states and words below hold for all of them; the palette,
 fonts, sizes of corners and the "Refuse" list on textures and bevels are silver's own. Check new UI in every skin.
 
 ## Brief

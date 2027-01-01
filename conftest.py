@@ -6,12 +6,14 @@ temporary folder. Tests never touch the real settings, library or output folder.
 """
 from __future__ import annotations
 
+import gc
 import hashlib
 import os
 import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +28,10 @@ ROOT = Path(__file__).resolve().parent
 # back instead of opening a box on the screen and holding the test (v.8.10.0). Importing core.proc does it.
 sys.path.insert(0, str(ROOT))
 import core.proc  # noqa: E402,F401
+from core import tidying  # noqa: E402
+
+# As in the app: unused circles of objects are only freed on the main thread, here after each test. On a job's thread it could end the whole run.
+gc.disable()
 SAMPLES = ROOT.parent / 'audio-multitool-samples'
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 
@@ -54,12 +60,6 @@ def _ogg_fallback():
 
 
 _ogg_fallback()
-
-
-if os.name == 'nt' and os.environ.get('GITHUB_ACTIONS'):
-    # GitHub's machines switch crash dumps off for the programs they start; tests.yml prints a dump's stack. No boxes (1).
-    import ctypes
-    ctypes.windll.kernel32.SetErrorMode(0x0001)
 
 
 def pytest_addoption(parser):
@@ -93,6 +93,8 @@ def pytest_runtest_teardown(item):
         thread.join(2)
     result = yield
     _delete_closed_windows()
+    let_go()
+    tidying.tidy()
     return result
 
 
@@ -103,6 +105,37 @@ def _delete_closed_windows():
     if widgets is not None and widgets.QApplication.instance() is not None:
         from PySide6.QtCore import QCoreApplication, QEvent
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def let_go():
+    """After a test's Ctrl+V or double-click Qt takes Ctrl or the mouse button for held until it hears of another, also in the next tests: choosing
+    a row in a list then took it out of the selection instead (tests/test_sendto.py failed after the Library's cover tests), and the time beside
+    the mouse stayed (tests/test_timetip.py after the Player's tests)."""
+    widgets = sys.modules.get('PySide6.QtWidgets')
+    if widgets is None or widgets.QApplication.instance() is None:
+        return
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtGui import QWindow
+    from PySide6.QtTest import QTest
+    if widgets.QApplication.keyboardModifiers() != Qt.KeyboardModifier.NoModifier:
+        QTest.keyRelease(QWindow(), Qt.Key.Key_Control)         # a window nobody ever sees: Qt only has to be told
+    for button in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
+        if widgets.QApplication.mouseButtons() & button:
+            QTest.mouseRelease(QWindow(), button, Qt.KeyboardModifier.NoModifier, QPoint(0, 0))
+
+
+def remove_when_free(path, seconds=10):
+    """Delete a test file. On Windows, a scanner or indexer can hold a new file for a moment ("in use by another
+    process"), which failed tests now and then. Wait for it to let go; if it never does, still fail."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
 
 
 class FakeRegistry:

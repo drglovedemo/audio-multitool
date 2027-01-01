@@ -185,7 +185,6 @@ SETSAVE_LOST = '(un MP3 no puede guardar: {names})'
 SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
 
 SAVE_SET = 'Guardar set…'
-SAVE_SET_SHORT = 'Guardar…'
 SAVE_SET_TIP = 'Las canciones en una carpeta, para una USB o cualquier programa de DJ, o todo el set en un solo archivo.'
 SAVESET_TITLE = 'Guardar set de DJ'
 SAVESET_SUMMARY = Plural('{count} canción, {size}, en una carpeta nueva', '{count} canciones, {size}, en una carpeta nueva')
@@ -202,6 +201,9 @@ MIXFILE_MAKING = 'Creando la mezcla…'
 MIXFILE_DONE = 'La mezcla está en “{folder}”.'
 MIXFILE_UNREADABLE = 'No se puede leer “{name}”. {reason}'
 MIXFILE_FAILED = 'No se pudo crear la mezcla. {reason}'
+MIXFILE_CHECK = 'La mezcla se creó, pero algo está mal en el archivo terminado, así que no se guardó nada. {reason} Inténtalo de nuevo o elige otro formato.'
+MIXFILE_WRONG = {'unreadable': 'No se puede leer.', 'sound': 'No tiene sonido, o tiene más de una pista.', 'short': 'Dura {found} en lugar de {wanted}.',
+                 'chapters': 'Faltan en él los tiempos de las canciones, o están mal.', 'songs': 'Solo tiene {found} de {wanted} canciones.'}
 SAVESET_KEYS = 'Tonalidad en las etiquetas'
 SAVESET_KEYS_TIP = 'La mayoría de los programas de DJ leen Am.'
 SAVESET_MP3 = Plural('Hacer un MP3 de {count} canción que los reproductores de DJ quizá no abran', 'Hacer MP3 de {count} canciones que los reproductores de DJ quizá no abran')
@@ -260,7 +262,6 @@ SHAPE_TIP = 'Cómo acomoda las canciones “Ordenar otra vez”.'
 ENERGY_TIP = 'Energía {energy} de 10, estimación de la app'
 ENERGY_NONE = 'Todavía no se conoce la energía'
 ENERGY_FINDING = Plural('Escuchando la energía de {count} canción…', 'Escuchando la energía de {count} canciones…')
-ENERGY_FOUND = 'Ya está la energía de las canciones.'
 
 LISTEN = 'Escuchar'
 LISTEN_MENU = 'Escuchar el cambio después de esta canción'
@@ -526,3 +527,6 @@ TOUR_TAGS_TEXT = ('En la lista de canciones, esto escribe el BPM y la tonalidad 
 
 # ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
 EXPLORER, EXPLORER_ALONE = 'BPM y tono', 'BPM y tono con Audio Multitool'
+
+# ----- only for a screen reader -----
+MIXFILE_SIZE_NAME = 'Calidad del archivo'

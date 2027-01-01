@@ -517,14 +517,14 @@ class ExportFacts:
     left_out: list[str] = field(default_factory=list)   # tags with no place in the export (lyrics, ReplayGain…)
 
 
-def export_facts(track: Track) -> ExportFacts:
+def export_facts(track: Track, *, cancel=None) -> ExportFacts:
     """Read what the export preview needs from one file: its audio codec and the tags that are not carried over."""
     facts = ExportFacts()
     try:
-        facts.codec = media.first_audio(media.probe(track.path)).get('codec_name') or ''
+        facts.codec = media.first_audio(media.probe(track.path, cancel=cancel)).get('codec_name') or ''
     except (MultitoolError, OSError):
         pass
-    if not track.clear_all:
+    if not track.clear_all and not (cancel is not None and cancel.cancelled):
         try:
             facts.left_out = tags.other_tags(track.path)
         except (MultitoolError, OSError):
@@ -532,10 +532,11 @@ def export_facts(track: Track) -> ExportFacts:
     return facts
 
 
-def export_facts_many(tracks: list[Track], *, workers: int | None = None) -> list[ExportFacts]:
-    """``export_facts`` for several tracks at a time (each runs ffprobe), in the given order (V8.6.1)."""
-    outcomes = parallel.run_all(lambda _number, track: export_facts(track), tracks,
-                                workers=workers or parallel.file_workers())
+def export_facts_many(tracks: list[Track], *, workers: int | None = None, cancel=None) -> list[ExportFacts]:
+    """``export_facts`` for several tracks at a time (each runs ffprobe), in the given order (V8.6.1). ``cancel``: stops
+    it, also the programs that run; what was not looked at has empty facts."""
+    outcomes = parallel.run_all(lambda _number, track: export_facts(track, cancel=cancel), tracks,
+                                workers=workers or parallel.file_workers(), cancel=cancel)
     return [outcome if isinstance(outcome, ExportFacts) else ExportFacts() for outcome in outcomes]
 
 

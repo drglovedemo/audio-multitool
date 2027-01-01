@@ -1,5 +1,11 @@
 """Timing probe for Audio Multitool: logs JSON lines (wall-clock times) to $PROBE_LOG. Not part of the app."""
-import importlib.abc, importlib.machinery, json, os, sys, threading, time
+import importlib.abc
+import importlib.machinery
+import json
+import os
+import sys
+import threading
+import time
 
 LOG = os.environ.get('PROBE_LOG')
 _lock = threading.Lock()
@@ -50,7 +56,9 @@ def patch_ui(m):
     P._start, P._loaded = s, l
 
 def patch_output(m):
-    F, S = m.Feeder, m.QtSink
+    import no_sound                 # (perf/: nobody hears it)
+    no_sound.use()
+    F, S = m.Feeder, no_sound.Sink
     dp, es, bg = F._do_play, F._ensure_sink, F._begin
     state = {'armed': False}
     def p(self, *x, **k):

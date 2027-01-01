@@ -249,6 +249,8 @@ def packet_fingerprint(path, cancel=None) -> str:
                        '-show_entries', 'packet=data_hash,duration', '-show_data_hash', 'sha256',
                        '-of', 'csv=p=0', str(path)], cancel=cancel, check=False)
     if result.returncode:
+        if any(sign in result.stderr for sign in _NOT_MEDIA):       # (ffprobe's words name the app's own temporary file)
+            raise MediaError(texts.MEDIA_NOT_MEDIA.format(name=Path(path).name))
         raise MediaError(texts.MEDIA_NO_PACKETS_READ.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))
     # Keep only duration + data hash: ffprobe appends side data after them (an Ogg file's tags, whose own lines, such as
     # lyrics, are not packets).

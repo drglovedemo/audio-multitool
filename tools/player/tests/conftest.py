@@ -1,5 +1,5 @@
 """Stand-ins for the sound card and the decoder, so the Player's engine can be tested anywhere
-(the GitHub test computers have no sound output)."""
+(a rented Mac has no sound output)."""
 from __future__ import annotations
 
 from types import SimpleNamespace

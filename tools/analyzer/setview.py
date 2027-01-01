@@ -18,7 +18,7 @@ from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QInputDialog, QMenu, QStackedLayout, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from core import icons, motion, safety, theme
+from core import icons, motion, safety, theme, widgets
 from core.bus import missing_note, play_note
 from core.buttonlayout import ButtonLayout, Groups
 from core.flow import FlowRow
@@ -32,7 +32,8 @@ from .energyline import EnergyLine
 from .live.column import Column
 from .live.deck import SetPlayer
 from .live.knobs import How
-from .live.mixplace import MixPlace
+from .live.mixcard import holds_keyboard
+from .live.mixplace import MixPlace, give_keyboard
 from .live.panel import SetPlayerPanel
 from .setrows import SONG_ROLE, SetRows
 from .shapebox import ShapeBox
@@ -41,7 +42,7 @@ from .songpanel import SongPanel
 PAGE_MARGIN = 28
 LINE_FROM = 560                 # px the page is high at least when the energy's line shows: below, the songs need the room
 PIN_KEYS, SWAP_KEYS, ORDER_KEYS = 'Ctrl+P', 'Ctrl+E', 'Ctrl+R'
-LISTEN_KEYS, SAVE_KEYS = 'Ctrl+T', 'Ctrl+S'
+LISTEN_KEYS, SAVE_KEYS, HOW_KEYS = 'Ctrl+T', 'Ctrl+S', 'Ctrl+D'
 TOUR_KEY = 'analyzer'           # the tour is asked for by the tool's id (tool.py, tour.py)
 ARRIVE_MS = 70                  # between two songs that join the list while their folder is read
 KEEP_MS = 700                   # a changed set is remembered this long after the last change
@@ -95,6 +96,7 @@ class SetView(QWidget):
         self._keep.timeout.connect(self._remember)
         self.clip = ClipPlayer(self)
         self.clip.ended.connect(self._clip_ended)
+        self._before_swap: QWidget | None = None        # what had the keyboard when the better songs were shown
         self._listening = 0                     # counts the changes asked for: only the newest is played
 
         self.front = QStackedLayout(self)       # the set, or, without one, how to make it
@@ -231,6 +233,7 @@ class SetView(QWidget):
         for keys, slot, shown_on, what in ((PIN_KEYS, self.pin, self.pin_button, ''), (SWAP_KEYS, self.swap, self.swap_button, ''),
                                            ('Delete', self.take_out, None, texts.SET_OUT), ('Return', self.play_here, None, texts.SET_PLAY_HERE),
                                            ('Enter', self.play_here, None, texts.SET_PLAY_HERE),
+                                           (HOW_KEYS, self.show_how, None, texts.MIX_NAME),
                                            (UP_KEYS, lambda: self.step(-1), None, texts.SET_UP),
                                            (DOWN_KEYS, lambda: self.step(1), None, texts.SET_DOWN)):
             add_shortcut(self.table, keys, slot, shown_on=shown_on, what=what).setContext(Qt.ShortcutContext.WidgetShortcut)
@@ -364,7 +367,7 @@ class SetView(QWidget):
         if joins and at_end and bar.maximum() > bar.value():        # who looks at the end goes along
             motion.tween(self.table, 'follow', bar.value(), bar.maximum(), lambda value: bar.setValue(round(value)), duration=motion.QUICK)
         done = sum(one.why != 'not_done' for one in self.coming)
-        self._say(texts.SET_LISTENING.format(done=done, total=len(self.coming) + len(self._waiting)) if self.coming else texts.SET_FROM_FILES)
+        self._say(texts.SET_LISTENING.format(done=done, total=len(self.coming) + len(self._waiting)) if self.coming else texts.SET_FROM_FILES, quiet=True)
 
     def as_seen(self, song: setlist.SetSong) -> setlist.SetSong:
         """The same song as the one that is seen already: it glides to its place."""
@@ -798,9 +801,13 @@ class SetView(QWidget):
         """Another song, another state."""
         self._show_playing(*self.ctx.bus.playing_now)
         if self.player.active != self.beside.playing:
+            now = self.window().focusWidget()
+            pressed = now is self.play_button if self.player.active else now is not None and holds_keyboard(self.deck)
             with motion.blend(self):
                 self.beside.open(self.player.active)
             self._set_enabled()
+            if pressed:                             # Play is off while the set plays, and the player is gone afterwards: each hands the keyboard to the other
+                (self.deck.play_button if self.player.active else self.play_button).setFocus(Qt.FocusReason.OtherFocusReason)
         elif self.player.active:
             self.beside.fit()                       # (the last song has no key for a transition)
 
@@ -808,6 +815,14 @@ class SetView(QWidget):
         """How this song goes into the next one."""
         if not self.busy and self.set.set_how(number, how):
             self.refresh('')                    # (the player hears of it there, as after Undo)
+
+    def show_how(self):
+        """The card for the way from the current song into the next one."""
+        place = self.set.place(self.table.current_id() or 0)
+        if self.busy or place is None or place + 1 >= len(self.set):
+            self._say(texts.LISTEN_NEEDS)
+            return
+        self.transition.show(place)
 
     def play_here(self):
         place = self.set.place(self.table.current_id() or 0)
@@ -828,6 +843,7 @@ class SetView(QWidget):
             self._say(texts.SET_CHOOSE_FIRST)
             return
         if not self.panel.isVisibleTo(self):
+            self._before_swap = self.window().focusWidget()
             with motion.blend(self):
                 self.song.setVisible(False)
                 self.panel.setVisible(True)
@@ -840,12 +856,14 @@ class SetView(QWidget):
     def close_swap(self):
         if not self.panel.isVisibleTo(self):
             return
+        back = holds_keyboard(self.panel)
         with motion.blend(self):
             self.panel.setVisible(False)
             self.song.setVisible(True)
             self.beside.fit()
             self._show_song()
-        self.table.setFocus()
+        if back:
+            give_keyboard(self._before_swap, self.table)
 
     def _fill_swap(self, number: int):
         place, changes = self.set.place(number), self.set.changes()
@@ -859,6 +877,7 @@ class SetView(QWidget):
         if place is None or not self.set.swap(self.panel.song_id, better.song):
             return
         self.close_swap()
+        self.table.setFocus()                   # (on the new song, which is shown next)
         self.refresh(texts.SET_SWAPPED.format(name=better.song.name, number=place + 1))
         self.table.go_to([better.song.id])
         if better.number is None:
@@ -1035,10 +1054,13 @@ class SetView(QWidget):
         """With how many songs could not be placed, if there are any."""
         return words + texts.SET_MADE_ASIDE.format(count=len(self.set.aside)) if self.set.aside else words
 
-    def _say(self, words: str, error: bool = False):
+    def _say(self, words: str, error: bool = False, quiet: bool = False):
+        """``quiet``: a number that counts up; a screen reader does not read it out each time."""
         set_role(self.status, 'error' if error else 'dim')
         self.status.setText(words)
         self.status.setVisible(bool(words))
+        if words and not quiet and self.isVisible():
+            widgets.tell_reader(self.status, words, urgent=error)
 
     def say(self, words: str):
         """From the page: songs for this set are being read."""

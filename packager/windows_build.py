@@ -45,13 +45,15 @@ def problem(paper: dict, version: str, tree: str, folder: Path) -> str:
 
 
 def run(*args) -> None:
-    done = subprocess.run([str(arg) for arg in args], cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    done = subprocess.run([str(arg) for arg in args], cwd=ROOT, stdout=sys.stdout, stderr=sys.stderr,         # (without a window its words get lost)
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if done.returncode:
         sys.exit(f'Failed: {" ".join(map(str, args[:4]))}…')
 
 
 def git(*args) -> str:
-    return subprocess.run(['git', *args], cwd=ROOT, check=True, capture_output=True, text=True, encoding='utf-8').stdout.strip()
+    return subprocess.run(['git', *args], cwd=ROOT, check=True, capture_output=True, text=True, encoding='utf-8',
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).stdout.strip()
 
 
 def main(argv=None) -> int:

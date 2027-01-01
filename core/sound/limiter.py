@@ -57,11 +57,6 @@ class Limiter:
         return len(self._sound)
 
     @property
-    def reduction(self) -> float:
-        """How many dB the sound is being turned down at this moment."""
-        return self._last
-
-    @property
     def quiet(self) -> bool:
         """Nothing is being turned down, or about to be."""
         return (self._last == 0 and self._level == 0 and max(self._needs, default=0.0) <= 0

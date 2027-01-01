@@ -1,12 +1,12 @@
 # Tests (section 12)
 
-> How the automatic tests work. Section numbers are the old ones from ARCHITECTURE.md. Results of the latest runs: the
-> repository's **Actions** tab on GitHub.
+> How the automatic tests work. Section numbers are the old ones from ARCHITECTURE.md. They run on the maintainer's computers before each release
+> ("Where they run", below), never by themselves. What no test can judge: [release-checks.md](release-checks.md).
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (allow roughly a minute on the Mac; timing varies), `--online` for real downloads,
-  or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
+- Run: `python packager/run_tests.py` (all of them, in parts beside each other: a few minutes), `python -m pytest -q` (one after
+  another), a subset: `python -m pytest -q tools/library/tests`, `--online` for real downloads. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
 - `conftest.py`:
@@ -18,6 +18,7 @@
     aac) with tags, plus red.jpg / blue.png, generated with ffmpeg. `sources`: a private copy.
   - `samples`: copies of your own songs from a folder `audio-multitool-samples` next to the project folder
     (tests that need it are skipped if that folder doesn't exist).
+  - `AUDIO_MULTITOOL_MOTION=off`: no animations, unless a test switches them on.
   - `snapshot(folder)`: hashes, used to prove sources were not changed.
   - `guard`: `current_guard()` for the isolated output folder.
 - Tests need ffmpeg/ffprobe **and yt-dlp** on PATH (the download tests fake yt-dlp's output, but
@@ -57,11 +58,25 @@
 - **The guided tours** (v.8.41.0): `tests/test_tour.py` goes through every step in all button layouts, both languages, the usual and the smallest
   window: something is lit, the card covers none of it, no words are cut off; also keys, clicks, endings, the restart in a new language and the app without
   `app/tour`. `tools/analyzer/tests/test_tour.py` compares the person's page and every saved file before and after the tour of DJ sets.
-- **Where they run:** all of them before each release, on the owner's Windows PC (`python packager/run_tests.py`: in parts beside each other; a
+- **No window may ever open** (`tests/test_windowless.py`, 1 January 2027): on Windows a console program (python.exe, ffmpeg, git) gets a window of its own
+  when it is started without `CREATE_NO_WINDOW`. So every `subprocess` call, in the app, a test or a script, has `creationflags`; `DETACHED_PROCESS` and
+  PowerShell's `Start-Process` are not used; and what a test starts in the app's place runs with `tests/windowless.py` `PYTHON` (pythonw.exe, which has no
+  console, so it must not print). The test reads every Python file. Why an invisible desktop does not help: `docs/lessons.md`.
+- **Odd files and older versions:** `tests/test_odd_media.py` takes empty, cut-off, misnamed, silent and very large files through every page;
+  `tests/test_older_settings.py` and `tools/analyzer/tests/test_older_files.py` read settings and sets as older and newer versions wrote them;
+  `tools/analyzer/tests/test_voice_model.py` holds the voice detector to what was measured (`docs/tools.md` 8.4).
+- **Checks that are no tests:** `python packager/quality.py` (ruff, pyright, private data; `--online`: known security holes; `docs/packaging.md` 1 and 5).
+- **Where they run:** all of them before each release, on the maintainer's Windows PC (`python packager/run_tests.py`: in parts beside each other; a
   test that fails is tried once more on its own, and that is said) and on a rented Mac (GetMac, `.github/workflows/mac.yml`:
   `gh workflow run Mac --ref <branch> -f what=tests`). Nothing runs on GitHub's own machines, nor by itself on a push or a pull request.
-- A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
-  or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
+- **What a run says:** how many passed, whether each did on the first try or which ones only on the second (with what went wrong the first time), and every skipped test with its reason.
+  `--recycle-bin` also runs the one test that leaves a small file in the computer's real Recycle Bin.
+- **Which lines do the tests reach?** `python packager/run_tests.py --coverage` lists, for the code that guards files and programs (`packager/covered.py` names it), the lines no test goes
+  through. There is no number to reach; it shows where a test is missing. Slower, and such a run does not count for a release.
+- **Keys and mouse buttons** a test pressed are let go after it (`conftest.let_go`): Qt took Ctrl for held in later tests too, and choosing a row in a list then took it out of the selection.
+- **Wait for a state, not for a time:** `qtbot.waitUntil(…)` instead of `qtbot.wait(50)`. On a busy computer a fixed time is too short.
+- **How right is the analysis?** `test_accuracy.py` is the quick part of `perf/accuracy.py`: made-up music whose tempo, key, beats and voices are known. It notices a loss; it is no promise about real songs.
+- **Keyboard and screen readers:** `tests/test_access_walk.py` walks through every control of the window (a name, a role, reachable with Tab), `tools/analyzer/tests/test_set_access.py` through the DJ sets page.
 - **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test
   hangs, look for `QMessageBox`/`confirm` being reached (e.g. in `closeEvent`).
 - **A test that calls `theme.apply` ends with `theme.plain()`** (v.8.6.1): `apply` also sets the application's font,

@@ -9,11 +9,13 @@ from __future__ import annotations
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
 from core import encode, media, proc, safety
+from core import texts as core_texts
 from core.errors import MultitoolError
 from core.safety import OutputGuard, safe_filename
 
@@ -34,6 +36,9 @@ AT_ONCE, FRAME_BYTES = 2048, 8      # frames of float32 stereo
 WAIT_S, PATIENCE_S = 0.001, 20.0
 GIVE_WAY_S, EVERY = 0.002, 8        # a rest after so many pieces while something plays: the sound card comes first
 TEMP = 'mix'
+LOST_S = 0.1                        # the finished file may be this much shorter than what went into it (measured with all kinds: 0.0005 s), …
+BESIDE_S = 0.1                      # … and a chapter this much beside its song (0.0003 s)
+MOST_TAGGED = 1000                  # chapters that are tags: FFmpeg reads no more of them back
 
 
 @dataclass(frozen=True)
@@ -105,23 +110,30 @@ def make(songs, hows, name: str, kind: str, guard: OutputGuard, *, small: bool =
     mixes = plans(heards, songs, hows, whole, cancel=cancel)
     total, starts = lasts(heards, mixes), []
     extension, muxer = encode.PRESETS[kind][2], encode.PRESETS[kind][1]
+    if muxer == 'aiff' and total * rate * 4 > encode.BIGGEST_IFF:            # known before all the work: it would only be refused at its end
+        raise MultitoolError(core_texts.ENCODE_AIFF_TOO_BIG.format(size=f'{total * rate * 4 / 1e9:.1f}'))
     title = ' '.join(name.split()) or texts.SETSAVE_NAME.format(date=date.today().isoformat())
     with guard.workspace(safety.DJ_SETS) as work:
         temp, made = work / f'{TEMP}.{extension}', [0]
 
         def pieces():
-            for data in sound(songs, heards, mixes, rate, starts, cancel):
-                yield data
-                made[0] += len(data) // FRAME_BYTES
-                progress(0.1 + 0.85 * min(1.0, made[0] / rate / max(1.0, total)), songs[max(0, len(starts) - 1)].name)
+            with closing(sound(songs, heards, mixes, rate, starts, cancel)) as whole_mix:
+                for data in whole_mix:
+                    yield data
+                    made[0] += len(data) // FRAME_BYTES
+                    progress(0.1 + 0.85 * min(1.0, made[0] / rate / max(1.0, total)), songs[max(0, len(starts) - 1)].name)
         said: list[str] = []
         code = proc.feed(_command(kind, small, rate, title, temp), pieces(), on_stderr=said.append, cancel=cancel)
         if code:
             raise MultitoolError(texts.MIXFILE_FAILED.format(reason=' '.join(said[-3:])).strip())
         seconds = made[0] / rate
-        if (muxer in encode.CHAPTER_MUXERS or muxer in IN_TAGS) and len(songs) > 1:
+        chapters = (muxer in encode.CHAPTER_MUXERS or muxer in IN_TAGS) and len(songs) > 1
+        if chapters:
             temp = _with_chapters(temp, songs, starts, seconds, title, muxer, cancel)
         progress(0.97, '')
+        wrong = _wrong(temp, len(songs), starts, seconds, (starts[:MOST_TAGGED] if muxer in IN_TAGS else starts) if chapters else None, cancel)
+        if wrong:
+            raise MultitoolError(texts.MIXFILE_CHECK.format(reason=wrong))
         cancel.check()
         folder, written = guard.new_folder(safety.DJ_SETS, title), []
         try:
@@ -132,6 +144,28 @@ def make(songs, hows, name: str, kind: str, guard: OutputGuard, *, small: bool =
             raise
     progress(1.0, '')
     return MixFile(folder, written[0], tuple(starts), seconds)
+
+
+def _wrong(made: Path, count: int, starts, seconds: float, chapters, cancel) -> str:
+    """What is wrong with the finished file, '' when nothing is. Only what it says about itself is read (about 0.05 s, however long it is): that FFmpeg said
+    "done" is not yet a file with the whole mix in it. (MP3, M4A, FLAC and WavPack write their length at the front: one whose end was lost afterwards, without
+    FFmpeg hearing of it, still says the full length.) ``chapters``: where they have to be, None for a file without."""
+    if len(starts) != count or list(starts) != sorted(starts):
+        return texts.MIXFILE_WRONG['songs'].format(found=min(len(starts), count), wanted=count)
+    try:
+        info = media.probe(made, chapters=True, cancel=cancel)
+    except MultitoolError:
+        cancel.check()
+        return texts.MIXFILE_WRONG['unreadable']
+    if len(media.audio_streams(info)) != 1:
+        return texts.MIXFILE_WRONG['sound']
+    found = media.duration(info) or 0.0
+    if found < seconds - LOST_S:                    # (never longer: a mix of less than half a second as Ogg says it lasts a day)
+        return texts.MIXFILE_WRONG['short'].format(**{name: _clock(value, seconds >= 3600) for name, value in (('found', found), ('wanted', seconds))})
+    there = [float(one['start_time']) for one in info.get('chapters', [])]
+    if chapters is not None and (len(there) != len(chapters) or any(abs(one - other) > BESIDE_S for one, other in zip(there, chapters))):
+        return texts.MIXFILE_WRONG['chapters']
+    return ''
 
 
 def _listen(songs, kind: str, cancel, progress) -> tuple[list, int]:
@@ -225,7 +259,7 @@ def sound(songs, heards, mixes, rate: int, starts: list, cancel):
             else:
                 time.sleep(WAIT_S)
     finally:
-        stream.stop_in_background()
+        stream.stop()                               # … and waited for: a decoder still holds its song open, and Windows lets nobody rename that
 
 
 def _command(kind: str, small: bool, rate: int, title: str, target: Path) -> list:
@@ -282,4 +316,5 @@ def _with_chapters(made: Path, songs, starts, seconds: float, title: str, muxer:
 
 
 def _escaped(words: str) -> str:
-    return ''.join('\\' + letter if letter in '=;#\\\n' else letter for letter in words)
+    """(A space after a last backslash: FFmpeg takes one at the end of a line for "the line goes on", also when it is escaped, and the next chapter was lost.)"""
+    return ''.join('\\' + letter if letter in '=;#\\\n' else letter for letter in words) + ' ' * words.endswith('\\')

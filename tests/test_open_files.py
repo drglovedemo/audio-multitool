@@ -15,8 +15,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QEvent, QUrl
-from PySide6.QtGui import QDesktopServices, QFileOpenEvent
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QFileOpenEvent
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from app import fileassoc, handover, launch, single
@@ -261,7 +261,7 @@ print('done')
 
 def test_a_connection_closing_after_its_receiver_is_gone_does_not_crash(name):
     done = subprocess.run([sys.executable, '-c', OUTLIVE, name], cwd=ROOT, capture_output=True, text=True, timeout=60,
-                          env=dict(os.environ, QT_QPA_PLATFORM='offscreen'))
+                          env=dict(os.environ, QT_QPA_PLATFORM='offscreen'), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert done.returncode == 0 and done.stdout.strip() == 'done', (done.returncode, done.stderr[-2000:])
 
 
@@ -443,7 +443,7 @@ def test_windows_reports_the_creation_time_even_when_python_starts_late():
     before = time.time()
     code = ('import time; observed = time.time(); time.sleep(0.05); from core import system; '
             'print(system.process_started(), observed)')
-    started, observed = map(float, subprocess.check_output([sys.executable, '-c', code], cwd=ROOT).split())
+    started, observed = map(float, subprocess.check_output([sys.executable, '-c', code], cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)).split())
     assert before <= started <= observed
 
 

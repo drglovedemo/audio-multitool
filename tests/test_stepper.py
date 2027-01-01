@@ -5,7 +5,7 @@ from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from core import style, texts, texts_es_mx, theme
+from core import texts, texts_es_mx, theme
 from core.stepper import Stepper
 
 pytestmark = pytest.mark.gui
@@ -102,5 +102,4 @@ def test_looks_come_from_theme(qapp):
 
 def test_settings_values_unchanged(qtbot, isolated_settings):
     from app.settings_page import SettingsPage
-    from core.toolkit import Context
     assert SettingsPage  # the page itself is covered in test_app.py (values 1-8 and 0-MAX saved as plain numbers)

@@ -10,7 +10,6 @@ _FIRST_IMPORTED = time.time()           # close to when this program started (co
 IS_WINDOWS = os.name == 'nt'
 IS_MAC = sys.platform == 'darwin'
 
-FILE_MANAGER = 'Finder' if IS_MAC else 'Explorer'     # the name shown on buttons and menus
 ALT_KEY = 'Option' if IS_MAC else 'Alt'                # the key Qt calls Alt
 
 # The command that installs deno (yt-dlp needs it for YouTube), shown when it is missing.

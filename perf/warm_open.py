@@ -4,7 +4,8 @@ the second copy of the app only hands its song to the running one and quits; thi
     .venv\\Scripts\\python.exe perf\\warm_open.py [runs] [program.exe or project folder ...]
 
 One running copy per program or folder; the second copies take turns, so a busy moment on the computer hits all of them
-alike. Settings, song and the one-copy name are temporary; the volume is 0. Prints milliseconds."""
+alike. Settings, song and the one-copy name are temporary; what plays is heard nowhere (a packaged program: volume 0, see
+``cold_start.py``). Prints milliseconds."""
 from __future__ import annotations
 
 import ctypes
@@ -33,7 +34,7 @@ def lifetime(program) -> float:
 def command(target: Path) -> tuple[list, Path]:
     if target.suffix == '.exe':
         return [target], target.parent
-    return [Path(sys.executable).with_name('pythonw.exe'), target / 'run.pyw'], target
+    return [sys.executable, target / 'run.pyw'], target
 
 
 def running_copy(target: Path):
@@ -45,8 +46,10 @@ def running_copy(target: Path):
                                   'player_media_keys': False, 'update_checked': time.time(),
                                   'player': {'volume': 0, 'eq_on': False}}))
     name = f'perf-{folder.name}'
-    env = dict(os.environ, AUDIO_MULTITOOL_CONFIG=str(config), AUDIO_MULTITOOL_INSTANCE=name)
+    env = dict(os.environ, AUDIO_MULTITOOL_CONFIG=str(config), AUDIO_MULTITOOL_INSTANCE=name, AUDIO_MULTITOOL_TRIAL=str(folder / 'trial'))
     args, cwd = command(target)
+    if target.suffix != '.exe':
+        args.insert(1, cold_start.NO_SOUND)
     program = hidden_desktop.run(args, env, cwd=cwd)
     end = time.time() + 60
     while name not in os.listdir('//./pipe/'):

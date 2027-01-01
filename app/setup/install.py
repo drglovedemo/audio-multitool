@@ -254,7 +254,7 @@ def _take_all(archive: Path, member: str, target: Path, unit: str) -> Path:
             target.mkdir()
             for info in files:
                 parts = PurePosixPath(info.filename.replace('\\', '/')).parts
-                if not parts or parts[0] in ('/', '') or ':' in parts[0] or any(p in ('.', '..') for p in parts):
+                if not parts or parts[0] in ('/', '') or any(p in ('.', '..') or ':' in p for p in parts):
                     raise bad(texts.ARCHIVE_DAMAGED)
                 out_path = target.joinpath(*parts)
                 out_path.parent.mkdir(parents=True, exist_ok=True)

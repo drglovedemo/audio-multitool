@@ -19,6 +19,7 @@ BUILD = ROOT / 'build'                    # PyInstaller's work folder, icons, ve
 DIST = ROOT / 'dist'                      # the finished app (not in git)
 ICONS = BUILD / 'icons'
 PACKAGES = ('app', 'core', 'tools')
+OLDEST_MAC = '14.4'                       # what Qt 6.12 is made for: on an older one macOS says so, instead of an app that does not open
 # Never needed by the app; left out even if a library mentions them.
 EXCLUDES = ['tkinter', '_tkinter', 'pytest', '_pytest', 'pytestqt', 'packager', 'perf', 'design', 'conftest']
 
@@ -46,6 +47,20 @@ _METADATA_FILES = ('METADATA',)    # names the package's licence in one line; sm
 # expression) is still collected and checked.
 QT_LIBRARIES = ('PySide6', 'PySide6_Essentials', 'PySide6_Addons', 'shiboken6')
 PYTHON_LICENCE_FOLDER = 'licenses/python'
+
+
+# Windows: files that come along because something could use them, and nothing in the app does (54 of 253 MB, v.9.2.0): a drawing engine for OpenGL without a
+# graphics card, Qt's PDF, QML, Quick, on-screen keyboard and its own https (the app's goes through Python's), Qt's words in other languages than Spanish, and
+# an OpenSSL of some other program on this computer that PyInstaller picked up for Qt's https. check.py starts the app without them.
+NEEDLESS_FILES = re.compile(r'''PySide6/(?:opengl32sw\.dll|Qt6(?:OpenGL|Pdf|Qml\w*|Quick\w*|VirtualKeyboard\w*)\.dll
+                                |plugins/(?:imageformats/qpdf\.dll|platforminputcontexts/.*|platforms/qdirect2d\.dll|tls/.*)
+                                |translations/(?!qtbase_es\.qm).*)
+                            |lib(?:crypto|ssl)-3-x64\.dll''', re.IGNORECASE | re.VERBOSE)
+
+
+def needed_files(entries: list, windows: bool = os.name == 'nt') -> list:
+    """PyInstaller's list of files (name inside the app, source, kind) without ``NEEDLESS_FILES``. A Mac app keeps everything: nothing was measured there."""
+    return [entry for entry in entries if not (windows and NEEDLESS_FILES.fullmatch(entry[0].replace('\\', '/')))]
 
 
 class LicenceMissing(RuntimeError):
@@ -188,7 +203,7 @@ def info_plist() -> dict:
     sys.path.insert(0, str(ROOT))
     from app.fileassoc import document_types
     return {'CFBundleName': NAME, 'CFBundleDisplayName': NAME, 'CFBundleShortVersionString': version(),
-            'CFBundleVersion': version(), 'NSHighResolutionCapable': True, 'CFBundleIconName': 'AppIcon',
+            'CFBundleVersion': version(), 'LSMinimumSystemVersion': OLDEST_MAC, 'NSHighResolutionCapable': True, 'CFBundleIconName': 'AppIcon',
             'LSApplicationCategoryType': 'public.app-category.music', 'CFBundleDocumentTypes': document_types()}
 
 
@@ -206,5 +221,5 @@ def windows_version_text() -> str:
 
 
 def mac_archive() -> Path:
-    """The zip GitHub offers for the Mac (made with ``ditto``, which keeps the app's links and signature)."""
+    """The Mac's zip for the release (made with ``ditto``, which keeps the app's links and signature)."""
     return DIST / f'Audio-Multitool-{version()}-mac.zip'

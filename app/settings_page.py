@@ -4,10 +4,8 @@ from __future__ import annotations
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
                                QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -15,13 +13,13 @@ from core import shown_version
 from core import texts as core_texts
 from core import applog, language, motion, parallel, proc, programs, safety, system, theme
 from core.details import job_text, show_details
-from core.errors import MultitoolError, ToolNotFound
+from core.errors import MultitoolError, ToolNotFound, any_file_problem
 from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.settings import ASK_ORIGINALS, COVER_CENTRE, MEDIA_KEYS, REOPEN_LIST, SAVE_TO_ORIGINALS, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
-from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
+from core.widgets import (EmptyHint, FoldRow, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
 from .visualizer_settings import VisualizerSettings
@@ -62,6 +60,8 @@ def program_report() -> dict[str, tuple[bool, str]]:
             return name, (False, text.format(install=setup_texts.BUTTON_INSTALL, browse=texts.BUTTON_BROWSE))
         except MultitoolError as error:
             return name, (False, str(error))
+        except OSError as error:            # one the app does not expect: its row says so, the other programs are checked all the same
+            return name, (False, str(any_file_problem(error)))
 
     if programs.find('deno') is None:           # its row has words of its own for this
         return {**_together(one, proc.TOOLS), 'deno': (False, '')}
@@ -104,6 +104,7 @@ class SettingsPage(QWidget):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget()
         scroll.setWidget(content)
+        scroll.setAccessibleName(texts.SETTINGS)        # (Tab stops here, for the keys that scroll)
         outer.addWidget(scroll)
         self.scroll = scroll
         across = QHBoxLayout(content)

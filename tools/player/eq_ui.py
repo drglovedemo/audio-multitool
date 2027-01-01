@@ -284,6 +284,7 @@ class EqPanel(QWidget):
         self._columns_layout.setSpacing(0)
         self.bands_scroll = QScrollArea()
         self.bands_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.bands_scroll.setAccessibleName(texts.EQ_NAME)      # (Tab stops here, for the keys that scroll)
         self.bands_scroll.setWidgetResizable(True)
         self.bands_scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.bands_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)

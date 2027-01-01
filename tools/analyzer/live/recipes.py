@@ -11,7 +11,7 @@ import functools
 import math
 from dataclasses import dataclass
 
-from .knobs import AUTO, BLEND, CUT, DROP, ECHO, FADE, FILTER, LAYERS, OPEN, filter_hz
+from .knobs import AUTO, BLEND, CUT, DROP, ECHO, FILTER, LAYERS, OPEN, filter_hz
 
 STEP_S = 0.5                        # how long the basses take to change over
 BASS_HZ, HIGH_HZ = 180.0, 2500.0    # where the three bands of a song meet during a mix

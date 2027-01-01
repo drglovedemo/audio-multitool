@@ -162,6 +162,7 @@ class Navigator(QObject):
         item = QPushButton(self._shown_name(title))
         item.setProperty('nav', True)
         item.setCheckable(True)
+        item.setAutoExclusive(True)             # (its group sees to that; to a screen reader it is one of a row of choices, not a check box)
         item.setCursor(Qt.CursorShape.PointingHandCursor)
         item.setAccessibleName(title)           # the shown text starts with spaces (they make room for the icon)
         tab_focus(item)

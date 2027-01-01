@@ -118,7 +118,7 @@ class SaveWindow(QDialog):
         self.kind_box.currentIndexChanged.connect(self._update)
         words.setBuddy(self.kind_box)
         self.size_box = Segmented(list(texts.MIXFILE_SIZES.items()), kept['mix_size'])
-        self.size_box.setAccessibleName(texts.SAVESET_TITLE)
+        self.size_box.setAccessibleName(texts.MIXFILE_SIZE_NAME)
         self.size_box.on_change(self._update)
         for part in (words, self.kind_box, self.size_box):
             row.addWidget(part)

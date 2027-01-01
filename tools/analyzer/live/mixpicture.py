@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from core import theme
 
+from .. import texts
 from ..setrows import small
 from .recipes import EASE, heard_at
 
@@ -61,6 +62,7 @@ class MixPicture(QWidget):
 
     def show_mix(self, kind: str, beats: int, seconds: float, names):
         self.kind, self.beats, self.seconds, self.names = kind, beats, seconds, names
+        self.setAccessibleName(f'{texts.MIX_KINDS[kind]}: {names[0]}, {names[1]}')
         self.update()
 
     def go_to(self, at: float | None):

@@ -1,5 +1,6 @@
 """Locked versions, the one Python version, and the packaged app (V7.15): everything that can be checked without
 building it. Every build checks itself (packager/build.py runs packager/check.py on it)."""
+import subprocess
 import sys
 from pathlib import Path
 
@@ -102,6 +103,7 @@ def test_the_version_comes_from_the_app():
 
 def test_the_mac_app_offers_itself_for_audio_files_under_its_own_name():
     plist = recipe.info_plist()
+    assert plist['LSMinimumSystemVersion'] == '14.4'        # (Qt's own: raise it with Qt, and in README.md and docs/platforms.md)
     assert plist['CFBundleShortVersionString'] == __version__
     assert plist['CFBundleDocumentTypes'] == fileassoc.document_types()
     assert recipe.BUNDLE_ID != shortcut.BUNDLE_ID          # never taken for the source version's .app
@@ -188,7 +190,7 @@ def test_settings_stay_in_the_same_place_when_packaged(packaged, monkeypatch):
     assert EXE.parent not in settings.config_path().parents
 
 
-# ----- the start-up check (what GitHub runs on each build) -----
+# ----- the start-up check (packager/check.py starts each build with it) -----
 def test_the_start_check_finds_every_part_of_the_app(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
@@ -200,6 +202,53 @@ def test_the_start_check_finds_every_part_of_the_app(qtbot):
 def test_the_source_version_passes_the_start_check():
     data, seconds = check.run_once(check.command(None))
     assert check.problems(data) == [] and 0 < seconds < check.TIMEOUT_S
+
+
+def test_a_build_without_a_font_or_with_another_picture_does_not_pass(tmp_path):
+    """The app starts without them, so the start-up check alone says nothing."""
+    assets, built = tmp_path / 'assets', tmp_path / 'app' / '_internal'
+    for name in ('fonts/a.ttf', 'skins/new/b.png', 'mac-icon/c.icns'):
+        (assets / name).parent.mkdir(parents=True, exist_ok=True)
+        (assets / name).write_bytes(b'made')
+    (built / 'assets' / 'fonts').mkdir(parents=True)
+    (built / 'assets' / 'fonts' / 'a.ttf').write_bytes(b'made')
+    assert check.data_folder(tmp_path / 'app' / 'a.exe') == built
+    assert check.data_folder(tmp_path / 'a.app') == tmp_path / 'a.app' / 'Contents' / 'Resources'
+    [said] = check.file_problems(built, assets)
+    assert said.endswith(': assets/skins/new/b.png')
+    (built / 'assets' / 'skins' / 'new').mkdir(parents=True)
+    (built / 'assets' / 'skins' / 'new' / 'b.png').write_bytes(b'made')
+    assert check.file_problems(built, assets) == []
+    (built / 'assets' / 'fonts' / 'a.ttf').write_bytes(b'half')
+    assert 'assets/fonts/a.ttf' in check.file_problems(built, assets)[0]
+
+
+@pytest.mark.parametrize('program, place, name', [('app/a.exe', 'app/_internal/PySide6/plugins', '{}.dll'),
+                                                  ('a.app', 'a.app/Contents/Frameworks/PySide6/Qt/plugins', 'lib{}.dylib')])
+def test_a_build_without_qts_pictures_does_not_pass(tmp_path, program, place, name):
+    (tmp_path / place).mkdir(parents=True)
+    for part in ('qjpeg', 'qwebp', 'qsvg'):
+        (tmp_path / place / name.format(part)).write_bytes(b'')
+    (tmp_path / place / 'qtbase_es.qm').write_bytes(b'')
+    assert check.qt_problems(tmp_path / program) == []
+    (tmp_path / place / name.format('qjpeg')).unlink()
+    assert check.qt_problems(tmp_path / program) == ['a part of Qt is missing: qjpeg, for covers (JPEG)']
+
+
+def test_everything_in_assets_is_meant_for_the_build(tmp_path):
+    """A new folder or kind of file there that the recipe does not take along is found here, before anybody builds."""
+    for source, folder in recipe.font_datas():
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+        (tmp_path / folder / Path(source).name).write_bytes(Path(source).read_bytes())
+    assert check.file_problems(tmp_path) == []
+
+
+def test_a_build_with_an_old_python_or_without_sound_does_not_pass():
+    data = {'python': PIN + '.1', 'work': {'sound_outputs': 2}}
+    assert check.packaged_problems(data, 2) == [] and check.packaged_problems(data, 0) == []
+    assert 'instead of ' + PIN in check.packaged_problems(data | {'python': '3.1.9'}, 2)[0]
+    assert 'silent' in check.packaged_problems(data | {'work': {'sound_outputs': 0}}, 2)[0]
+    assert check.packaged_problems(data | {'work': {'sound_outputs': 0}}, 0) == []              # a computer without any (a rented Mac)
 
 
 def test_the_licence_files_exist_and_go_into_the_packaged_app():
@@ -316,3 +365,25 @@ def test_a_finished_build_is_checked_for_its_licence_files(tmp_path):
     (folder / 'pyside6-1.2.3.dist-info').mkdir()
     (folder / 'pyside6-1.2.3.dist-info' / 'METADATA').write_bytes(b'x')
     assert recipe.built_licence_problems(folder) == []
+
+
+@pytest.mark.parametrize('tool', ['build', 'windows_build'])
+def test_what_a_step_of_the_build_says_is_seen(tool):
+    """A program without a window of its own writes into that window unless it is handed this one's output: a failed build then said nothing of why."""
+    step = [sys.executable, '-c', 'import sys; print("the reason"); print("more", file=sys.stderr)']
+    call = f'run({step!r})' if tool == 'build' else f'run(*{step!r})'
+    done = subprocess.run([sys.executable, '-c', f'from packager.{tool} import run; {call}'], cwd=recipe.ROOT, capture_output=True, text=True,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    assert done.returncode == 0 and 'the reason' in done.stdout and 'more' in done.stderr
+
+
+def test_the_windows_app_leaves_out_what_nothing_in_it_uses():
+    def left(*names, windows=True):
+        return [entry[0] for entry in recipe.needed_files([(name, 'from', 'BINARY') for name in names], windows)]
+    needless = ('PySide6\\opengl32sw.dll', 'PySide6/Qt6Pdf.dll', 'PySide6/Qt6QmlModels.dll', 'PySide6/Qt6Quick.dll', 'PySide6/plugins/tls/qopensslbackend.dll',
+                'PySide6/plugins/imageformats/qpdf.dll', 'PySide6/translations/qtbase_de.qm', 'libcrypto-3-x64.dll')
+    needed = ('PySide6/Qt6Core.dll', 'PySide6/Qt6Gui.dll', 'PySide6/Qt6Multimedia.dll', 'PySide6/Qt6Network.dll', 'PySide6/Qt6Svg.dll', 'PySide6/avcodec-62.dll',
+              'PySide6/plugins/imageformats/qjpeg.dll', 'PySide6/plugins/platforms/qwindows.dll', 'PySide6/plugins/multimedia/ffmpegmediaplugin.dll',
+              'PySide6/translations/qtbase_es.qm', 'libcrypto-3.dll', 'libssl-3.dll', 'assets/fonts/a.ttf')
+    assert left(*needless) == [] and left(*needed) == list(needed)
+    assert left(*needless, windows=False) == list(needless)

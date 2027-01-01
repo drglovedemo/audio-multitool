@@ -193,7 +193,6 @@ SETSAVE_LOST = '(an MP3 cannot hold: {names})'
 SETSAVE_SHORT = 'The MP3 did not come out as long as the song.'
 
 SAVE_SET = 'Save set…'
-SAVE_SET_SHORT = 'Save…'
 SAVE_SET_TIP = 'The songs in a folder, for a USB stick or any DJ program, or the whole set as one file.'
 SAVESET_TITLE = 'Save DJ set'
 SAVESET_SUMMARY = Plural('{count} song, {size}, in a new folder', '{count} songs, {size}, in a new folder')
@@ -210,6 +209,9 @@ MIXFILE_MAKING = 'Making the mix…'
 MIXFILE_DONE = 'The mix is in “{folder}”.'
 MIXFILE_UNREADABLE = '“{name}” cannot be read. {reason}'
 MIXFILE_FAILED = 'The mix could not be made. {reason}'
+MIXFILE_CHECK = 'The mix was made, but something is wrong with the finished file, so nothing was saved. {reason} Try again, or choose another format.'
+MIXFILE_WRONG = {'unreadable': 'It cannot be read.', 'sound': 'It has no sound, or more than one track of it.', 'short': 'It is {found} long instead of {wanted}.',
+                 'chapters': 'The times of the songs are missing in it, or wrong.', 'songs': 'Only {found} of {wanted} songs are in it.'}
 SAVESET_KEYS = 'Key in the tags'
 SAVESET_KEYS_TIP = 'Most DJ programs read Am.'
 SAVESET_MP3 = Plural('Make an MP3 of {count} song that DJ players may not open', 'Make MP3s of {count} songs that DJ players may not open')
@@ -268,7 +270,6 @@ SHAPE_TIP = 'How “Order again” puts the songs.'
 ENERGY_TIP = 'Energy {energy} of 10, the app’s own estimate'
 ENERGY_NONE = 'Energy not known yet'
 ENERGY_FINDING = Plural('Listening for the energy of {count} song…', 'Listening for the energy of {count} songs…')
-ENERGY_FOUND = 'The energy of the songs is there now.'
 
 LISTEN = 'Listen'
 LISTEN_MENU = 'Listen to the change after this song'
@@ -525,5 +526,8 @@ TOUR_TAGS_TEXT = ('In the song list, this writes BPM and key into the songs’ t
 
 # ----- Explorer's right-click menu: in the app's own submenu, and on its own -----
 EXPLORER, EXPLORER_ALONE = 'BPM & Key', 'BPM and key with Audio Multitool'
+
+# ----- only for a screen reader -----
+MIXFILE_SIZE_NAME = 'Quality of the file'
 
 language.register(__name__)

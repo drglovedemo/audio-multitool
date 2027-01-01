@@ -1,255 +1,453 @@
-"""Performance benchmark. Measures; changes nothing in your files.
+"""How fast is the app, and did a change make it slower? Measures; changes nothing in your files.
 
 Run from the project folder:  Mac  .venv/bin/python perf/bench.py      Windows  .venv\\Scripts\\python.exe perf\\bench.py
-Everything it makes (test songs, settings, outputs) goes into a temporary folder that is deleted at the end.
-Prints a table and writes perf/results-<machine>.json so runs can be compared before and after a change.
+    --only start,pages   only these parts (start, pages, lists, songs, player, sets)
+    --rounds 7           how often each part is measured (each time in a new process; the middle value counts)
+    --against FOLDER     compare with another copy of the code instead (a git worktree of an older version), both taking turns: the only fair way
+    --save               keep these numbers in perf/results-<system>.json, to be compared with from then on
+    --songs FOLDER       real songs for the part "sets" instead of made-up ones
+
+It takes about three minutes, shows no window and makes no sound. It compares with the saved numbers of this kind of computer and ends with an error (exit
+code 1) only when something became CLEARLY slower: ``LIMITS`` leaves much room, because the same start can take twice as long on a busy computer. A small piece
+of plain work (``yardstick``) is timed in between; when that is slower too, the limits give way as much. Everything it makes goes into a temporary folder.
 """
 from __future__ import annotations
 
-import gc
+import argparse
 import json
 import os
 import platform
+import re
 import shutil
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from datetime import date
 from pathlib import Path
+from typing import Any, NamedTuple
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-os.environ.setdefault('AUDIO_MULTITOOL_MOTION', 'off')
-WORK = Path(tempfile.mkdtemp(prefix='multitool-bench-'))
-os.environ['AUDIO_MULTITOOL_CONFIG'] = str(WORK / 'settings.json')
-(WORK / 'settings.json').write_text(json.dumps({'output_root': str(WORK / 'out')}))
-N_SONGS = int(os.environ.get('BENCH_SONGS', '300'))
-RESULTS: dict[str, float | str] = {}
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)          # no console window on the screen
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+RESULTS = HERE / f'results-{platform.system().lower()}.json'
+MANY = 5000                 # rows of a large library
+YARDSTICK = 'yardstick: plain Python work (ms)'
 
 
-def timed(label, fn, repeat=1):
-    times = []
-    value = None
-    for _ in range(repeat):
-        gc.collect()
-        t = time.perf_counter()
-        value = fn()
-        times.append(time.perf_counter() - t)
-    RESULTS[label] = round(statistics.median(times) * 1000, 1)
-    print(f'{label:<58} {RESULTS[label]:>9.1f} ms')
-    return value
+class Limit(NamedTuple):
+    times: float            # so many times the saved number is a clear loss …
+    least: float            # … if it is also this much more
 
 
-def note(label, value):
-    RESULTS[label] = value
-    print(f'{label:<58} {value!s:>9}')
+# by the unit at the end of a number's name
+LIMITS = {'ms': Limit(1.5, 15), 'MB': Limit(1.25, 15), 'modules': Limit(1.08, 15), 'times as fast as it plays': Limit(1.5, 0)}
+MORE_IS_BETTER = 'times as fast as it plays'
+SLOW = ('songs', 'sets')     # measured half as often: each takes long, and so much work differs less from round to round
+NOTED = 1.05                # with --against: this much is worth a word, if it is more than what the rounds differ
 
 
-from memory import rss_mb  # noqa: E402
+# ---------------------------------------------------------------- the parts. Each runs in a process of its own, with the code of ``root``
+
+def _window(**how) -> Any:
+    """The app's window as ``app.main`` makes it, in a hidden Qt."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    try:
+        from core import tidying
+        tidying.start(app)
+    except ImportError:                 # (before v.9.2.0)
+        pass
+    from app.window import MainWindow
+    from core import fonts, theme
+    from core.style import AppStyle
+    fonts.load()
+    app.setStyle(AppStyle())
+    theme.apply('light', skin='mono')
+    window = MainWindow(lazy=True, **how)
+    window.show()
+    settle()
+    return window
 
 
-# ---------------------------------------------------------------- test songs
-def make_songs():
+def leave():
+    """End this process at once; what still waits in the background does not count. (Windows: os._exit stood still for good one time in five, with Qt
+    loaded and other threads at work: Qt for Python's own clean-up waits for a thread that is not there any more.)"""
+    sys.stdout.flush()
+    if os.name == 'nt':
+        import ctypes
+        end = ctypes.WinDLL('kernel32').TerminateProcess
+        end.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        end(-1, 0)
+    os._exit(0)
+
+
+def settle():
+    """Everything that is waiting to be laid out and painted."""
+    from PySide6.QtWidgets import QApplication
+    for _ in range(4):
+        QApplication.sendPostedEvents()
+        QApplication.processEvents()
+
+
+def wait_for(there, seconds: float = 60):
+    from PySide6.QtWidgets import QApplication
+    end = time.perf_counter() + seconds
+    while not there():
+        if time.perf_counter() > end:
+            raise TimeoutError('it did not come')
+        QApplication.processEvents()
+        time.sleep(0.001)
+
+
+def took(action, times: int = 1) -> float:
+    """The middle time of ``action()`` until everything is painted (ms)."""
+    found = []
+    for _ in range(times):
+        settle()
+        begun = time.perf_counter()
+        action()
+        settle()
+        found.append((time.perf_counter() - begun) * 1000)
+    return statistics.median(found)
+
+
+def start(_work, begun) -> dict:
+    """An ordinary start, from the program's first moment."""
+    import memory
+    window = _window()
+    shown = time.time() - begun
+    modules, used = len(sys.modules), memory.now()['MB']
+    window.build_rest()
+    wait_for(lambda: not window._waiting and window._settings_page is not None)
+    settle()
+    return {'start: until the window is there (ms)': shown * 1000, 'start: until every page is there (ms)': (time.time() - begun) * 1000,
+            'start: modules loaded with the window (modules)': modules, 'memory: when the window is there (MB)': used,
+            'memory: with every page (MB)': memory.now()['MB']}
+
+
+def pages(_work, _begun) -> dict:
+    """Going from page to page, other skins, the settings file."""
+    from core import settings, skins, theme
+    window = _window()
+    window.build_all()
+    names = [*window.tool_widgets, 'settings']
+    for name in names:
+        window.show_tool(name)
+        settle()
+    found = [statistics.median(each) for each in zip(*([took(lambda name=name: window.show_tool(name)) for name in names] for _ in range(5)))]
+    keys = [skin.key for skin in skins.available()]
+    changes = [took(lambda key=key, mode=mode: theme.apply(mode, skin=key)) for mode in ('light', 'dark') for key in keys]
+    analyzer, kept, numbers = window.tool_widgets['analyzer'], settings.current(), iter(range(99))
+
+    def write():
+        kept.set('bench', next(numbers))
+        kept.flush()
+    window.show_tool('analyzer')
+    settle()
+    return {'pages: another page, the slowest (ms)': max(found), 'pages: another page (ms)': statistics.median(found),
+            'pages: open DJ sets (ms)': took(lambda: analyzer._show_page(analyzer.set_view)),
+            'skins: another skin (ms)': statistics.median(changes),
+            'settings: one change until it is on the drive (ms)': took(write, 15)}
+
+
+def lists(_work, _begun) -> dict:
+    """A large library: nothing is read from the drive, only the lists are filled."""
+    from core import theme
+    from tools.library.logic import Track
+    from tools.player.logic import PlayerTrack
+    window = _window()
+    window.build_all()
+    places = [Path(f'C:/none/Artist {n // 40}/Album {n // 10}/Song {n}.mp3') for n in range(MANY)]
+    player, library = window.tool_widgets['player'], window.tool_widgets['library']
+    window.show_tool('player')
+    player.queue.add([PlayerTrack(path, title=path.stem, artist=f'Artist {n // 40}', album=f'Album {n // 10}') for n, path in enumerate(places)])
+    found = {f'player: show {MANY} songs (ms)': took(player._refill, 3)}
+    window.show_tool('library')
+    tracks = [Track(path, 'MP3', 'mp3', False, dict(title=path.stem, artist=f'Artist {n // 40}'), dict(title=path.stem, artist=f'Artist {n // 40}'), duration=200.0)
+              for n, path in enumerate(places)]
+    found[f'library: show {MANY} songs (ms)'] = took(lambda: library._loaded((tracks, [], {}, 0)))
+    found[f'skins: another skin with {MANY} songs (ms)'] = statistics.median(took(lambda key=key: theme.apply('dark', skin=key)) for key in ('silver', 'mono', 'silver'))
+    found[f'pages: another page with {MANY} songs (ms)'] = statistics.median(took(lambda name=name: window.show_tool(name)) for name in ('player', 'library') * 3)
+    return found
+
+
+def songs(work, _begun) -> dict:
+    """Files: tags, conversion and analysis of a few songs at once."""
+    from core import encode, parallel
+    from core.safety import OutputGuard
+    from tools.analyzer import logic as analyzer
+    from tools.converter import logic as converter
+    from tools.library import logic as library
+    files, guard = sorted((work / 'songs').glob('*.mp3')), OutputGuard(Path(tempfile.mkdtemp(dir=work)))
+    engine = converter.get_engine(refresh=True)
+    kind = encode.EncodeSettings('libmp3lame', 'mp3', 'mp3', bitrate=192)
+
+    def once(action) -> float:
+        begun = time.perf_counter()
+        action()
+        return (time.perf_counter() - begun) * 1000
+    found = {'songs: read the tags of 160 (ms)': once(lambda: [library.load_track(path) for path in files * 10]),
+             'songs: convert 16 of 30 s to MP3 (ms)': once(lambda: parallel.run_all(lambda _n, path: engine.convert(path, guard, 'Converted', kind), files,
+                                                                                     workers=parallel.file_workers())),
+             'songs: tempo and key of 16 of 30 s (ms)': once(lambda: analyzer.analyze_many(files))}
+    tracks = [library.load_track(path) for path in files]
+    for track in tracks:
+        track.current['title'] = 'Another title'
+    return {**found, 'songs: save the tags of 16 (ms)': once(lambda: library.save_many(tracks, guard))}
+
+
+def player(work, begun) -> dict:
+    """A start with a song until it is heard, and other songs in the running app. The sound goes nowhere (``no_sound``)."""
+    import no_sound
+    files, heard = sorted((work / 'songs').glob('*.mp3')), []           # heard: (when, the song), for every bit of sound
+    window = _window(first='player')
+    page = window.tool_widgets['player']
+    no_sound.use()
+    no_sound.heard.append(lambda size: size and heard.append((time.time(), page.audio._feeder._path)))
+    window.warm_up()
+    window.open_paths(files[:1])
+    wait_for(lambda: heard)
+    found, times = {'player: a start with a song until it is heard (ms)': (heard[0][0] - begun) * 1000}, []
+    page.load(files[1:])
+    wait_for(lambda: len(page.queue) == len(files))
+    window.build_all()
+    settle()
+    for number in range(1, 8):
+        wait_for(lambda until=time.time() + 0.3: time.time() > until)           # the song before plays
+        asked, path = time.time(), page.queue.tracks[number].path
+        heard.clear()
+        page.play_row(number)
+        wait_for(lambda path=path: any(song == path for _at, song in list(heard)))
+        times.append(next(at for at, song in heard if song == path) - asked)
+    page.shutdown()
+    return {**found, 'player: another song until it is heard (ms)': statistics.median(times) * 1000}
+
+
+def sets(work, _begun) -> dict:
+    """A DJ set of 20 songs: listening to them, the best order, the card for a transition, and the mix as a file."""
+    import no_sound
+    from core import proc
+    from core.safety import OutputGuard
+    from tools.analyzer import logic, mixfile, setlist, setview
+    from tools.analyzer.live import chain
+    from tools.analyzer.live.knobs import How
+    no_sound.use()
+    files = sorted((work / 'set').iterdir())[:20]
+    results = json.loads((work / 'set.json').read_text('utf-8')) if (work / 'set.json').exists() else None
+    if results is None:             # once: what the analysis says is not what this part is about
+        from tools.analyzer import memory as remembered
+        results = [remembered.to_stored(found) for found in logic.analyze_many(files)]
+        (work / 'set.json').write_text(json.dumps(results), encoding='utf-8')
+    from tools.analyzer import memory as remembered
+    found = [setlist.song(path, remembered.from_stored(path, one), title=f'Song {n}', seconds=one['seconds']) for n, (path, one) in enumerate(zip(files, results))]
+    clock, token = time.perf_counter, proc.CancelToken()
+    begun = clock()
+    chain.planner().learn(found, cancel=token)
+    heard = clock()
+    order = setlist.propose(found, mixes=setview._mixes(found, False, token))
+    planned = clock()
+    found = [found[n] for n in order]
+    chain.planner().mixes(found, [How()] * (len(found) - 1))
+    numbers = {'sets: listen to 20 songs (ms)': (heard - begun) * 1000, 'sets: the best order of 20 songs (ms)': (planned - heard) * 1000,
+               'sets: every transition of 20 songs (ms)': (clock() - planned) * 1000}
+    window = _window()
+    window.build_all()
+    page = window.tool_widgets['analyzer']
+    view = page.set_view
+    window.show_tool('analyzer')
+    view.set.start(found)
+    view.refresh()
+    page._show_page(view)
+    cards = []
+    for number in range(5):
+        cards.append(took(lambda n=number: view.transition.show(n)))
+        wait_for(lambda: view.transition.card.mix is not None)
+    numbers['sets: open the card of a transition (ms)'] = statistics.median(cards)
+    begun = clock()
+    made = mixfile.make(found[:5], [How()] * 4, 'Bench', 'FLAC', OutputGuard(Path(tempfile.mkdtemp(dir=work))))
+    numbers[f'sets: the mix of 5 songs as FLAC ({MORE_IS_BETTER})'] = made.seconds / (clock() - begun)
+    return numbers
+
+
+PARTS = {part.__name__: part for part in (start, pages, lists, songs, player, sets)}
+
+
+def make_songs(work: Path, parts, real: Path | None):
+    """The songs that the parts read: made up, or for the DJ set copies of real ones."""
+    sys.path.insert(0, str(ROOT))
     from core import proc
     ffmpeg = proc.exe('ffmpeg')
-    music = WORK / 'music'
-    base = WORK / 'base'
-    base.mkdir()
-    cover = base / 'cover.png'
-    subprocess.run([ffmpeg, '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=600x600', '-frames:v', '1', str(cover)],
-                   check=True)
-    long_mp3 = base / 'long.mp3'
-    subprocess.run([ffmpeg, '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=30', '-f', 'lavfi', '-i',
-                    'sine=frequency=440:duration=30', '-filter_complex', 'amerge', '-b:a', '192k', str(base / 'plain.mp3')], check=True)
-    subprocess.run([ffmpeg, '-loglevel', 'error', '-i', str(base / 'plain.mp3'), '-i', str(cover), '-map', '0', '-map', '1',
-                    '-c', 'copy', '-id3v2_version', '3', '-metadata', 'title=Song', '-metadata', 'artist=Bench',
-                    '-metadata', 'album=Bench', str(long_mp3)], check=True)
-    flac = base / 'song.flac'
-    subprocess.run([ffmpeg, '-loglevel', 'error', '-i', str(base / 'plain.mp3'), '-metadata', 'title=Song', str(flac)], check=True)
-    for i in range(N_SONGS):
-        folder = music / f'Artist {i // 50}' / f'Album {i // 10}'
-        folder.mkdir(parents=True, exist_ok=True)
-        src = flac if i % 10 == 9 else long_mp3
-        shutil.copy(src, folder / f'{i % 10 + 1:02d} Song {i}{src.suffix}')
-    return music, long_mp3, flac
+    if {'songs', 'player'} & set(parts):
+        (work / 'songs').mkdir()
+        for n in range(16):
+            subprocess.run([ffmpeg, '-v', 'error', '-nostdin', '-f', 'lavfi', '-i', f'sine=frequency={220 + 20 * n}:duration=30', '-f', 'lavfi', '-i', 'color=c=gray:s=600x600',
+                            '-frames:v', '1', '-ac', '2', '-b:a', '192k', '-metadata', f'title=Song {n}', '-metadata', 'artist=Bench', str(work / 'songs' / f'{n:02} Song.mp3')],
+                           check=True, creationflags=NO_WINDOW)
+    if 'sets' in parts:
+        (work / 'set').mkdir()
+        if real is not None:
+            for path in sorted(path for path in real.iterdir() if path.suffix in ('.mp3', '.m4a', '.flac', '.wav'))[:20]:
+                shutil.copy2(path, work / 'set' / path.name)
+            return
+        from tools.analyzer.tests.conftest import song, write_wav
+        for n in range(20):
+            write_wav(work / 'set' / f'{n:02}.wav', song(('A minor', 'F# minor', 'E major', 'Bb major')[n % 4], 118 + n * 7 % 12, 60))
 
 
-# ---------------------------------------------------------------- start-up
-def startup():
-    code = ('import time,sys; t=time.perf_counter(); sys.path.insert(0, r"%s");'
-            'from PySide6.QtWidgets import QApplication; app=QApplication([]); a=time.perf_counter();'
-            'from app.window import MainWindow; b=time.perf_counter(); w=MainWindow(); c=time.perf_counter(); w.show();'
-            'app.processEvents(); d=time.perf_counter(); sys.path.insert(0, r"%s"); import memory;'
-            'print(a-t, b-a, c-b, d-c, len(sys.modules), memory.rss_mb())') % (ROOT, ROOT / 'perf')
-    rows, lazy = [], []
-    for _ in range(3):
-        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=dict(os.environ))
-        rows.append([float(x) for x in out.stdout.split()[-6:]])
-        out = subprocess.run([sys.executable, '-c', code.replace('MainWindow()', 'MainWindow(lazy=True)')],
-                             capture_output=True, text=True, env=dict(os.environ))
-        lazy.append([float(x) for x in out.stdout.split()[-6:]])
-    note('startup: build MainWindow as the app does, first page only (ms)',
-         round(statistics.median(r[2] for r in lazy) * 1000))
-    note('startup: show + first paint, first page only (ms)', round(statistics.median(r[3] for r in lazy) * 1000))
-    med = [statistics.median(r[i] for r in rows) for i in range(6)]
-    note('memory: peak at first paint, fresh process (MB)', med[5])
-    note('startup: import Qt + QApplication (ms)', round(med[0] * 1000))
-    note('startup: import window + tools code (ms)', round(med[1] * 1000))
-    note('startup: build MainWindow with all pages (ms)', round(med[2] * 1000))
-    note('startup: show + first paint (ms)', round(med[3] * 1000))
-    note('startup: modules loaded at first paint', int(med[4]))
-    t = time.perf_counter()
-    subprocess.run([sys.executable, '-c', 'pass'])
-    note('startup: bare python interpreter (ms)', round((time.perf_counter() - t) * 1000))
-    out = subprocess.run([sys.executable, '-X', 'importtime', '-c', 'import sys; sys.path.insert(0, r"%s"); '
-                          'from PySide6.QtWidgets import QApplication; app=QApplication([]); from app.window import MainWindow; '
-                          'MainWindow()' % ROOT], capture_output=True, text=True, env=dict(os.environ))
-    tops = []
-    for line in out.stderr.splitlines():
-        parts = line.split('|')
-        if len(parts) == 3 and parts[1].strip().isdigit() and not parts[2].startswith('  '):
-            tops.append((int(parts[1]), parts[2].strip()))
-    tops.sort(reverse=True)
-    note('startup: slowest top-level imports (ms)', ', '.join(f'{n} {us // 1000}' for us, n in tops[:8]))
+# ---------------------------------------------------------------- measuring and comparing
+
+def one_round(part: str, root: Path, work: Path) -> dict[str, float]:
+    """One part in a new process with settings of its own."""
+    folder = Path(tempfile.mkdtemp(dir=work))
+    (folder / 'settings.json').write_text(json.dumps({'language': 'en', 'output_root': str(folder / 'out'), 'skin': 'mono', 'player_media_keys': False,
+                                                      'update_checked': time.time(), 'player': {'volume': 50, 'eq_on': False}}), encoding='utf-8')
+    env = dict(os.environ, AUDIO_MULTITOOL_CONFIG=str(folder / 'settings.json'), AUDIO_MULTITOOL_TRIAL=str(folder / 'trial'), AUDIO_MULTITOOL_MOTION='off',
+               AUDIO_MULTITOOL_INSTANCE=folder.name, QT_QPA_PLATFORM='offscreen', PYTHONUTF8='1')
+    done = subprocess.run([sys.executable, str(HERE / 'bench.py'), '--inside', part, str(root), str(work), str(time.time())], env=env, cwd=root,
+                          capture_output=True, encoding='utf-8', errors='replace', timeout=300, creationflags=NO_WINDOW)
+    if done.returncode:
+        sys.exit(f'The part "{part}" failed with the code in {root}:\n{done.stderr[-3000:]}')
+    return json.loads(done.stdout.splitlines()[-1])
 
 
-# ---------------------------------------------------------------- work code (no window)
-def work(music, long_mp3, flac):
-    from core import media, parallel, tags
-    from tools.player import logic as player_logic
-    from tools.library import logic as library_logic
-    from tools.analyzer import logic as analyzer_logic
-    note('workers: parallel.file_workers()', parallel.file_workers())
-    files = timed(f'media.collect {N_SONGS} songs in nested folders', lambda: media.collect([music])[0], 3)
-    timed('tags.read_tags one mp3 with cover', lambda: tags.read_tags(long_mp3), 20)
-    timed('tags.read_tags one flac', lambda: tags.read_tags(flac), 20)
-    timed('media.probe (ffprobe) one mp3', lambda: media.probe(long_mp3), 5)
-    timed(f'player logic.load_many {N_SONGS} songs', lambda: player_logic.load_many([music]), 2)
-    timed(f'library collect + load_track x{N_SONGS}', lambda: [library_logic.load_track(p) for p in
-                                                              library_logic.collect([music])[0]], 2)
-    timed('analyzer.analyze one 30 s song (decode + BPM/key)', lambda: analyzer_logic.analyze(long_mp3), 2)
-    timed('analyzer decode only, 30 s', lambda: analyzer_logic.decode(long_mp3), 2)
-    few = files[:16]
-    timed('analyzer.analyze_many 16 songs (parallel)', lambda: analyzer_logic.analyze_many(few), 1)
-    return files
+def yardstick() -> float:
+    begun, total = time.perf_counter(), 0
+    for n in range(1_500_000):
+        total += n % 7
+    return (time.perf_counter() - begun) * 1000
 
 
-def convert(files):
-    from core import encode
-    from core.safety import OutputGuard
-    from tools.converter import logic as conv
-    engine = timed('converter get_engine (ffmpeg -encoders etc.)', lambda: conv.get_engine(refresh=True), 1)
-    guard = OutputGuard(WORK / 'out')
-    s_mp3 = encode.EncodeSettings('libmp3lame', 'mp3', 'mp3', bitrate=192)
-    s_flac = encode.EncodeSettings('flac', 'flac', 'flac')
-    timed('convert one 30 s song -> MP3 192k', lambda: engine.convert(files[0], guard, 'b1', s_mp3), 2)
-    timed('convert one 30 s song -> FLAC', lambda: engine.convert(files[0], guard, 'b2', s_flac), 2)
-    from core import parallel
-    timed('convert 16 songs -> MP3 in parallel (file_workers)', lambda: parallel.run_all(
-        lambda i, p: engine.convert(p, guard, 'b3', s_mp3), files[:16], workers=parallel.file_workers()), 1)
+def measure(parts, roots, rounds: int, work: Path) -> list[dict[str, list[float]]]:
+    """Every number of every round, for each copy of the code. They take turns; the first round only
+    fills the computer's memory of files."""
+    found: list[dict[str, list[float]]] = [{} for _ in roots]
+    for part in parts:
+        slow = part in SLOW
+        for turn in range(1 if slow else 0, (rounds + 1) // 2 + 1 if slow else rounds + 1):
+            order = list(enumerate(roots))
+            for which, root in order if turn % 2 else reversed(order):
+                numbers = one_round(part, root, work)
+                if turn:
+                    for name, value in {**numbers, YARDSTICK: yardstick()}.items():
+                        found[which].setdefault(name, []).append(value)
+    return found
 
 
-def tag_save(files):
-    from core.safety import OutputGuard
-    from tools.library import logic as lib
-    guard = OutputGuard(WORK / 'out')
-    tracks = [lib.load_track(p) for p in files[:20]]
-    for t in tracks:
-        t.current['title'] = t.current.get('title', '') + ' edited'
-    timed('library save_track x20 one by one (copy into Tagged + write)', lambda: [lib.save_track(t, guard) for t in tracks], 1)
-    more = [lib.load_track(p) for p in files[20:40]]
-    for t in more:
-        t.current['title'] = t.current.get('title', '') + ' edited'
-    timed('library save_many x20 (as the app does, in parallel)', lambda: lib.save_many(more, guard), 1)
+def unit(name: str) -> str:
+    return name.rsplit('(', 1)[1].rstrip(')')
 
 
-def equalizer():
-    import numpy as np
-    t = time.perf_counter()
-    from tools.player import eq
-    note('equalizer: import numpy+scipy+eq (ms)', round((time.perf_counter() - t) * 1000))
-    e = eq.Equalizer(48000, 2, [6, 5, 4, 2, 0, -1, 0, 2, 3, 4])
-    block = np.random.default_rng(1).standard_normal((48000 // 100, 2)).astype(np.float32) * 0.2   # 10 ms blocks
-    def one_second():
-        for _ in range(100):
-            e.process(block)
-    timed('equalizer: 1 s of 48 kHz stereo in 10 ms blocks (CPU ms)', one_second, 5)
-    e20 = eq.Equalizer(48000, 2, [3] * 20, freqs=[int(25 * 1.4 ** k) for k in range(20)])
-    timed('equalizer: same with 20 bands', lambda: [e20.process(block) for _ in range(100)], 5)
+def verdict(name: str, now: float, before: float, busy: float = 1.0) -> str:
+    """'', 'slower' or 'CLEARLY SLOWER' ("more" for memory). ``busy``: how much slower the computer itself is now."""
+    limit = LIMITS[unit(name)]
+    worse, good = (now, before) if unit(name) != MORE_IS_BETTER else (before, now)
+    room = max(1.0, busy) if unit(name) in ('ms', MORE_IS_BETTER) else 1.0
+    words = 'slower' if room != 1.0 or unit(name) in ('ms', MORE_IS_BETTER) else 'more'
+    if worse > good * limit.times * room and worse - good > limit.least:
+        return f'CLEARLY {words.upper()}'
+    return words if worse > good * (1 + (limit.times - 1) / 2) * room and worse - good > limit.least / 2 else ''
 
 
-# ---------------------------------------------------------------- the window (offscreen)
-def gui(music):
-    from PySide6.QtWidgets import QApplication
-    from PySide6.QtCore import QTimer
-    app = QApplication.instance() or QApplication([])
-    from app.window import MainWindow
-    w = MainWindow()
-    w.show()
-    app.processEvents()
-    player = w.tool_widgets['player']
-
-    def wait(cond, timeout=120):
-        end = time.perf_counter() + timeout
-        while not cond() and time.perf_counter() < end:
-            app.processEvents()
-            time.sleep(0.002)
-
-    # longest GUI freeze while the Player adds a big folder (event-loop lag sampler)
-    gaps, last = [], [time.perf_counter()]
-    def tick():
-        now = time.perf_counter(); gaps.append(now - last[0]); last[0] = now
-    timer = QTimer(); timer.setInterval(5); timer.timeout.connect(tick); timer.start()
-    t = time.perf_counter()
-    player.load([music])
-    wait(lambda: len(player.queue.tracks) == N_SONGS)
-    note(f'player: add folder of {N_SONGS} to list shown (ms)', round((time.perf_counter() - t) * 1000))
-    note('player: longest window freeze while adding (ms)', round(max(gaps) * 1000))
-    timer.stop()
-    timed(f'player: redraw list _refill() with {N_SONGS} songs', player._refill, 3)
-    timed('player: _mark_all() (play marks on every row)', player._mark_all, 3)
-    note('memory: peak after Player loaded (MB)', rss_mb())
-
-    library = w.tool_widgets['library']
-    gaps.clear(); last[0] = time.perf_counter(); timer.start()
-    t = time.perf_counter()
-    library.load([music])
-    app.processEvents()
-    wait(lambda: not library.busy())
-    note(f'library: add folder of {N_SONGS} until table filled (ms)', round((time.perf_counter() - t) * 1000))
-    note('library: longest window freeze while adding (ms)', round(max(gaps) * 1000))
-    timer.stop()
-    for name, page in w.tool_widgets.items():
-        t = time.perf_counter()
-        w.show_tool(name) if hasattr(w, 'show_tool') else None
-        app.processEvents()
-        RESULTS[f'switch page: {name} (ms)'] = round((time.perf_counter() - t) * 1000, 1)
-    print('switch page (ms):', {k[13:-5]: v for k, v in RESULTS.items() if k.startswith('switch page')})
-    note('memory: peak at end (MB)', rss_mb())
-    player.shutdown()
-    w.close()
+def spread(values: list[float]) -> float:
+    """Half of what the middle half of the rounds differs."""
+    if len(values) < 3:
+        return 0.0
+    low, _middle, high = statistics.quantiles(values, n=4, method='inclusive')
+    return (high - low) / 2
 
 
-def main():
-    note('machine', f'{platform.system()} {platform.machine()} {platform.processor() or ""} cpus={os.cpu_count()}')
-    note('python', platform.python_version())
-    startup()
-    music, long_mp3, flac = make_songs()
-    files = work(music, long_mp3, flac)
-    convert(files)
-    tag_save(files)
-    equalizer()
-    gui(music)
-    out = ROOT / 'perf' / f'results-{platform.system().lower()}.json'
-    out.write_bytes(json.dumps(RESULTS, indent=1).encode())
-    print('written', out)
+def about(root: Path) -> dict[str, str]:
+    """What was measured, where and when."""
+    def git(*args) -> str:
+        return subprocess.run(['git', *args], cwd=root, capture_output=True, text=True, creationflags=NO_WINDOW).stdout.strip()
+    version = re.search(r'__version__ = .([\d.]+)', (root / 'core' / '__init__.py').read_text('utf-8'))[1]
+    changed = ' and changes that are not in it' if git('status', '--porcelain', '--', 'app', 'core', 'tools') else ''
+    return {'version': version, 'commit': git('rev-parse', '--short', 'HEAD') + changed, 'python': platform.python_version(),
+            'system': f'{platform.system()} {platform.release()} {platform.machine()}', 'computer': f'{platform.processor()}, {os.cpu_count()} threads',
+            'date': date.today().isoformat()}
+
+
+def show(words: str, first: list[float] | float | None, second: list[float] | None, said: str = ''):
+    def text(values) -> str:
+        if values is None:
+            return f'{"":>17}'
+        middle = statistics.median(values) if isinstance(values, list) else values
+        return f'{middle:>9.1f}' + (f' ±{spread(values):<6.1f}' if isinstance(values, list) else ' ' * 8)
+    print(f'{words:<66}{text(first)}{text(second)} {said}'.rstrip())
+
+
+def compare_copies(here: dict, there: dict, other: Path) -> int:
+    print(f'\n{"":<66}{other.name[:16]:>9}{"":8}{"this copy":>9}{"":8} (middle of the rounds, ± half of what the middle half differs)')
+    worse = []
+    for name, values in here.items():
+        before = there[name]
+        pairs = statistics.median(now / max(old, 1e-9) for now, old in zip(values, before)) - 1          # two that ran one after the other
+        loss = pairs if unit(name) != MORE_IS_BETTER else -pairs
+        apart = abs(statistics.median(values) - statistics.median(before)) > spread(values) + spread(before)
+        said = f'{pairs:+.1%}' + (' WORSE' if loss > NOTED - 1 and apart and name != YARDSTICK else '')
+        worse += [name] * said.endswith('WORSE')
+        show(name, before, values, said)
+    print('\nWORSE by more than the rounds differ: ' + '; '.join(worse) if worse else '\nNothing is slower by more than the rounds differ.')
+    return 1 if worse else 0
+
+
+def compare_saved(found: dict, now: dict, saved: dict) -> int:
+    before, was = saved.get('numbers', {}), saved.get('about', {})
+    print(f'\nNow: {", ".join(now.values())}' + (f'\nSaved: {", ".join(was.values())}' if was else '\nNothing is saved for this kind of computer yet: --save.'))
+    fits = was.get('computer') == now['computer']
+    if before and not fits:
+        print('The saved numbers are from another computer: they are shown, but nothing is called slower. Keep your own with --save.')
+    elif before and was.get('python') != now['python']:
+        print('(The saved numbers are from another Python: a difference may come from that.)')
+    busy = statistics.median(found[YARDSTICK]) / before.get(YARDSTICK, float('inf'))
+    if fits and busy > 1.15:
+        print(f'The computer itself is {busy - 1:.0%} slower now than it was then (busy?): the limits give way as much.')
+    print(f'\n{"":<66}{"saved":>9}{"":8}{"now":>9}')
+    worse = []
+    for name, values in found.items():
+        said = verdict(name, statistics.median(values), before[name], busy) if fits and name in before and name != YARDSTICK else ''
+        worse += [name] * said.startswith('CLEARLY')
+        show(name, before.get(name), values, said)
+    print('\nCLEARLY SLOWER: ' + '; '.join(worse) if worse else '\nNothing is clearly slower than what was saved.' if before and fits else '')
+    return 1 if worse else 0
+
+
+def main(args=None) -> int:
+    parser = argparse.ArgumentParser(description='How fast the app is, compared with the saved numbers or with another copy of the code.')
+    parser.add_argument('--only', default=','.join(PARTS), help='parts, with commas between: ' + ', '.join(PARTS))
+    parser.add_argument('--rounds', type=int, default=5)
+    parser.add_argument('--against', type=Path, help='another copy of the code')
+    parser.add_argument('--songs', type=Path, help='real songs for the DJ set')
+    parser.add_argument('--save', action='store_true', help='keep these numbers to compare with')
+    chosen = parser.parse_args(args)
+    parts = [part.strip().lower() for part in chosen.only.split(',') if part.strip()]
+    if unknown := [part for part in parts if part not in PARTS]:
+        parser.error(f'there is no part called {", ".join(unknown)}; there are {", ".join(PARTS)}')
+    sys.stdout.reconfigure(encoding='utf-8')                # type: ignore[union-attr]
+    begun, roots = time.perf_counter(), [ROOT, *([chosen.against.resolve()] if chosen.against else [])]
+    with tempfile.TemporaryDirectory(prefix='multitool-bench-', ignore_cleanup_errors=True) as folder:
+        os.environ['AUDIO_MULTITOOL_CONFIG'] = str(Path(folder) / 'settings.json')
+        make_songs(Path(folder), parts, chosen.songs)
+        found = measure(parts, roots, max(1, chosen.rounds), Path(folder))
+    now = about(ROOT)
+    saved = json.loads(RESULTS.read_text('utf-8')) if RESULTS.exists() else {}
+    code = compare_copies(found[0], found[1], roots[1]) if chosen.against else compare_saved(found[0], now, saved)
+    print(f'{time.perf_counter() - begun:.0f} seconds.')
+    if chosen.save:
+        if set(parts) != set(PARTS) or chosen.against or chosen.songs:
+            sys.exit('Only all parts together, with the made-up songs, can be saved.')
+        numbers = {name: round(statistics.median(values), 1) for name, values in found[0].items()}
+        RESULTS.write_bytes((json.dumps({'about': now, 'numbers': numbers}, indent=1) + '\n').encode())
+        print(f'Saved in perf/{RESULTS.name}.')
+        return 0
+    return code
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    finally:
-        shutil.rmtree(WORK, ignore_errors=True)
+    if sys.argv[1:2] == ['--inside']:
+        sys.path.insert(0, sys.argv[3])
+        print(json.dumps(PARTS[sys.argv[2]](Path(sys.argv[4]), float(sys.argv[5]))), flush=True)
+        leave()
+    sys.exit(main())

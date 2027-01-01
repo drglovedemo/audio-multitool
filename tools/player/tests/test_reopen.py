@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from conftest import make_tone
-from core import settings
 from core.settings import REOPEN_LIST
 from tools.player import logic, remember, reopen, texts
 
@@ -55,7 +54,7 @@ def test_what_is_saved_comes_back_the_same():
     assert back.tracks[0].folder is back.tracks[1].folder       # one object, as when a folder is added
     assert (back.current, back.position, back.finished, back.own) == (1, 72.4, True, False)
     assert b'\r' not in remember.list_file().read_bytes()
-    assert not remember.list_file().with_suffix('.tmp').exists()
+    assert not list(remember.list_file().parent.glob('*.tmp'))
     saved()                                                     # an empty list has no file
     assert remember.read(remember.list_file()) is None
 

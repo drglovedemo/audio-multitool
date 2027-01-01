@@ -10,7 +10,7 @@ import pytest
 from conftest import make_tone
 from core import proc
 from core.errors import MediaError
-from core.sound import output, stream
+from core.sound import output
 from tools.player import logic
 from core.sound.eq import Equalizer
 from core.sound.output import Feeder

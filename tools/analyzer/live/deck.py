@@ -14,7 +14,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from core import proc, settings
 from core.errors import Cancelled, MultitoolError
 
-from .. import logic, texts
+from .. import logic, memory
 from .knobs import DROP, FADE, How, Knobs
 
 if TYPE_CHECKING:
@@ -60,6 +60,7 @@ class SetPlayer(QObject):
         self.whole = False                          # songs are played to their end (``SetList.whole``)
         self._bad: set[int] = set()                 # the ids of songs that could not be played
         self._known: dict[str, heard.Heard] = {}
+        self._stamps: dict[str, tuple | None] = {}  # … and the file as it was then (``memory.stamp``)
         self._knobs = Knobs()
         self._asked = 0                             # counts what was asked for: an answer to an older question is not used
         self._token = proc.CancelToken()
@@ -318,13 +319,23 @@ class SetPlayer(QObject):
 
     def _listen(self, song) -> heard.Heard:
         from . import heard
-        known = self._known.get(str(song.path))
+        known = self._still_known(song)
         if known is None:
+            stamp = memory.stamp(song.path)
             known = self._known[str(song.path)] = heard.listen(song.path, cancel=self._token)
+            self._stamps[str(song.path)] = stamp
             near = self._studied | {str(one.path) for one in self.songs[max(0, (self.number or 0) - 2):(self.number or 0) + 4]} | {str(song.path)}
             for path in [path for path in self._known if path not in near]:     # both ends of a song are 8 MB
                 del self._known[path]
+                self._stamps.pop(path, None)
         return known
+
+    def _still_known(self, song) -> heard.Heard | None:
+        """What was heard in it, unless the file was replaced since: its start, end and loudness would be another song's."""
+        path, now = str(song.path), memory.stamp(song.path)
+        if path in self._known and now is not None and now != self._stamps.get(path):
+            return None
+        return self._known.get(path)
 
     def _go(self, song, play: bool = False):
         """This song of the set from its beginning; ``play``: also when the set is paused."""
@@ -332,8 +343,9 @@ class SetPlayer(QObject):
         play = play or self.state != PAUSED
         self.current, self._last_song, self._last_number = song.id, song, next((n for n, one in enumerate(self.songs) if one.id == song.id), 0)
         self.mix = self._mix_for = self._planned = None
-        if str(song.path) in self._known:
-            self._start(song, self._known[str(song.path)].begins, play)
+        known = self._known.get(str(song.path))             # (whether the file is still the same is asked in the background: a drive may be asleep)
+        if known is not None:
+            self._start(song, known.begins, play)
             return
         self._set_state(GETTING)
 

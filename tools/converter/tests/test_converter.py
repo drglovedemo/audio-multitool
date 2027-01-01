@@ -90,7 +90,7 @@ def test_choices_saved_before_v8_10_keep_working():
 
 @pytest.mark.parametrize('preset', ['WAV / PCM', 'AIFF / PCM'])
 def test_wav_and_aiff_keep_the_songs_own_bit_depth(engine, sources, tmp_path, guard, preset):
-    deep = ffmpeg('-i', sources / 'tone.wav', '-c:a', 'pcm_s24le', tmp_path / 'deep.wav') and tmp_path / 'deep.wav'
+    ffmpeg('-i', sources / 'tone.wav', '-c:a', 'pcm_s24le', tmp_path / 'deep.wav')
     ffmpeg('-i', sources / 'tone.wav', '-c:a', 'pcm_f32le', tmp_path / 'float.wav')
     items = [logic.inspect(p) for p in (sources / 'tone.wav', tmp_path / 'deep.wav', tmp_path / 'float.wav',
                                         sources / 'tone.mp3')]

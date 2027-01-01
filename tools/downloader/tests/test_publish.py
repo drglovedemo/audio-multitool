@@ -339,7 +339,7 @@ def test_a_song_saved_after_cancel_is_still_saved_and_a_fault_is_not_swallowed(g
 
 @pytest.mark.parametrize('link, ident', [('https://site/watch/kerala-1', 'kerala-1'), ('https://soundcloud.com/bonobo/kerala', '29300423')])
 def test_the_same_song_in_another_format_downloads(guard, monkeypatch, tmp_path, link, ident):
-    m4a, mp3 = make_tone(tmp_path / 'a.m4a', seconds=1), make_tone(tmp_path / 'a.mp3', seconds=1)
+    m4a = make_tone(tmp_path / 'a.m4a', seconds=1)
     site = Site({link: [(ident, 'Kerala', m4a)]})
     monkeypatch.setattr(logic.proc, 'stream', site)
     get = lambda rule: logic.download(logic.Request(link, audio_rule=rule), guard)

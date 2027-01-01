@@ -13,7 +13,7 @@ import threading
 from collections import OrderedDict, deque
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QPixmap
 
 from core import tags
 from core.coverart import decode_cover, draw, radius_of, rounded  # noqa: F401  (also read from here)

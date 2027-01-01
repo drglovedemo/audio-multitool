@@ -100,6 +100,7 @@ def english(name: str) -> dict:
 
 
 def registered() -> list[str]:
+    """The names of all texts modules that were loaded (for the tests)."""
     return sorted(_english)
 
 

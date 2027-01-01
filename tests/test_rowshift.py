@@ -8,7 +8,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from core import motion
-from tools.player import ui
 from tools.player.tests.test_list_speed import OTHER, ROOT, Engine, loose, songs_in
 from tools.player.tests.test_ui import make_tab    # noqa: F401  (a fixture)
 from tools.player.tests.conftest import fakes    # noqa: F401  (a fixture)

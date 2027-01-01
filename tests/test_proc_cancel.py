@@ -116,20 +116,21 @@ def test_too_slow_a_program_is_stopped():
 def test_cancel_does_not_wait_for_a_program_that_is_slow_to_end(monkeypatch):
     """Programs without a job object (the updater's test start, or Windows refused one) need ``taskkill``."""
     monkeypatch.setattr(proc, 'KILL_IS_SLOW', True)
-    ended, main = [], threading.current_thread()
+    ended, main, together, go = [], threading.current_thread(), threading.Barrier(4), threading.Event()
 
     def slow(process):
-        time.sleep(0.5)
+        together.wait(10)                                   # all four at the same time: one after the other, none gets past this
+        go.wait(10)
         ended.append((process, threading.current_thread() is main))
 
     monkeypatch.setattr(proc, 'kill_tree', slow)
     token, programs = proc.CancelToken(), [object() for _ in range(4)]
     for program in programs:
         token.attach(program)
-    started = time.monotonic()
     token.cancel()
-    assert token.cancelled and time.monotonic() - started < 0.4
-    assert wait_for(lambda: len(ended) == 4, 5) and time.monotonic() - started < 1.9      # all at the same time
+    assert token.cancelled and not ended                    # back before one of them has ended
+    go.set()
+    assert wait_for(lambda: len(ended) == 4, 10)
     assert {program for program, _ in ended} == set(programs) and not any(on_main for _, on_main in ended)
 
 

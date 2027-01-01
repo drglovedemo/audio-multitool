@@ -1,4 +1,4 @@
-"""v.8.10.0: the app's own programs can be repaired and updated from Settings → Programs and the setup window, and
+"""v.8.10.0: the app's own programs can be repaired and updated from Settings → Advanced and the setup window, and
 yt-dlp's age is shown in words.
 
 Built on ``tests/test_setup.py``: downloads come from its fake ``Web`` and the stand-in programs live in the test's own
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.setup import install, runner, sources, texts
+from app.setup import install, texts
 from core import programs, proc, settings, system
 from core.errors import Cancelled, ProcessFailed, TooSlow
 from core.jobs import DONE
@@ -431,3 +431,18 @@ def test_the_download_pages_update_is_the_settings_one(qtbot, window, fake_insta
     assert said[2] == ('', False)
     settings.current().set('tool_paths', {'yt-dlp': str(own('yt-dlp'))})
     assert not window.ctx.update_program('yt-dlp', said.append)         # a path the owner set: his own copy
+
+
+def test_a_program_that_cannot_be_started_for_a_strange_reason_gets_words_too(monkeypatch):
+    """Before, one unexpected error of Windows or macOS ended the whole check, and every row said "Checking…" for good."""
+    from app import settings_page
+
+    def version(name):
+        if name == 'ffprobe':
+            raise OSError(1450, 'Insufficient system resources exist')
+        return '9.1'
+    monkeypatch.setattr(programs, 'find', lambda name: name)
+    monkeypatch.setattr(proc, 'version', version)
+    report = settings_page.program_report()
+    assert report['ffmpeg'] == (True, '9.1') and report['yt-dlp'][0]
+    assert not report['ffprobe'][0] and 'Insufficient system resources' in report['ffprobe'][1]

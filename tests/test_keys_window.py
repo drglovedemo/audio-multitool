@@ -1,4 +1,4 @@
-"""v.8.10.0: F1 and Settings → App open a list of every keyboard shortcut, read from the window's own shortcuts
+"""v.8.10.0: F1 and Settings → General open a list of every keyboard shortcut, read from the window's own shortcuts
 (app/keys_window.py). Off-screen windows only."""
 import pytest
 from PySide6.QtCore import Qt

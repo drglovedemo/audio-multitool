@@ -8,7 +8,7 @@ on or off, and on brings back the shape chosen there. Open audio files (a button
 the person chooses, opens when setup is over (``opens_audio``)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QHBoxLayout, QToolTip, QVBoxLayout, QWidget
 
 from core import motion, system

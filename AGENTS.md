@@ -17,6 +17,9 @@
 - **Line endings LF.** Python's `write_text` on Windows writes CRLF: write bytes instead.
 - **Tests:** Mac `.venv/bin/python -m pytest -q`; Windows `.\.venv\Scripts\python.exe -m pytest -q`. How they work:
   `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
+- **No windows on the screen (Windows), ever:** the owner uses the computer while you work. Every program start, also in tests, build scripts and throwaway
+  scripts, has `creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)`; never `DETACHED_PROCESS`, `CREATE_NEW_CONSOLE` or PowerShell's `Start-Process`
+  with `python.exe`. What stands in for the app runs with `tests/windowless.py` `PYTHON`. `tests/test_windowless.py` checks all of it.
 - **Windows/Mac differences** live in `core/system.py` (`docs/platforms.md`); don't break one while changing the other.
 - **Git:** each change on its own branch; merge into `main` once the affected tests pass on your own computer.
 - **Tests and builds:** never on GitHub's own machines. Windows on the owner's PC: `python packager/run_tests.py`, and

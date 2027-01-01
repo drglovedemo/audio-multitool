@@ -5,13 +5,11 @@ Sizes are measured with the style sheet at Windows / real-Mac scale (``scale_poi
 """
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
 
 from app import titlebar
 from app.window import MainWindow
 from core import settings, theme
-from core.columns import Columns
 from core.flow import FlowRow
 
 pytestmark = pytest.mark.gui
@@ -88,6 +86,17 @@ def test_every_button_is_whole_at_960_by_600(qtbot, in_language, window, tool):
     qtbot.wait(30)
     page = window.stack.currentWidget()
     assert cut_off(page) == []
+
+
+def settle(qtbot, page: QWidget):
+    """Wait until nothing on the page changes its size or place any more: a layout may need several turns of the event loop, and on a busy
+    computer a fixed wait can be over after the first."""
+    seen = []
+
+    def still() -> bool:
+        seen.append([part.geometry() for part in page.findChildren(QWidget)])
+        return len(seen) > 3 and seen[-1] == seen[-2] == seen[-3] == seen[-4]
+    qtbot.waitUntil(still, timeout=5000)
 
 
 def too_wide(win) -> str:
@@ -341,7 +350,7 @@ def test_the_players_big_view_fits_small_and_large_windows(qtbot, qapp, monkeypa
         tab._refill()
         tab._show_now_playing(song)
         tab.set_big_view(True)
-        qtbot.wait(50)
+        settle(qtbot, tab)
         assert win.width() == size[0], too_wide(win)
         assert tab.scroll.horizontalScrollBar().maximum() == 0
         assert tab.scroll.verticalScrollBar().maximum() == 0
