@@ -62,6 +62,12 @@ def failed_in(output: str) -> list[str]:
     return list(dict.fromkeys(re.findall(r'^(?:FAILED|ERROR) (\S.*?::\w+(?:::\w+)?(?:\[.*?\])?)(?= - |$)', output, re.MULTILINE)))
 
 
+def stopped_early(code: int, output: str) -> bool:
+    """Did a part end before its last test? It may have named a failure and still have left out the rest (pytest.exit, Ctrl+C, a crash). pytest's
+    codes: 0 all passed, 1 some failed; its line of exclamation marks says that it stopped."""
+    return code not in (0, 1) or bool(code) and not failed_in(output) or re.search(r'^!{5,} .* !{5,}$', output, re.MULTILINE) is not None
+
+
 def number_in(output: str, what: str) -> int:
     """The number before ``what`` ("passed", "deselected") in pytest's last line."""
     found = re.findall(rf'(\d+) {what}', output)
@@ -237,7 +243,7 @@ def main(argv=None) -> int:
     first, failed = sum(passed_in(text) for _code, text in outputs), [name for _code, text in outputs for name in failed_in(text)]
     skipped = sum((skipped_in(text) for _code, text in outputs), Counter())
     minutes = (time.monotonic() - begun) / 60
-    if broken := [text[-1500:] for code, text in outputs if code and not failed_in(text)]:       # it ended without saying what failed
+    if broken := [text[-1500:] for code, text in outputs if stopped_early(code, text)]:
         print('A part of the tests stopped before its end:\n' + '\n---\n'.join(broken))
         return 1
     if failed:

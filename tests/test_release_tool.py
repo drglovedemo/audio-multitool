@@ -48,7 +48,7 @@ def test_the_notes_end_at_the_last_published_version():
 def shop(tmp_path, monkeypatch):
     """Everything in order for a release of this version: ``state`` says what git, GitHub and the records answer, ``state.asked`` what was asked."""
     from app.update import releases
-    state = SimpleNamespace(asked=[], untested='', steps={'Run all tests': 'success', 'Build and check': 'success'}, inside=__version__, damaged=False, sent={}, draft=None, listed=[])
+    state = SimpleNamespace(asked=[], untested='', steps={'Run all tests': 'success', 'Build and check': 'success'}, inside=__version__, damaged=False, sent={}, draft=None, listed=[], unknown=[])
     app = tmp_path / 'dist' / release.TOP
     app.mkdir(parents=True)
     (app / f'{release.TOP}.exe').write_bytes(b'program')
@@ -82,6 +82,7 @@ def shop(tmp_path, monkeypatch):
     monkeypatch.setattr(recipe, 'DIST', tmp_path / 'dist')
     monkeypatch.setattr(windows_build, 'problem', lambda *_args: '')
     monkeypatch.setattr(run_tests, 'untested', lambda *_args: state.untested)
+    monkeypatch.setattr(run_tests, 'unknown_files', lambda: state.unknown)
     monkeypatch.setattr(release.sys, 'argv', ['release.py', '7'])
     return state
 
@@ -149,3 +150,10 @@ def test_half_a_mac_download_is_refused(tmp_path):
     with zipfile.ZipFile(archive, 'w') as bundle:
         bundle.writestr('something else.txt', b'')
     assert 'not a whole app' in release.mac_zip_problem(archive, '9.1.0')
+
+
+def test_a_file_that_git_ignores_beside_the_code_is_not_built_in(shop):
+    shop.unknown = ['assets/skins/stray.jpg']
+    with pytest.raises(SystemExit, match=r'git ignores these files.*assets/skins/stray\.jpg'):
+        release.main()
+    assert not shop.sent

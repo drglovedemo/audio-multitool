@@ -50,7 +50,7 @@ def refusal(version: str, tagged: str, target: str, published: set[str]) -> str:
     """Why this version cannot be published ('' if it can). ``tagged``: the commit its tag is on ('' without a tag);
     ``published``: the versions GitHub has a release of."""
     if version in published:
-        return f'V{version} is already released: raise the version first.'
+        return f'V{version} is already released. For new changes raise the version first; if a release was just interrupted, it did go out: look at it with gh release view V{version}.'
     if tagged and tagged != target:
         return f'The tag V{version} is on {tagged[:7]}, not on the target {target[:7]}: put that right first.'
     return ''
@@ -173,6 +173,8 @@ def main() -> None:
             sys.exit('That Mac app was made from different files than the target. Start one with: gh workflow run Mac --ref main')
     if tree('HEAD') != tree(target) or run('git', 'status', '--porcelain'):
         sys.exit("The files here are not the target's: the Windows app is built from them. Commit, and switch to main.")
+    if unknown := run_tests.unknown_files():
+        sys.exit('git ignores these files beside the code, so the Windows app would hold what nobody else has. Move them away: ' + ', '.join(unknown[:5]))
     not_tested = run_tests.untested(version, tree(target), 'win32', (ROOT / '.python-version').read_text('utf-8').strip())
     if not_tested and not args.untested:
         sys.exit(not_tested)

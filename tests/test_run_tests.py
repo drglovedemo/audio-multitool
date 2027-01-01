@@ -191,3 +191,20 @@ def test_coverage_names_the_lines_no_test_went_through(project, monkeypatch, cap
 def test_without_coverage_py_nothing_runs_and_it_is_said(project, monkeypatch, capsys):
     monkeypatch.setattr(covered, 'packages', lambda: None)
     assert run_tests.main(['--coverage']) == 2 and 'python packager/quality.py' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('stop', ['raise KeyboardInterrupt', "pytest.exit('enough')"])
+def test_a_part_that_stops_after_a_failure_is_not_all_tests(project, capsys, stop):
+    """It named a failure, which then passed on its own; the tests after the stop, one of them always red, were never heard of."""
+    (project / 'tests' / 'test_one.py').write_text(
+        "import pytest\nfrom pathlib import Path\ndef test_flaky():\n    been = Path(__file__).with_name('been')\n    first = not been.exists()\n"
+        f"    been.touch()\n    assert not first\ndef test_stops():\n    {stop}\ndef test_red():\n    assert False\n")
+    assert run_tests.main([]) == 1
+    assert 'stopped before its end' in capsys.readouterr().out and paper() == {}
+
+
+def test_what_counts_as_stopped_early():
+    failed = 'FAILED tests/test_one.py::test_a - assert 0\n1 failed in 0.1s'
+    assert not run_tests.stopped_early(0, '3 passed') and not run_tests.stopped_early(1, failed)
+    assert run_tests.stopped_early(1, 'no name of a test') and run_tests.stopped_early(2, failed) and run_tests.stopped_early(3221225477, failed)
+    assert run_tests.stopped_early(1, failed + '\n!!!!!!!!!! stopping after 1 failures !!!!!!!!!!')
