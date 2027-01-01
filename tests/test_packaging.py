@@ -1,5 +1,6 @@
 """Locked versions, the one Python version, and the packaged app (V7.15): everything that can be checked without
 building it. Every build checks itself (packager/build.py runs packager/check.py on it)."""
+import subprocess
 import sys
 from pathlib import Path
 
@@ -316,3 +317,13 @@ def test_a_finished_build_is_checked_for_its_licence_files(tmp_path):
     (folder / 'pyside6-1.2.3.dist-info').mkdir()
     (folder / 'pyside6-1.2.3.dist-info' / 'METADATA').write_bytes(b'x')
     assert recipe.built_licence_problems(folder) == []
+
+
+@pytest.mark.parametrize('tool', ['build', 'windows_build'])
+def test_what_a_step_of_the_build_says_is_seen(tool):
+    """A program without a window of its own writes into that window unless it is handed this one's output: a failed build then said nothing of why."""
+    step = [sys.executable, '-c', 'import sys; print("the reason"); print("more", file=sys.stderr)']
+    call = f'run({step!r})' if tool == 'build' else f'run(*{step!r})'
+    done = subprocess.run([sys.executable, '-c', f'from packager.{tool} import run; {call}'], cwd=recipe.ROOT, capture_output=True, text=True,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    assert done.returncode == 0 and 'the reason' in done.stdout and 'more' in done.stderr
