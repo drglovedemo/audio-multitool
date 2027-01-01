@@ -16,7 +16,8 @@ from .knobs import AUTO, BLEND, CUT, DROP, ECHO, FADE, FILTER, LAYERS, LENGTHS, 
 MATCH_WITHIN = 0.12                 # speeds further apart than this are not matched
 LONG, SHORT, QUICK, TAIL = 32, 16, 8, 4      # beats: most presets, a drop, a fade, an echo
 LONGEST_S, SHORTEST_S = 24.0, 3.0   # what the app chooses is halved while it is longer, and no song is mixed for less
-LOOSE_FADE_S, CUT_S = 4.0, 0.06     # a fade without a beat; how long a cut takes
+LOOSE_FADE_S, CUT_S = 4.0, 0.012    # a fade without a beat; how long a cut takes (only so long that it does not click)
+CUT_EARLY_S = 0.035                 # a cut is made so long before the beat: a drum is heard some 20 ms before the place where a beat is counted
 GLIDE_BEATS = 32                    # the next song is back at its own speed after so many beats
 OWN_S = 12.0                        # a song is heard alone for this long at least before the next one comes in
 SHARE_OF_NEXT = 0.4                 # a mix takes this much of the next song at most
@@ -118,12 +119,19 @@ def make(one: Heard, other: Heard, a, b, kind: str = AUTO, beats: int = 0, *, no
     in_at = _first_beat(second, other.begins) if matched and kind in ON_BEAT else other.begins
     if clear and (matched or kind in (CUT, ECHO)):
         in_at, out_at = _on_the_bar(first, second, shift_between(first, second)[0], in_at, out_at, backward=now is None)
+    if kind == CUT:
+        out_at, in_at = before_the_beat(out_at, in_at)
     seconds = min(seconds, max(CUT_S, one.seconds - out_at))
     # ``seconds`` is counted in the song that plays; it may be running faster or slower itself
     glide = other.begins if not matched else in_at + seconds * tempo
     return Mix(kind, out_at, in_at, seconds / speed, tempo * speed if matched else 1.0, glide,
                glide + GLIDE_BEATS * second.period if matched else glide, matched or (clear and kind in (CUT, ECHO)), beats, BAR * first.period if clear else 0.0,
                speed if matched else 0.0)
+
+
+def before_the_beat(out_at: float, in_at: float) -> tuple[float, float]:
+    """Where a cut is made so that the next song's first drum is whole, and the one the other song would play there is not heard at all."""
+    return max(0.0, out_at - CUT_EARLY_S), max(0.0, in_at - CUT_EARLY_S)
 
 
 def _usual(two: _Two, kind: str) -> int:

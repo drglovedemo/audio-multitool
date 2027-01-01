@@ -232,6 +232,21 @@ def drain(stream, seconds, rate=dsp.RATE, size=240, until=lambda: False):
     return np.concatenate(out)
 
 
+def test_a_cut_is_over_before_the_beat():
+    """v.9.1.1: the next song's first drum is whole, and nothing of the other song is under it."""
+    a, b = pair(120.0, 126.0)
+    mix = plan.make(a, b, result(120), result(126), plan.CUT)
+    def heard_with(one, other):
+        """The stream with one of the two songs silent."""
+        stream = mixer.MixStream(mixer.Song(1, a.path, one), mix.out_at - 1, dsp.RATE, decoder=sounds.Ready).start()
+        stream.set_next(mixer.Song(2, b.path, other), mix)
+        return drain(stream, 2)[:, 0]
+    beat = round((1 + 0.6 - mix.in_at) * dsp.RATE)                              # the next song's first drum, in the stream
+    before, after = heard_with(0.0, -200.0), heard_with(-200.0, 0.0)
+    assert np.abs(before[:dsp.RATE - 100]).max() > 0.1 and np.abs(before[beat - round(0.015 * dsp.RATE):]).max() < 1e-4
+    assert np.abs(after[:dsp.RATE - 100]).max() < 1e-4 and np.abs(after[beat:beat + 2000]).max() > 0.1
+
+
 def test_the_beats_of_both_songs_fall_together_in_the_stream():
     a, b = pair(120.0, 126.0)
     mix = plan.make(a, b, result(120), result(126))

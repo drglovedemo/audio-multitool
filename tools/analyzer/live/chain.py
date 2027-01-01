@@ -255,7 +255,8 @@ class Planner:
         beat, times = first.bar / heard.BAR, choose.pace(first, second)
         leaves, in_at = first.first + best.leave * first.bar, second.first + best.enter * second.bar
         if best.kind == CUT:
-            return plan.Mix(CUT, max(0.0, leaves), max(0.0, in_at), plan.CUT_S, on_beat=True, bar=first.bar, back_from=in_at, back_to=in_at, why=best.why)
+            leaves, in_at = plan.before_the_beat(*_from_its_start(leaves, in_at, self.ears.find(other.path, other.result.bpm).begins, second.bar))
+            return plan.Mix(CUT, leaves, in_at, plan.CUT_S, on_beat=True, bar=first.bar, back_from=in_at, back_to=in_at, why=best.why)
         seconds = best.beats * beat
         out_at = leaves if best.kind == ECHO else leaves - seconds
         near = abs(second.bar / heard.BAR / times / beat - 1) <= choose.BEND_FREE      # (an echo needs no beat on beat: it is not worth bending a song for it)
@@ -276,6 +277,18 @@ class Planner:
                 if tries:
                     found[a, b] = tries[0].points
         return found
+
+
+def _from_its_start(leaves: float, in_at: float, begins: float, bar: float) -> tuple[float, float]:
+    """A cut into a song's first full bar takes along what is played before it (v.9.1.1: half a second or more was missing). The other song makes room, so
+    its bars go on in the next one's."""
+    before = in_at - begins
+    if not NEARLY * bar < before < (1 + NEARLY) * bar:
+        return leaves, in_at
+    return (leaves if before > (1 - NEARLY) * bar else leaves - before), begins
+
+
+NEARLY = 0.04                       # of a bar
 
 
 _planner: Planner | None = None

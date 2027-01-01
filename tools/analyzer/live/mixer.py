@@ -18,7 +18,7 @@ from core.sound.limiter import Limiter
 from core.sound.stream import FRAME_BYTES, Decoder
 
 from . import plan
-from .knobs import ECHO, FADE
+from .knobs import CUT, ECHO, FADE
 from .recipes import BASS_HZ, ECHOES, HIGH_HZ, NOTHING, ONE, Part, Recipe, recipe, value
 from .stretch import Stretcher
 from .tone import SMALL, Knobs, Split, Sweep, Tone
@@ -334,7 +334,7 @@ class MixStream:
             self._coming.stretch.tempo = mix.speed
         self._mix, self._mixed, self._hurry = mix, 0, None
         self._deck.stretch.tempo = lambda at: speed         # it does not change any more, so the beats stay together
-        self._recipe = made = recipe(mix.kind if mix.on_beat or mix.kind == ECHO else FADE, mix.beats, mix.seconds)
+        self._recipe = made = recipe(mix.kind if mix.on_beat or mix.kind in (CUT, ECHO) else FADE, mix.beats, mix.seconds)
         self._voices = _Voice(self.rate, made.goes), _Voice(self.rate, made.comes)
         self._echo = self._last_beat(mix) if made.echo else None
 

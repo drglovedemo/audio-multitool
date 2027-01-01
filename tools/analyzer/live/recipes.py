@@ -86,6 +86,8 @@ def recipe(kind: str, beats: int = 32, seconds: float = 16.0) -> Recipe:
                       Part(NOTHING, NOTHING, ((0.5, 0.0), (gap - half, 0.7)), level=shut), sudden=True)
     if kind == ECHO:
         return Recipe(Part(low=NOTHING), Part(), echo=True)
+    if kind == CUT:                                         # (a few thousandths of a second: see ``plan.CUT_S``)
+        return Recipe(Part(level=((0.0, 1.0), (1.0, 0.0))), Part(level=((0.0, 0.0), (0.25, 1.0))))
     return Recipe(Part(falls(0.5), level=((0.0, 1.0), (1.0, 0.0))), Part(rises(0.5), level=((0.0, 0.0), (1.0, 1.0))))
 
 

@@ -12,6 +12,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.9.1.1 — 31 December 2026
+
+- **Cut really cuts now.** It switches right before the beat, so the next song's first drum is whole and nothing of the song before is heard under it.
+- **Cut no longer skips the start of a song.** Songs that begin with something before their first full bar lost up to a bar of it. Cut also only goes into the middle of a song
+  whose bars the app is sure of.
+
 ## v.9.1.0 — 31 December 2026
 
 **DJ sets: the app now listens to every song like a DJ.**

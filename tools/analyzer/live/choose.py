@@ -130,6 +130,8 @@ def tries(one, other, a, b, *, whole: bool = False, kinds=None, lengths: int = 0
             points = leave[:, None] + enter[None, :] + TASTE[kind] + SHORT_COST.get(beats, 0.0)
             heard = _what_is_heard(left, right, x, y, kind, beats, times, change)
             total = points + heard
+            if kind == CUT and not right.form.one_sure:             # straight into the middle of a song, a beat or two beside its "one": everybody hears that
+                total = np.where((y == y.min())[None, :], total, np.inf)
             if on_beat:
                 total = total + BEND * max(0.0, bend - BEND_FREE) * 100 + _landing(right, y, beats, times)[None, :]
             if on_beat and not whole:
