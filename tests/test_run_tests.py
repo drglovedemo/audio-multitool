@@ -208,3 +208,11 @@ def test_what_counts_as_stopped_early():
     assert not run_tests.stopped_early(0, '3 passed') and not run_tests.stopped_early(1, failed)
     assert run_tests.stopped_early(1, 'no name of a test') and run_tests.stopped_early(2, failed) and run_tests.stopped_early(3221225477, failed)
     assert run_tests.stopped_early(1, failed + '\n!!!!!!!!!! stopping after 1 failures !!!!!!!!!!')
+
+
+def test_after_a_crash_it_says_where_that_was():
+    said = ('.' * 400 + 'Fatal Python error: Segmentation fault\n\nCurrent thread 0x1 (most recent call first):\n  File "tests/test_one.py", line 7 in test_a\n'
+            + '  File "x.py", line 1 in y\n' * 90 + '\nExtension modules: ' + 'numpy.core, ' * 500)
+    told = run_tests.last_words(-11, said)
+    assert told.startswith('(code -11)') and 'line 7 in test_a' in told and 'numpy.core' not in told
+    assert run_tests.last_words(3, 'x' * 5000).endswith('x' * 1500) and len(run_tests.last_words(3, 'x' * 5000)) < 1600

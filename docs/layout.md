@@ -108,6 +108,7 @@ audio-multitool/
 │   ├── objc.py              The few calls into macOS that Qt does not offer (Mac only)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
+│   ├── tidying.py           Python's collector of unused objects, on the window's thread only (else the app could end without a word)
 │   ├── smallfile.py         The app's own small files (settings, lists, what it remembers): written whole or not at all (no Qt)
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)

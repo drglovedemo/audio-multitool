@@ -13,7 +13,7 @@ body:
     attributes:
       label: Which version of the app?
       description: "Settings → General → Updates shows it, and so does the title of the window."
-      placeholder: "9.1.2"
+      placeholder: "9.2.0"
     validations:
       required: true
   - type: dropdown

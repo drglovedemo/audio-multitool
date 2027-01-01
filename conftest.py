@@ -6,12 +6,14 @@ temporary folder. Tests never touch the real settings, library or output folder.
 """
 from __future__ import annotations
 
+import gc
 import hashlib
 import os
 import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +28,10 @@ ROOT = Path(__file__).resolve().parent
 # back instead of opening a box on the screen and holding the test (v.8.10.0). Importing core.proc does it.
 sys.path.insert(0, str(ROOT))
 import core.proc  # noqa: E402,F401
+from core import tidying  # noqa: E402
+
+# As in the app: unused circles of objects are only freed on the main thread, here after each test. On a job's thread it could end the whole run.
+gc.disable()
 SAMPLES = ROOT.parent / 'audio-multitool-samples'
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 
@@ -88,6 +94,7 @@ def pytest_runtest_teardown(item):
     result = yield
     _delete_closed_windows()
     let_go()
+    tidying.tidy()
     return result
 
 
@@ -115,6 +122,20 @@ def let_go():
     for button in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
         if widgets.QApplication.mouseButtons() & button:
             QTest.mouseRelease(QWindow(), button, Qt.KeyboardModifier.NoModifier, QPoint(0, 0))
+
+
+def remove_when_free(path, seconds=10):
+    """Delete a test file. On Windows, a scanner or indexer can hold a new file for a moment ("in use by another
+    process"), which failed tests now and then. Wait for it to let go; if it never does, still fail."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
 
 
 class FakeRegistry:

@@ -99,6 +99,11 @@ def english(name: str) -> dict:
     return dict(_english[name])
 
 
+def registered() -> list[str]:
+    """The names of all texts modules that were loaded (for the tests)."""
+    return sorted(_english)
+
+
 def translation(name: str, code: str = SPANISH):
     """The translation module of a texts module, or None if it has none."""
     try:
