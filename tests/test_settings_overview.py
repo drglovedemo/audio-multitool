@@ -69,7 +69,7 @@ def test_a_section_opens_and_there_are_three_ways_back(qtbot, window, view):
                  window.tabs.buttons[-1].click):
         qtbot.mouseClick(row, Qt.MouseButton.LeftButton)
         assert view.open_key == 'player' and not view.box.isVisible() and view.back_line.isVisible()
-        shown = ['Cover on the Player page', 'Row height in the Player’s list', 'Visualizer beside the cover']
+        shown = ['Cover on the Player page', 'Visualizer beside the cover', 'Visualizer color']
         assert seen(view)[:3] == shown
         back()
         assert view.open_key is None and view.box.isVisible() and seen(view) == []
@@ -85,7 +85,7 @@ def test_another_page_and_back_keeps_the_section(window, view):
 
 
 @pytest.mark.parametrize('typed, found', [
-    ('cover', ['Cover on the Player page', 'Row height in the Player’s list', 'Visualizer beside the cover', 'Visualizer color']),
+    ('cover', ['Cover on the Player page', 'Visualizer beside the cover', 'Visualizer color']),
     ('gradient', ['Visualizer color']),
     ('dark mode', ['Appearance']),
     ('COOKIES', ['Use sign-in from browser']),
@@ -135,7 +135,7 @@ def test_the_update_note_leads_to_the_updates(window, view):
 
 def test_every_setting_is_in_a_section_once(view):
     rows = [row for section in view.sections.values() for group in section.groups for row in group.rows]
-    assert len(rows) == len(set(map(id, rows))) == 33
+    assert len(rows) == len(set(map(id, rows))) == 32
     assert all(row.title.text() for row in rows)
     assert set(texts.FIND_WORDS) and len(view._words) == len(texts.FIND_WORDS)
 
