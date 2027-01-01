@@ -128,6 +128,41 @@ def test_seek_while_paused_stays_paused(fakes):
     assert feeder.position > 3.1
 
 
+@pytest.mark.parametrize('command', (('play', 'other.mp3'), ('seek', 3.0)))
+def test_nothing_of_the_old_place_is_heard_after_a_pause(fakes, command):
+    """Another song chosen in a pause (or another place, then Play) began with what the paused output still held (v.9.1.2)."""
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.3)
+    feeder.post('pause')
+    feeder.tick()
+    heard, waiting = len(backend.sink.played), backend.sink.buffered()
+    assert waiting > 0
+    backend.sink.queued[:] = b'\x99' * waiting                          # (so that it is known again)
+    feeder.post(*command)
+    feeder.post('resume')
+    run(feeder, clock, 0.3)
+    later = bytes(backend.sink.played)[heard:]
+    assert later and b'\x99' * 8 not in later and feeder.state == output.PLAYING and len(backend.opened) == 1
+    assert feeder.position > (3.1 if command[0] == 'seek' else 0.1)
+
+
+def test_an_output_that_will_not_start_again_is_opened_anew(fakes, monkeypatch):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.2)
+    feeder.post('pause')
+
+    def no():
+        raise output.NoSoundOutput('no')
+    feeder.tick()
+    monkeypatch.setattr(backend.sink, 'restart', no)
+    feeder.post('play', 'other.mp3')
+    run(feeder, clock, 0.2)
+    assert len(backend.opened) == 2 and feeder.state == output.PLAYING and feeder.position > 0.1
+
+
 def test_rapid_seeks_are_merged_and_the_newest_wins(fakes):
     """A held arrow key sends ~30 seeks a second; each used to start an ffmpeg (V8.6.2 merges them)."""
     FakeDecoder = fakes.FakeDecoder

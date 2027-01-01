@@ -18,14 +18,17 @@ from core.sound.limiter import Limiter
 from core.sound.stream import FRAME_BYTES, Decoder
 
 from . import plan
+from .heard import BAR
 from .knobs import CUT, ECHO, FADE
-from .recipes import BASS_HZ, ECHOES, HIGH_HZ, NOTHING, ONE, Part, Recipe, recipe, value
+from .recipes import BASS_HZ, HIGH_HZ, NOTHING, ONE, Part, Recipe, echo_at, recipe, value
 from .stretch import Stretcher
 from .tone import SMALL, Knobs, Split, Sweep, Tone
 
 AHEAD_S = 6.0                       # the next song's decoder starts this long before it is heard
 BLOCK = 1024                        # frames made at once, at most
-RECENT_S, SOFT_S = 2.1, 0.006       # what is kept of a song for its echo, and how soft each repeat begins and ends
+RECENT_S, SOFT_S = 3.0, 0.006       # what is kept of a song for its echo, and how soft each repeat begins and ends
+EMPTY_DB = 8.0                      # a beat this much softer than the loudest of the last ones is not worth repeating
+DARKER = 0.75                       # each repeat keeps this share of the highs of the one before
 EASE_S, SUDDEN_S = 0.04, 0.006      # from the untouched song into its bands, and back; the second where all of it is there at once
 BOTH = 0.18                         # so much quieter where both are full: two songs are louder than one
 SKIP_S = 0.35                       # "Next": how long the one song goes over into the other
@@ -158,7 +161,7 @@ class MixStream:
         self._recipe: Recipe | None = None          # what its preset does …
         self._hurry: int | None = None              # frames made since "Next" was pressed during a mix
         self._voices: tuple[_Voice, _Voice] | None = None           # … to the song that goes, and to the one that comes
-        self._echo: np.ndarray | None = None        # the beat that repeats
+        self._echo: np.ndarray | None = None        # the whole echo
         self._leaving: list[threading.Thread] = []
         self._tone = Tone(rate)
         self._tone.knobs = knobs
@@ -336,20 +339,25 @@ class MixStream:
         self._deck.stretch.tempo = lambda at: speed         # it does not change any more, so the beats stay together
         self._recipe = made = recipe(mix.kind if mix.on_beat or mix.kind in (CUT, ECHO) else FADE, mix.beats, mix.seconds)
         self._voices = _Voice(self.rate, made.goes), _Voice(self.rate, made.comes)
-        self._echo = self._last_beat(mix) if made.echo else None
+        self._echo = self._echo_of(mix, speed) if made.echo else None
 
-    def _last_beat(self, mix: plan.Mix) -> np.ndarray:
-        """What was heard last of the song that goes, one beat long, without its bass and with soft ends, so it can repeat."""
-        recent = self._deck.recent()
-        frames = max(1, min(round(mix.seconds / max(1, mix.beats) * self.rate), len(recent)))
-        _low, mid, high = Split(self.rate, BASS_HZ, HIGH_HZ).parts(recent[-2 * frames:])
-        beat = (mid + high)[-frames:]
-        soft = min(int(SOFT_S * self.rate), frames // 4)
+    def _echo_of(self, mix: plan.Mix, speed: float) -> np.ndarray:
+        """The last beat of the song that goes, without its bass and with soft ends, again and again: each time fainter and darker, and every time on a beat of
+        the next song, whose beats may be longer or shorter."""
+        every = max(1, round(mix.seconds / max(1, mix.beats) * self.rate))
+        long = max(1, round(mix.bar / BAR / speed * self.rate)) if mix.bar else every
+        _low, mid, high = Split(self.rate, BASS_HZ, HIGH_HZ).parts(self._deck.recent())
+        mid, high = (band[_worth_it(mid + high, long)][:every].copy() for band in (mid, high))
+        soft = min(int(SOFT_S * self.rate), len(mid) // 4)
         if soft:
             ramp = np.linspace(0, 1, soft)[:, None]
-            beat[:soft] *= ramp
-            beat[-soft:] *= ramp[::-1]
-        return beat
+            for band in (mid, high):
+                band[:soft] *= ramp
+                band[-soft:] *= ramp[::-1]
+        whole = np.zeros((every * max(1, mix.beats), 2), np.float32)
+        for number in range(max(1, mix.beats)):
+            whole[number * every:number * every + len(mid)] = (mid + high * DARKER ** number) * echo_at(number + 1, mix.beats)
+        return whole
 
     def _mix_sound(self, frames: int) -> np.ndarray:
         mix, one, other = self._mix, self._deck, self._coming
@@ -384,9 +392,7 @@ class MixStream:
         return sound
 
     def _echoes(self, size: int) -> np.ndarray:
-        """The last beat again and again, each time fainter."""
-        beat, at = self._echo, self._mixed + np.arange(size)
-        return beat[at % len(beat)] * (ECHOES ** (at // len(beat) + 1))[:, None]
+        return _filled(self._echo[self._mixed:self._mixed + size], size)
 
     def _lay_over(self, places: np.ndarray, outgoing: np.ndarray, incoming: np.ndarray) -> np.ndarray:
         made, (goes, comes) = self._recipe, self._voices
@@ -423,6 +429,14 @@ class MixStream:
 
     def _note(self, place: Place):
         self._places.append((self._made, place))
+
+
+def _worth_it(sound: np.ndarray, long: int) -> slice:
+    """The last beat in which something is heard."""
+    ends = range(len(sound), long - 1, -long) or [len(sound)]
+    loud = [10 * math.log10(float(np.square(sound[max(0, end - long):end]).mean()) + 1e-12) for end in ends]
+    end = next(end for end, level in zip(ends, loud) if level >= max(loud) - EMPTY_DB)
+    return slice(max(0, end - long), end)
 
 
 def _start(mix: plan.Mix | None) -> tuple:

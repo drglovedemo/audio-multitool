@@ -181,6 +181,7 @@ class Feeder:
         self._volume = 1.0
         self._fade = 1.0                # the sleep timer's, on top of the volume
         self._old_until = None          # sink bytes written before the volume went down in a pause (see _do_volume)
+        self._old_place = False         # moved to another place in a pause: what waits in the output is not to be heard any more
         self._eq = None                 # eq.Equalizer for the song being played (EQ off: it only applies the volume)
         self._held_back = 0.0           # dB the song is turned down to make room for a boost, as last told to the page
         self._eq_gains = FLAT           # the sliders, in dB
@@ -265,11 +266,12 @@ class Feeder:
     def _do_play(self, path, start=0.0):
         self._seek_wanted = self._next = None
         self._stop_decoder()
-        if self.state == PAUSED and self._sink:
-            self._sink.resume()
+        paused = self._sink if self.state == PAUSED else None
         self._path = path
         self._recoveries = 0
         self._ensure_sink()
+        if paused is not None and self._sink is paused:
+            self._empty_sink()
         self._begin(start)
 
     def _do_next(self, path=None, token=0):
@@ -290,7 +292,10 @@ class Feeder:
         if self.state != PAUSED:
             return
         if self._sink is not None:
-            self._sink.resume()
+            if self._old_place:
+                self._empty_sink()
+            else:
+                self._sink.resume()
             self._progress_at = self._clock()
             self._set_state(PLAYING)
         elif self._path is not None:            # held (the output went away): open whatever output there is now
@@ -317,6 +322,7 @@ class Feeder:
         self._seek_wanted = None
         self._seek_at = now
         self._stop_decoder()
+        self._old_place = self.state == PAUSED
         self._begin(seconds, keep_state=True)
 
     def _do_volume(self, value, fade=1.0):
@@ -551,6 +557,16 @@ class Feeder:
             for rate in dict.fromkeys((own_rate, *RATES)):
                 for sample in (FLOAT, INT16):
                     yield SinkFormat(rate, sample, channels)
+
+    def _empty_sink(self):
+        """A paused output still holds the last moment of what it played. Another song, or another place, must not begin with that (v.9.1.2)."""
+        self._old_place = False
+        self._old_until = None
+        try:
+            self._sink.restart()
+        except NoSoundOutput:
+            self._close_sink()
+            self._ensure_sink()                 # (a new one is empty too)
 
     def _ensure_sink(self):
         """Open the output to play on (the chosen one, else the system default) if no sink is open, or if that is now
@@ -810,6 +826,7 @@ class Feeder:
             finally:
                 self._sink, self._device, self._format = None, None, None
                 self._old_until = None
+                self._old_place = False
                 self._written = 0
 
 
@@ -847,6 +864,15 @@ class QtSink:
 
     def resume(self):
         self._sink.resume()
+
+    def restart(self):
+        """Throw away what waits in it, and take sound again (6 to 9 ms, measured)."""
+        self._sink.reset()
+        self._sink.setVolume(1.0)
+        self._io = self._sink.start()
+        problem = self._sink.error().name
+        if self._io is None or problem != 'NoError':
+            raise NoSoundOutput(f'could not start again ({problem})')
 
     def set_volume(self, value: float):
         """Only for what is left in the sink at an older volume (``Feeder._quieter_in_a_pause``); else always 1."""

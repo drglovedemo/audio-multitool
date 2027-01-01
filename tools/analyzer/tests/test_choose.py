@@ -116,16 +116,17 @@ def test_the_plan_of_a_set(planner, tmp_path):
     assert later is None or later.out_at > mixes[0].out_at + 1
 
 
+@pytest.mark.parametrize('kind', (knobs.CUT, knobs.ECHO))
 @pytest.mark.parametrize(('pickup', 'earlier'), ((0.0, 0.0), (0.6, 0.6), (1.98, 0.0)))
-def test_a_cut_takes_the_whole_start_along(planner, tmp_path, pickup, earlier):
+def test_a_cut_takes_the_whole_start_along(planner, tmp_path, pickup, earlier, kind):
     """What is played before the first full bar is heard too, and the bars of both songs still follow each other."""
     other = replace(sketch(first=2.5), begins=2.5 - pickup)
     songs = songs_of(planner, tmp_path, (sketch(), result()), (other, result()))
-    tries = planner.tries(*songs, How(knobs.CUT))
+    tries = planner.tries(*songs, How(kind))
     best = next(each for each in tries if each.enter == 0)
     mix = planner.mix(*songs, best)
     assert mix.in_at == pytest.approx(other.begins - plan.CUT_EARLY_S)
-    assert mix.out_at == pytest.approx(best.leave * 2.0 - earlier - plan.CUT_EARLY_S) and mix.seconds < 0.02
+    assert mix.out_at == pytest.approx(best.leave * 2.0 - earlier - plan.CUT_EARLY_S) and (mix.seconds < 0.02 or kind == knobs.ECHO)
 
 
 def test_a_drop_lands_where_the_bass_comes_in():
@@ -151,8 +152,9 @@ def test_a_cut_goes_into_the_middle_only_on_a_sure_one():
     quiet_start, a = sketch(quiet=((0, 8),), marks=((8, 1.0),)), result()
     for sure in (True, False):
         other = replace(quiet_start, form=replace(quiet_start.form, one_sure=sure))
-        entries = {each.enter for each in choose.tries(sketch(), other, a, a, kinds=(knobs.CUT,))}
-        assert (entries == {0}) is not sure
+        for kind in (knobs.CUT, knobs.ECHO):
+            entries = {each.enter for each in choose.tries(sketch(), other, a, a, kinds=(kind,))}
+            assert entries == {0} if not sure else entries != {0}, kind
 
 
 def test_songs_are_remembered_until_they_change(planner, tmp_path):

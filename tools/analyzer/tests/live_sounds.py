@@ -139,6 +139,10 @@ class SilentSink:
         self._play()
         self.held = False
 
+    def restart(self):
+        self._play()
+        self.queued, self.held = 0, False
+
     def set_volume(self, _value):
         pass
 

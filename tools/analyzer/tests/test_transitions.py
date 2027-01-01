@@ -107,14 +107,44 @@ def test_the_echo_repeats_the_last_beat_fainter_and_fainter():
     a, b = pair(120.0, 170.0)                                                   # speeds that cannot be matched
     sounds.SONGS['other'][:] = 0
     mix = plan.make(a, b, result(120), result(170, '3A'), knobs.ECHO, 8)
-    assert mix.kind == knobs.ECHO and mix.beats == 8 and mix.tempo == 1 and mix.seconds == pytest.approx(4.0, rel=0.01)
+    assert mix.kind == knobs.ECHO and mix.beats == 8 and mix.tempo == 1 and mix.seconds == pytest.approx(8 * 60 / 85, rel=0.01)     # on every second beat of the next song
     stream = mixer.MixStream(mixer.Song(1, a.path), mix.out_at - 3, dsp.RATE, decoder=sounds.Ready).start()
     stream.set_next(mixer.Song(2, b.path), mix)
     out = drain(stream, 8)[:, 0]
     begin = int(3 * dsp.RATE)
-    beat = dsp.RATE // 2
+    beat = int(60 / 85 * dsp.RATE)
     loud = [float(np.abs(out[begin + n * beat:begin + (n + 1) * beat]).max()) for n in range(8)]
     assert all(later < 0.8 * sooner for sooner, later in zip(loud, loud[1:])) and loud[0] > 0.02 and loud[7] < 0.1 * loud[0]
+
+
+def echo_of(recent: np.ndarray, mix: plan.Mix) -> np.ndarray:
+    """What the mixer repeats after this was heard."""
+    stream = mixer.MixStream(mixer.Song(1, sounds.Path('x')), 0.0, dsp.RATE, decoder=sounds.Ready)
+    stream._deck = SimpleNamespace(speed=1.0, stretch=SimpleNamespace(tempo=None), recent=lambda: recent)
+    stream._begin(mix)
+    return np.abs(stream._echo[:, 0])
+
+
+def test_an_echo_repeats_a_beat_in_which_something_is_heard_and_is_silent_before_it_stops():
+    noise = np.random.default_rng(1).normal(0, 0.2, (2 * dsp.RATE, 2)).astype(np.float32)
+    noise[-dsp.RATE // 2:] *= 0.01                                              # the song holds its breath on its last beat
+    for beats in (4, 8, 32):
+        every = int(0.6 * dsp.RATE)
+        made = echo_of(noise, plan.Mix(knobs.ECHO, 10.0, 0.0, beats * 0.6, on_beat=True, beats=beats, bar=2.0))
+        loud = [float(np.sqrt(np.mean(made[n * every:(n + 1) * every] ** 2))) for n in range(beats)]
+        assert len(made) == beats * every and loud[0] > 0.05 and loud[-1] < 0.1 * loud[0]
+        assert all(later < sooner for sooner, later in zip(loud, loud[1:]))
+        assert not made[dsp.RATE // 2 + 1:every].any()                          # a beat of this song, at the pace of the next one's
+
+
+def test_an_echo_begins_before_the_beat_and_takes_nothing_from_the_end():
+    a, b = pair(120.0, 122.0)
+    near, cut = plan.make(a, b, result(120), result(122), knobs.ECHO), plan.make(a, b, result(120), result(122), knobs.CUT)
+    assert near.tempo == pytest.approx(122 / 120, abs=0.002) or near.tempo == pytest.approx(120 / 122, abs=0.002)      # close enough to go along
+    assert near.in_at == pytest.approx(max(0.0, b.begins - plan.CUT_EARLY_S), abs=0.01) and near.out_at == pytest.approx(cut.out_at, abs=0.02)
+    a, b = pair(120.0, 130.0)
+    far = plan.make(a, b, result(120), result(130), knobs.ECHO)
+    assert far.tempo == 1 and far.seconds / far.beats == pytest.approx(60 / 130, rel=0.01)
 
 
 def steady(name: str, hz: float, seconds: float = 40.0):

@@ -691,7 +691,9 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
 - **Measured** on 46 songs with their voices separated by another program (Demucs, only for the test): see the plan of v.9.1.0 in the maintainer's notes.
 - **The export (`mixfile.py`):** `plans` → `sound` (the same `MixStream`, it gives way while something plays) → `proc.feed` → FFmpeg; chapters in a second `-c copy` pass. FFmpeg writes Opus
   chapters up to a second late, so Opus, Ogg and FLAC get them as tags; WAV and WavPack have only the list.
-- **The echo** (`MixStream._last_beat`) is the last beat that was heard, without its bass, repeated and each time fainter (`ECHOES`).
+- **The echo** (`MixStream._echo_of`, v.9.1.2) is the last beat in which something was heard, without its bass, each time fainter (`recipes.echo_at`, silent before it stops) and darker.
+  The repeats come on the next song's beats: speeds within 3 % (`plan.ECHO_BEND`) are matched, beyond it the next song stays as it is and the gap between repeats is one of its beats. It
+  begins as a cut does: before the beat, with the whole start of the next song, in its middle only where `one_sure`. 8 beats instead of 4 where the next song starts thin.
 - **The card (`mixcard.py`)** has one set of parts with a place in each of its two sizes; `spread` (0 … 1) is how far it is between them, so everything glides. `mixplace.py` says where the card
   itself is: beside the player, or in the room `SetRows.set_gap` makes under a link, cut off at the edges of the list with a mask. It is always a child of the page, never moved to another
   parent. `mixtiles.py` draws all presets, `mixpicture.py` the pictures (kept; while the size changes they are only stretched), `mixlength.py` the length, `mixkey.py` the key in the player.

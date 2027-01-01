@@ -19,6 +19,7 @@ DROPS = (8, 16, 32)                 # beats a drop may take
 LONGEST_S, SHORTEST_S = 24.0, 3.0   # what the app chooses is halved while it is longer, and no song is mixed for less
 LOOSE_FADE_S, CUT_S = 4.0, 0.012    # a fade without a beat; how long a cut takes (only so long that it does not click)
 CUT_EARLY_S = 0.035                 # a cut is made so long before the beat: a drum is heard some 20 ms before the place where a beat is counted
+ECHO_BEND = 0.03                    # an echo bends the next song this much at most; beyond it, the repeats come on the next song's beats instead
 GLIDE_BEATS = 32                    # the next song is back at its own speed after so many beats
 OWN_S = 12.0                        # a song is heard alone for this long at least before the next one comes in
 SHARE_OF_NEXT = 0.4                 # a mix takes this much of the next song at most
@@ -112,27 +113,28 @@ def make(one: Heard, other: Heard, a, b, kind: str = AUTO, beats: int = 0, *, no
     why = two.why_not(kind)
     if why:                                             # (chosen before the BPM was put right, or for other songs)
         kind = _suggest(two, a, b)[0] if why == NO_BASS else FADE
-    matched = clear and two.near and kind != CUT
+    matched = clear and two.near and kind != CUT and (kind != ECHO or abs(second.period / first.period - 1) <= ECHO_BEND)
     if kind == CUT:
         seconds, beats = CUT_S, 0
     elif matched or kind == ECHO:
         beats = two.drop(beats) if kind == DROP else min(beats, two.most()) if beats else _usual(two, kind)
-        seconds = beats * two.beat_s
+        seconds = beats * (second.period * speed if clear and not matched else two.beat_s)      # (an echo repeats on the next song's beats)
     else:
         long = beats * two.beat_s if beats else LOOSE_FADE_S
         seconds = min(long, max(two.room, 1.0) if beats else 0.25 * min(one.ends - one.begins, other.ends - other.begins))
         beats = 0
     tempo = second.period / first.period if matched else 1.0
     if now is None:
-        out_at = max(one.begins, (one.full_to if beats or kind == CUT else one.ends) - seconds)
+        out_at = max(one.begins, (one.full_to if beats or kind == CUT else one.ends) - (0.0 if kind == ECHO else seconds))
     else:
         out_at = now
     in_at = _first_beat(second, other.begins) if matched and kind in ON_BEAT else other.begins
     if clear and (matched or kind in (CUT, ECHO)):
         in_at, out_at = _on_the_bar(first, second, shift_between(first, second)[0], in_at, out_at, backward=now is None)
-    if kind == CUT:
+    if kind in (CUT, ECHO):
         out_at, in_at = before_the_beat(out_at, in_at)
-    seconds = min(seconds, max(CUT_S, one.seconds - out_at))
+    if kind != ECHO:                                    # (an echo goes on where the song is over)
+        seconds = min(seconds, max(CUT_S, one.seconds - out_at))
     # ``seconds`` is counted in the song that plays; it may be running faster or slower itself
     glide = other.begins if not matched else in_at + seconds * tempo
     return Mix(kind, out_at, in_at, seconds / speed, tempo * speed if matched else 1.0, glide,
@@ -148,6 +150,8 @@ def before_the_beat(out_at: float, in_at: float) -> tuple[float, float]:
 def _usual(two: _Two, kind: str) -> int:
     """How long the app makes it."""
     beats = USUAL[kind]
+    if kind == ECHO and _thin(two.other.opening(two.beat_s * SHORT)):
+        return 2 * TAIL                                 # (it fills what the next song leaves empty)
     while beats > BAR and beats * two.beat_s > LONGEST_S:
         beats //= 2
     while beats > BAR and beats * two.beat_s > max(SHORTEST_S, two.room):
@@ -188,6 +192,10 @@ def look(one: Heard, other: Heard, a, b) -> Look:
     return Look(works, two.most(), two.beat_s, *_suggest(two, a, b))
 
 
+def _thin(start) -> bool:
+    return start.softer > THIN or start.bass < -THIN
+
+
 def _suggest(two: _Two, a, b) -> tuple[str, str]:
     ending, start = two.one.ending(two.beat_s * SHORT), two.other.opening(two.beat_s * SHORT)
     if not two.clear:                                   # (two full songs would only muddy each other in a fade)
@@ -196,7 +204,7 @@ def _suggest(two: _Two, a, b) -> tuple[str, str]:
         return ECHO, 'speed'
     if two.change is not None and two.change.keys == setorder.FAR:
         return ECHO, 'keys'
-    if start.softer > THIN or start.bass < -THIN:
+    if _thin(start):
         return LAYERS, 'thin_start'                     # (the song before carries on longest there: no hole)
     if a.energy is not None and b.energy is not None and b.energy - a.energy >= ENERGY_UP and two.drop():
         return DROP, 'energy'

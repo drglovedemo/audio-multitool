@@ -25,7 +25,7 @@ LEAVE_FROM, ENTER_TO = 0.6, 0.3     # as shares of the song: it is never left be
 LEAVE_BEST = 0.8                    # … and rather about here than right at the end
 LEAST_S = 50.0                      # a song is heard for this long at least, if it is that long
 WHOLE_BARS = 9                      # "whole songs": it is left within so many bars of its end
-LENGTHS = {BLEND: (8, 16, 32), FILTER: (8, 16, 32), OPEN: (16, 32), LAYERS: (16, 32, 64), DROP: (8, 16, 32), ECHO: (4,), FADE: (8, 16), CUT: (0,)}
+LENGTHS = {BLEND: (8, 16, 32), FILTER: (8, 16, 32), OPEN: (16, 32), LAYERS: (16, 32, 64), DROP: (8, 16, 32), ECHO: (4, 8), FADE: (8, 16), CUT: (0,)}
 PITCHES = (0.12, 0.52, 0.88)        # of ``heard_at``: the bass, voices, the highs
 OF_BANDS = [0, 1, 1, 1, 2]           # which of these each band of ``Form.levels`` follows
 WEIGHT = np.array([0.5, 0.15, 0.15, 0.1, 0.1])        # … and how much of a song's loudness it is: in most of this music the bass is half of it
@@ -150,7 +150,7 @@ def tries(one, other, a, b, *, whole: bool = False, kinds=None, lengths: int = 0
             points = leave[:, None] + enter[None, :] + TASTE[kind] + SHORT_COST.get(beats, 0.0)
             heard = _what_is_heard(left, right, x, y, kind, beats, times, change)
             total = points + heard
-            if kind == CUT and not right.form.one_sure:             # straight into the middle of a song, a beat or two beside its "one": everybody hears that
+            if kind in (CUT, ECHO) and not right.form.one_sure:     # straight into the middle of a song, a beat or two beside its "one": everybody hears that
                 total = np.where((y == y.min())[None, :], total, np.inf)
             if on_beat:
                 total = total + BEND * max(0.0, bend - BEND_FREE) * 100 + _landing(right, y, beats, times, kind)[None, :]
