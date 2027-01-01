@@ -32,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)          # no console window on the screen
 TICK_MS = 10
+WHERE = 'MULTITOOL_LONG_WHERE'      # set by --where
 LONG_MS = 150               # the window stood still for so long: where it was is written down
 LATE = {'MB': 12, 'threads': 4, 'handles': 40, 'gdi': 15, 'user': 15, 'widgets': 10, 'objects': 8000}      # more than this in the second half of a part: it grows
 
@@ -64,10 +65,13 @@ class Session:
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         self.where: dict[str, int] = {}         # where the window's thread was, each time it stood still for long
-        threading.Thread(target=self._look, daemon=True).start()
+        if os.environ.get(WHERE):
+            threading.Thread(target=self._look, daemon=True).start()
         self.wait(1)
 
     def _look(self):
+        """Where the window's thread stands still. CAREFUL: to read another thread's place while it runs can crash Python 3.15 itself (``sys._current_frames``; done all
+        the time it crashed within 30 seconds, 3 of 3; without it 20 minutes under full load went well). So only when asked for, and a crash then says nothing."""
         me, seen = threading.main_thread().ident, 0.0
         while True:
             time.sleep(0.02)
@@ -416,7 +420,11 @@ def main() -> int:
     parser.add_argument('--songs', type=Path, help='a folder with real songs')
     parser.add_argument('--times', type=float, default=1.0)
     parser.add_argument('--code', type=Path, default=ROOT, help='another copy of the code')
+    parser.add_argument('--where', action='store_true', help='also say where the window stood still; this alone can crash Python (see _look)')
     chosen, bad = parser.parse_args(), []
+    os.environ.pop(WHERE, None)
+    if chosen.where:
+        os.environ[WHERE] = '1'
     with tempfile.TemporaryDirectory(prefix='multitool-long-', ignore_cleanup_errors=True) as folder:
         work = Path(folder)
         if chosen.songs is None:
