@@ -11,5 +11,16 @@ def test_a_shortcut_pressed_in_a_test_does_not_stay_held_for_the_next_one(qtbot)
     window.show()
     qtbot.keyClick(window, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
     assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.ControlModifier
-    conftest.let_go_of_keys()
+    conftest.let_go()
     assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier
+
+
+def test_a_mouse_button_does_not_stay_held_either(qtbot):
+    """After a double-click played by a test Qt takes the button for held: what follows the mouse while it drags then goes on in the next test."""
+    window = QWidget()
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.mousePress(window, Qt.MouseButton.LeftButton)
+    assert QApplication.mouseButtons() == Qt.MouseButton.LeftButton
+    conftest.let_go()
+    assert QApplication.mouseButtons() == Qt.MouseButton.NoButton
