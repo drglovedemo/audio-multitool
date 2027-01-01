@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QStyle, QToolTip, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QStyle, QWidget
 
 from core import icons, theme
+from core.timetip import TimeTip
 from core.volumeslider import HEIGHT as KEY_HEIGHT, VolumeSlider
 from core.widgets import button
 from . import logic, look, mini_texts as T, texts
@@ -35,13 +36,14 @@ class SeekSlider(QSlider):
 
     def __init__(self):
         super().__init__(Qt.Orientation.Horizontal)
-        self.setMouseTracking(True)
+        self.tip = TimeTip(self, lambda x: logic.time_text(self._value_at(x) / 1000) if self.maximum() > 0 else '')
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)    # the Tab key only: a mouse click leaves no outline behind
         self.setSingleStep(SKIP_SECONDS * 1000)
         self.setPageStep(PAGE_SECONDS * 1000)
         self._spoken = ''
         self.valueChanged.connect(self._describe)
         self.rangeChanged.connect(self._describe)
+        self.rangeChanged.connect(self.tip.renew)
         self.setRange(0, 0)
 
     def _describe(self, *_):
@@ -76,10 +78,8 @@ class SeekSlider(QSlider):
     def mouseMoveEvent(self, event):
         if self.maximum() <= 0:
             return
-        at = self._value_at(event.position().x())
         if self.isSliderDown():
-            self.setSliderPosition(at)
-        QToolTip.showText(event.globalPosition().toPoint(), logic.time_text(at / 1000), self)
+            self.setSliderPosition(self._value_at(event.position().x()))
 
     def mouseReleaseEvent(self, event):
         if self.isSliderDown():

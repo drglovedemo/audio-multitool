@@ -114,7 +114,7 @@ audio-multitool/
 │   ├── playlist.py          Reading and saving .m3u8 / .m3u playlist files
 │   ├── net.py               Opening web addresses: IPv6 and IPv4 race, Cancel works while connecting (setup, updates, covers)
 │   ├── sound/               The sound engine: stream.py (ffmpeg decoder thread), output.py (sound thread, QAudioSink), eq.py (filters, volume), limiter.py, bands.py, texts
-│   ├── coverart.py, volumeslider.py  Covers as pictures; the volume line that can be clicked anywhere
+│   ├── coverart.py, volumeslider.py, timetip.py  Covers as pictures; the volume line that can be clicked anywhere; the time above a playback bar
 │   ├── clip.py              Plays a short decoded piece of sound beside the Player (one change of a DJ set)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus

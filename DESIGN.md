@@ -86,6 +86,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
   `LINE`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
 - **Tooltips** (v.8.37.0): words 5 px from the top and 7 px from the side. Qt adds the padding twice: set `TIP_PAD_*`, then measure.
+- **The time over a playback bar** (`core/timetip.py`, v.9.1.1): at one height right above the bar, moves sideways only and without delay, stops at both ends. No tooltip.
 - **Words** (v.8.36.0): a setting says what it does in its title; a line under it only for what the title cannot say (the person's own files, a
   condition, where to find it). A tooltip or hint is one short line, never the button's name again. A question says what happens to the files,
   then asks. What only helps the search in Settings goes into `FIND_WORDS` (`app/texts.py`), not on the page.
