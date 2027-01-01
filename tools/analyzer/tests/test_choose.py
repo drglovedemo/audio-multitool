@@ -14,7 +14,7 @@ from tools.analyzer.logic import Result
 from tools.analyzer.live.voice import STEP_S
 
 
-def sketch(bpm=120.0, bars=64, quiet=(), sung=(), sure=True, first=0.0, marks=()):
+def sketch(bpm=120.0, bars=64, quiet=(), sung=(), sure=True, first=0.0, marks=(), hits=None):
     """A song of so many bars. ``quiet``, ``sung``: (from bar, to bar)."""
     bar, levels = 240 / bpm, np.zeros((bars, 5), np.float32)
     for begin, end in quiet:
@@ -24,7 +24,7 @@ def sketch(bpm=120.0, bars=64, quiet=(), sung=(), sure=True, first=0.0, marks=()
     for begin, end in sung:
         voice[int((first + begin * bar) / STEP_S):int((first + end * bar) / STEP_S)] = 1.0
     form = Form(bar=bar, first=first, bars=bars, grid_sure=sure, phrase=0, phrase_sure=sure, levels=levels, drums=np.ones(bars), full=levels[:, 0] > -9,
-                parts=((0, bars, 'full'),), marks=tuple(marks))
+                parts=((0, bars, 'full'),), marks=tuple(marks), hits=np.ones(bars) if hits is None else np.isin(np.arange(bars), hits) * 1.0)
     return chain.Sketch(seconds, first, seconds, seconds, -10.0, bpm, form, voice)
 
 
@@ -128,6 +128,25 @@ def test_a_cut_takes_the_whole_start_along(planner, tmp_path, pickup, earlier):
     assert mix.out_at == pytest.approx(best.leave * 2.0 - earlier - plan.CUT_EARLY_S) and mix.seconds < 0.02
 
 
+def test_a_drop_lands_where_the_bass_comes_in():
+    def lands(other, **more):
+        return [each.enter + each.beats // 4 for each in choose.tries(sketch(), other, result(), result(), kinds=(knobs.DROP,), **more)]
+    assert lands(sketch(quiet=((0, 6),)))[0] == 6                               # not only at phrases of four
+    assert lands(sketch(quiet=((0, 8),)), whole=True)[0] == 8                   # all of the beginning is heard
+    assert set(lands(sketch(hits=(5, 12)))) == {5, 12}                          # only on a hit
+    chosen = set(lands(sketch(hits=(5, 12)), lengths=16))                       # (only the three best are kept)
+    assert chosen and chosen <= {5, 12}
+    assert lands(sketch(quiet=((0, 64),))) == [] and lands(sketch(hits=())) == []       # no bass, no drop
+    assert 12 not in lands(sketch(hits=(5, 12), quiet=((13, 24),)))             # it does not go on
+
+
+def test_no_drop_without_bass_also_when_chosen_by_hand(planner, tmp_path):
+    songs = songs_of(planner, tmp_path, (sketch(), result()), (sketch(hits=()), result()), (sketch(quiet=((0, 8),)), result()))
+    hows = [How(knobs.DROP, 16), How(knobs.DROP, 16)]
+    assert [mix.kind == knobs.DROP for mix in planner.mixes(songs, hows)] == [False, True]
+    assert (planner.drops(*songs[:2]), planner.drops(*songs[1:])) == (False, True)
+
+
 def test_a_cut_goes_into_the_middle_only_on_a_sure_one():
     quiet_start, a = sketch(quiet=((0, 8),), marks=((8, 1.0),)), result()
     for sure in (True, False):
@@ -141,7 +160,7 @@ def test_songs_are_remembered_until_they_change(planner, tmp_path):
     planner.ears.save()
     again = chain.Ears(tmp_path / 'songs.json')
     known = again.find(song.path, 120.0)
-    assert known.fits(120.0) and np.allclose(known.voice, planner.ears.find(song.path, 120).voice, atol=0.01) and known.form.bars == 64
+    assert known.fits(120.0) and np.allclose(known.voice, planner.ears.find(song.path, 120).voice, atol=0.01) and known.form.bars == 64 and known.form.hits.all()
     assert again.find(song.path, 60.0) is None                                 # another speed: heard anew
     song.path.write_bytes(b'another song')
     assert chain.Ears(tmp_path / 'songs.json').find(song.path, 120.0) is None

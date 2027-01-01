@@ -159,6 +159,60 @@ class Heard:
         return self._counted(find_beat(np.frombuffer(result.stdout[:len(result.stdout) // 4 * 4], '<f4'), bpm, start), bpm)
 
 
+    def drop(self, at: float, beat: float) -> float:
+        """Is there a drop at a place near its beginning? 0: no bass hits there, or none goes on; else up to 1: so much of the bass is new there."""
+        bar, low, curve, times = BAR * beat, *self._bass
+        if at + 2 * bar > self.begins + len(self.head) / dsp.RATE or not len(low):
+            return 0.0
+        seen = self._low_usual
+
+        def db(begin, end):
+            return 10 * math.log10(float(low[max(0, int(begin / LOW_S)):max(1, int(end / LOW_S))].mean() if int(end / LOW_S) > 0 else 0.0) / seen + 1e-6)
+        count = int((times[-1] - at) / beat)
+        hits = on_beats(curve[None], times, at, beat, count)
+        if not len(hits) or hits[0] < HIT or db(at, at + beat) < DROP_BASS or min(db(at, at + bar), db(at + bar, at + 2 * bar)) < DROP_BASS - 2:
+            return 0.0
+        return max(0.1, min(1.0, (db(at, at + bar) - db(at - 2 * bar, at - LOW_S)) / NEW_BASS))
+
+    @functools.cached_property
+    def _bass(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(the power of its bass per LOW_S of the song's beginning, where something low begins, the times of that)"""
+        curves, times = _curves(self.head, 0.0)
+        return _low(self.head), curves[0], times
+
+    @functools.cached_property
+    def _low_usual(self) -> float:
+        """The power of its bass where it has some."""
+        both = np.concatenate([self._bass[0], _low(self.tail)])
+        slow = np.convolve(both, np.ones(int(2 / LOW_S)) * LOW_S / 2, 'valid') if len(both) > 2 / LOW_S else both
+        return float(np.percentile(slow, 70)) + 1e-9
+
+
+LOW_S = 0.025                       # s
+HIT, DROP_BASS, NEW_BASS = 0.4, -4.0, 9.0       # a drop: the bass hits at least so hard (see ``Form.hits``), is this loud beside the usual (dB), and is all new where it comes up by so much
+
+
+def _low(sound: np.ndarray) -> np.ndarray:
+    """The power of the bass for every LOW_S (0 at LOW_S · n: the piece around that moment)."""
+    hop, size = round(LOW_S * dsp.RATE), 2048
+    if len(sound) < size:
+        return np.zeros(0)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(sound, (size // 2, 0)), size)[::hop]
+    deep = int(BASS_UNDER * size / dsp.RATE) + 1
+    return np.concatenate([np.square(np.abs(np.fft.rfft(frames[at:at + 256] * np.hanning(size), axis=1)[:, 1:deep])).sum(axis=1) for at in range(0, len(frames), 256)])
+
+
+def on_beats(curves: np.ndarray, times: np.ndarray, first: float, beat: float, count: int) -> np.ndarray:
+    """How hard something low begins on each of ``count`` beats, beside the hard ones of them."""
+    low = np.maximum(curves[0], 0.0)
+    begin, end = (np.searchsorted(times, first + np.arange(count) * beat + side) for side in (-BESIDE_S, BESIDE_S))
+    found = np.array([low[one:other].max(initial=0.0) for one, other in zip(begin, end)])
+    return found / (np.percentile(found, 90) + 1e-9) if len(found) else found
+
+
+BESIDE_S = 0.05                     # s: a drum this far from a beat is on it
+
+
 def _curves(samples: np.ndarray, at: float) -> tuple[np.ndarray, np.ndarray]:
     """(onsets per band, the time of each)."""
     curves = dsp.onset_curves(samples)

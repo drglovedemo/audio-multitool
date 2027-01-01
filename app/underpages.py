@@ -135,4 +135,4 @@ class UnderPages(QObject):
         elif under is None and index in self.for_now:
             self.for_now.discard(index)
             self._show(index)
-        self.tabs.mark(slide=True)
+        self.tabs.mark(fade=True)

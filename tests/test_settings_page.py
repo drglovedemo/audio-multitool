@@ -273,7 +273,7 @@ def test_one_button_layout_for_all_pages(window):
 def test_every_layout_of_every_page_has_a_picture_of_its_own(window):
     """v.8.30.0: beside the drop-down the chosen one, in its open list all of them; other colours with another look."""
     from app.layoutcards import SMALL
-    from core import theme
+    from core import latestyle, theme
     rows = window.settings_page.layout_rows
 
     def look(page, number):
@@ -289,6 +289,7 @@ def test_every_layout_of_every_page_has_a_picture_of_its_own(window):
         assert rows.pictures[page].pixmap().toImage() != before
     assert seen['player'] != seen['converter'] != seen['downloader']            # these two pages look different
     theme.apply('dark')
+    latestyle.finish()                                  # (a closed section gets its look a moment later)
     assert look('player', 0) != seen['player']
 
 

@@ -86,17 +86,19 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
   `LINE`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
 - **Tooltips** (v.8.37.0): words 5 px from the top and 7 px from the side. Qt adds the padding twice: set `TIP_PAD_*`, then measure.
+- **The time over a playback bar** (`core/timetip.py`, v.9.1.1): at one height right above the bar, moves sideways only and without delay, stops at both ends. No tooltip.
 - **Words** (v.8.36.0): a setting says what it does in its title; a line under it only for what the title cannot say (the person's own files, a
   condition, where to find it). A tooltip or hint is one short line, never the button's name again. A question says what happens to the files,
   then asks. What only helps the search in Settings goes into `FIND_WORDS` (`app/texts.py`), not on the page.
-- **Motion** (`core/motion.py`): 100 ms hover fades, 150-200 ms slides, ease-out, off with Reduce Motion. What changes as a
+- **Motion** (`core/motion.py`): 100 ms hover fades, 150-200 ms slides of panels, ease-out, off with Reduce Motion. What changes as a
   whole (a page, the Player's big view, the side menu) goes over straight into the new look, never through an empty moment
   (v.8.13.1). What folds open is uncovered from the top (`core/unfold.py`), a folder's rows too (`core/rowfold.py`); nothing
   in it or around it is squeezed or moves back on the way (v.8.25.1). In the Player a folder opened near the bottom goes up as far as its songs need (v.8.31.0). A folder's arrow: › closed, down open, a light ground
   under the mouse. The sidebar's small arrow too: down while its menu is open (`widgets.MenuArrow`, v.8.26.0).
   Rows that join, leave or move in a list (`core/rowshift.py`, v.8.28.0): 250 ms, new ones fade in, gone ones fade out, the others
   glide. The playing song's cover: 350 ms, even speed, the new one over the old one, never through the empty square.
-  The open page's outline slides between neighbours and fades over where the way is empty (Settings, v.8.27.0).
+  The open page's outline in the sidebar fades out where it was and in where it is now, 200 ms. A highlight never travels
+  from button to button (owner, v.9.1.1: distracting, and it looks AI-made).
 - **Drop-downs and menus** (v.8.30.0): out of their own box or button, 2 px under it, over it when there is no room below, never on it
   (`core/style.py` `drop_from`, `widgets.drop_menu`). The wheel never changes a drop-down. A menu whose entries do not explain themselves
   begins with a small quiet line (`widgets.add_menu_heading`).

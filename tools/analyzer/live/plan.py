@@ -15,6 +15,7 @@ from .knobs import AUTO, BLEND, CUT, DROP, ECHO, FADE, FILTER, LAYERS, LENGTHS, 
 
 MATCH_WITHIN = 0.12                 # speeds further apart than this are not matched
 LONG, SHORT, QUICK, TAIL = 32, 16, 8, 4      # beats: most presets, a drop, a fade, an echo
+DROPS = (8, 16, 32)                 # beats a drop may take
 LONGEST_S, SHORTEST_S = 24.0, 3.0   # what the app chooses is halved while it is longer, and no song is mixed for less
 LOOSE_FADE_S, CUT_S = 4.0, 0.012    # a fade without a beat; how long a cut takes (only so long that it does not click)
 CUT_EARLY_S = 0.035                 # a cut is made so long before the beat: a drum is heard some 20 ms before the place where a beat is counted
@@ -26,7 +27,7 @@ SOME_BPM = 120.0                    # what a beat lasts where nobody knows
 TARGET_DB, MOST_UP, MOST_DOWN = -9.0, 5.0, 6.0      # every song is brought to this loudness, within these
 ON_BEAT = (BLEND, FILTER, OPEN, LAYERS, DROP)       # both songs are heard for long: only beat on beat
 USUAL = {BLEND: LONG, FILTER: LONG, OPEN: LONG, LAYERS: LONG, DROP: SHORT, ECHO: TAIL, FADE: QUICK}
-NO_BEAT, TOO_FAR = 'beat', 'speed'  # why a preset cannot be used
+NO_BEAT, TOO_FAR, NO_BASS = 'beat', 'speed', 'bass'      # why a preset cannot be used
 
 
 @dataclass(frozen=True)
@@ -86,8 +87,17 @@ class _Two:
     def why_not(self, kind: str) -> str:
         """'' for a preset that works."""
         if kind in ON_BEAT:
-            return NO_BEAT if not self.clear else TOO_FAR if not self.near else ''
+            return NO_BEAT if not self.clear else TOO_FAR if not self.near else NO_BASS if kind == DROP and not self.drop() else ''
         return ''
+
+    def drop(self, wanted: int = 0) -> int:
+        """How many beats a drop takes, so that it lands where the next song's bass hits, best where it comes in: ``wanted`` if that will do, 0 if none does."""
+        begins, beat = _first_beat(self.second, self.other.begins), self.second.period
+        found = {beats: self.other.drop(begins + beats * beat, beat) for beats in {*DROPS, wanted} if 0 < beats <= self.most()}
+        if found.get(wanted):
+            return wanted
+        best = max(found, key=lambda beats: (found[beats], beats == SHORT), default=0)
+        return best if found.get(best) else 0
 
     def most(self) -> int:
         return max((beats for beats in LENGTHS if beats * self.beat_s <= max(self.room, LENGTHS[0] * self.beat_s)), default=LENGTHS[0])
@@ -99,13 +109,14 @@ def make(one: Heard, other: Heard, a, b, kind: str = AUTO, beats: int = 0, *, no
     two = _Two(one, other, a, b, now)
     first, second, clear = two.first, two.second, two.clear
     kind = kind or _suggest(two, a, b)[0]
-    if two.why_not(kind):                               # (chosen before the BPM was put right, or for other songs)
-        kind = FADE
+    why = two.why_not(kind)
+    if why:                                             # (chosen before the BPM was put right, or for other songs)
+        kind = _suggest(two, a, b)[0] if why == NO_BASS else FADE
     matched = clear and two.near and kind != CUT
     if kind == CUT:
         seconds, beats = CUT_S, 0
     elif matched or kind == ECHO:
-        beats = min(beats, two.most()) if beats else _usual(two, kind)
+        beats = two.drop(beats) if kind == DROP else min(beats, two.most()) if beats else _usual(two, kind)
         seconds = beats * two.beat_s
     else:
         long = beats * two.beat_s if beats else LOOSE_FADE_S
@@ -187,7 +198,7 @@ def _suggest(two: _Two, a, b) -> tuple[str, str]:
         return ECHO, 'keys'
     if start.softer > THIN or start.bass < -THIN:
         return LAYERS, 'thin_start'                     # (the song before carries on longest there: no hole)
-    if a.energy is not None and b.energy is not None and b.energy - a.energy >= ENERGY_UP:
+    if a.energy is not None and b.energy is not None and b.energy - a.energy >= ENERGY_UP and two.drop():
         return DROP, 'energy'
     if ending.softer > QUIET_END:
         return FILTER, 'quiet_end'

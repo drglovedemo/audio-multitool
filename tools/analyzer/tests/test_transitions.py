@@ -156,6 +156,29 @@ def test_the_drop_falls_on_a_beat_also_after_a_pickup(early):
     assert abs(beats - round(beats)) < 0.08 and mix.on_beat
 
 
+def test_a_drop_needs_bass_and_its_drum_is_whole():
+    one, path = sounds.hear(sounds.song('one', 120, bars=32, lead=0.3)), sounds.song('other', 124, bars=32, lead=0.6, seed=2)
+    other = sounds.hear(path)
+    mix = plan.make(one, other, result(120), result(124), knobs.DROP)
+    assert mix.kind == knobs.DROP
+    stream = mixer.MixStream(mixer.Song(1, one.path, -200.0), mix.out_at - 0.5, dsp.RATE, decoder=sounds.Ready).start()
+    stream.set_next(mixer.Song(2, path), mix)
+    made = []
+    while sum(map(len, made)) < (mix.seconds + 1) * dsp.RATE:
+        made.append(np.frombuffer(stream.read(240 * 8), '<f4').reshape(-1, 2))
+    sound, end = np.concatenate(made)[:, 0], 0.5 + mix.seconds
+    def loud(begin, stop):
+        return np.abs(sound[int((end + begin) * dsp.RATE):int((end + stop) * dsp.RATE)]).max()
+    assert loud(-0.3, -0.06) < 1e-3 < loud(-0.03, -0.005)                       # silence, and the next song is there just before the beat
+    thin = sounds.SONGS['other'][:, 0]                                          # the same song without anything low
+    spectrum, hz = np.fft.rfft(thin), np.fft.rfftfreq(len(thin), 1 / dsp.RATE)
+    sounds.SONGS['other'] = np.stack([np.fft.irfft(np.where(hz < 300, spectrum * 1e-4, spectrum), len(thin))] * 2, axis=1).astype('<f4')
+    sounds.SONGS['other'][int(40 * dsp.RATE):] = np.stack([thin] * 2, axis=1)[int(40 * dsp.RATE):]         # (its bass comes late)
+    other = sounds.hear(path)
+    assert plan.look(one, other, result(120), result(124)).works[knobs.DROP] == plan.NO_BASS
+    assert plan.make(one, other, result(120), result(124), knobs.DROP).kind != knobs.DROP
+
+
 def test_mix_now_while_a_song_still_glides_to_its_own_speed():
     a, b = pair(120.0, 126.0)
     mix = plan.make(a, b, result(120), result(126), knobs.BLEND, 16, now=20.0, speed=1.08)

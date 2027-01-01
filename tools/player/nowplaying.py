@@ -19,6 +19,7 @@ from core import icons, motion, theme
 from . import mini_texts
 
 COVER_MIN = 120                 # px: the smallest the big cover gets (a 960×600 window leaves room for about 230)
+MIDDLE = 1000                   # px: see ``CoverView._for``
 SMALL_COVER = 48                # px: up to this size the corners are the small radius (2 px), above it 4 px
 
 
@@ -37,6 +38,7 @@ class CoverView(QWidget):
         self.away = False                                     # on its way to another place (coverflight.py): not drawn here
         self._image = QImage()
         self._scaled: tuple[tuple, QPixmap] | None = None     # (size key, picture) of the last drawing
+        self._middle: QImage | None = None                    # a very big picture, made smaller once: quick to draw at every size while it is dragged
         self._before: QPixmap | None = None                   # what was seen before, while the new cover fades in over it
         self._now: QPixmap | None = None                      # the new look, whole (made once per fade and size)
         self._fade = 1.0                                      # how far the new cover has faded in (0..1)
@@ -50,7 +52,7 @@ class CoverView(QWidget):
         before = self._seen() if animate and self.isVisible() and motion.enabled() else None
         nothing = not self.has_image()
         self._image = image if image is not None and not image.isNull() else QImage()
-        self._scaled = None
+        self._scaled = self._middle = None
         if before is not None and not (nothing and not self.has_image()):
             self._before, self._now, self._fade = before, None, 0.0
             motion.tween(self, 'cover', 0.0, 1.0, self._faded, duration=motion.COVER, done=self._fade_done, easing=motion.EVEN)
@@ -82,11 +84,19 @@ class CoverView(QWidget):
         side = round(self.square().width() * ratio)
         key = (side, ratio)
         if self._scaled is None or self._scaled[0] != key:
-            scaled = QPixmap.fromImage(self._image.scaled(side, side, Qt.AspectRatioMode.KeepAspectRatio,
+            scaled = QPixmap.fromImage(self._for(side).scaled(side, side, Qt.AspectRatioMode.KeepAspectRatio,
                                                           Qt.TransformationMode.SmoothTransformation))
             scaled.setDevicePixelRatio(ratio)
             self._scaled = (key, scaled)
         return self._scaled[1]
+
+    def _for(self, side: int) -> QImage:
+        """The picture to make this size from: still twice as big at least, so it is as sharp."""
+        if min(self._image.width(), self._image.height()) <= MIDDLE or side * 2 > MIDDLE:
+            return self._image
+        if self._middle is None:
+            self._middle = self._image.scaled(MIDDLE, MIDDLE, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+        return self._middle
 
     def _seen(self, whole: bool = False) -> QPixmap:
         """The square as it is on the screen at this moment (``whole``: as it will be when the fade is over)."""

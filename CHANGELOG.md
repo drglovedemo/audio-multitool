@@ -17,6 +17,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Cut really cuts now.** It switches right before the beat, so the next song's first drum is whole and nothing of the song before is heard under it.
 - **Cut no longer skips the start of a song.** Songs that begin with something before their first full bar lost up to a bar of it. Cut also only goes into the middle of a song
   whose bars the app is sure of.
+- **Drop only lands on bass.** The next song's bass has to hit on that very beat and go on, best where it comes in after a calm part. Where a song has no such place, Drop
+  cannot be chosen, and the card says why. It may take 32 beats now, so a whole intro can lead up to it, and the drum it lands on is no longer clipped.
+- Your songs are listened to once more for this, in the background.
+- **The time over the playback bar** stands right above the bar now and follows the mouse smoothly, only sideways. Also in the mini player and the DJ set's player.
+- **Resizing the cover and the song list is smooth.** Both jumped to another size when the mouse went, for example, right and up at once. On a Mac a list
+  that is scrolled half-way into a row stays there.
+- **Compact and Roomy are gone from Settings and from the setup.** The corner at the top left of the list does it, to any size.
+- **Another skin is there about three times as fast.** What you see changes first, the pages you don't see right after.
+- **The Mac's icon is Monochrome now:** white and grey on black, as on Windows.
+- **The highlight in the side menu no longer jumps from button to button.** It fades in softly everywhere, as it did for Settings.
 
 ## v.9.1.0 — 31 December 2026
 

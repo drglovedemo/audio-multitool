@@ -250,36 +250,22 @@ def test_with_animations_off_in_settings_nothing_moves(qtbot, window, monkeypatc
 
 # ----- redesign step 6: pages, the sidebar marker, menus, hover -----
 
-def test_the_sidebar_marker_slides_to_the_page_chosen(qtbot, window):
+def test_the_sidebar_marker_fades_over_and_never_travels(qtbot, window):
+    """Also between neighbours (v.9.1.1; before, it slid along the buttons)."""
     nav = window.tabs
-    first = nav.buttons[nav.currentIndex()]
-    qtbot.waitUntil(lambda: nav.marker is not None and nav.marker.geometry().top() == first.y())
-    window.show_tool('analyzer')
-    target = nav.buttons[nav.currentIndex()]
-    animation = motion.running(nav.marker, 'slide')
-    assert animation.duration() == 200
-    middle(animation)
-    assert first.y() < nav.marker.y() < target.y()
-    finish(animation)
-    assert nav.marker.geometry() == target.geometry() and nav.marker.isVisible()
-
-
-def test_the_marker_fades_over_to_settings_and_back(qtbot, window):
-    """Between the tools and Settings the sidebar is empty: the marker does not fly through it."""
-    nav = window.tabs
-    window.show_tool('analyzer')
-    finish(motion.running(nav.marker, 'slide'))
-    player, settings = nav.buttons[nav.currentIndex()], nav.buttons[-1]
-    for old, new in ((player, settings), (settings, player)):
+    qtbot.waitUntil(lambda: nav.marker is not None and nav.marker.geometry() == nav.buttons[nav.currentIndex()].geometry())
+    for index in (1, 2, len(nav.buttons) - 1, 0):
+        old, new = nav.buttons[nav.currentIndex()], nav.buttons[index]
         new.click()
-        assert nav.marker.geometry() == new.geometry() and nav.marker_before.geometry() == old.geometry()      # no way in between
-        animation = motion.running(nav.marker, 'slide')
+        animation = motion.running(nav.marker, 'fade')
         assert animation.duration() == 200
-        middle(animation)
-        coming, going = nav.marker.graphicsEffect().opacity(), nav.marker_before.graphicsEffect().opacity()
-        assert 0 < coming < 1 and abs(coming + going - 1) < 0.01
+        for part in (0.1, 0.5, 0.9):
+            animation.setCurrentTime(round(200 * part))
+            assert nav.marker.geometry() == nav.marked().geometry() and nav.marker_before.y() == old.y()      # no way in between
+            coming, going = nav.marker.graphicsEffect().opacity(), nav.marker_before.graphicsEffect().opacity()
+            assert 0 < coming < 1 and abs(coming + going - 1) < 0.01
         finish(animation)
-        assert nav.marker.graphicsEffect() is None and not nav.marker_before.isVisible() and nav.marker.geometry() == new.geometry()
+        assert nav.marker.graphicsEffect() is None and not nav.marker_before.isVisible() and nav.marker.geometry() == nav.marked().geometry()
 
 
 def test_another_page_while_the_marker_fades(qtbot, window):
@@ -288,8 +274,8 @@ def test_another_page_while_the_marker_fades(qtbot, window):
     nav.buttons[-1].click()
     window.show_tool('analyzer')
     window.show_tool('converter')
-    assert motion.running(nav.marker, 'slide') is not None
-    finish(motion.running(nav.marker, 'slide'))
+    assert motion.running(nav.marker, 'fade') is not None
+    finish(motion.running(nav.marker, 'fade'))
     assert nav.marker.geometry() == nav.buttons[nav.currentIndex()].geometry() and nav.marker.graphicsEffect() is None
     assert not nav.marker_before.isVisible()
 

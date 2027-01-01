@@ -23,9 +23,10 @@ SCALE = 1.13
 WIDTH, MIDDLE = 104, 512                        # a bar; the line the sound swings around
 BARS = ((184, 232), (332, 448), (480, 312), (628, 176))     # left edge, height: the logo's own rhythm
 DOT = (766, 312, 74)
-GROUND = ('#f7f8f5', '#c3c7c2'), ('#3a3e40', '#131516')     # from top to bottom: light, dark
-INK = '#1b1d1e', '#f0f1ed', '#ffffff'           # bars: light, dark, clear and tinted (macOS makes those from the brightness)
-TEAL = '#0b8a6d', '#3fd6ae', '#c9cdd0'          # dot
+# Monochrome, the app's own look (v.9.1.1; before, Hi-fi Silver's): as the Windows icon, white bars and a grey dot on black, in light and in dark
+GROUND = ('#2b2b2b', '#000000'), ('#1c1c1c', '#000000')     # from top to bottom: light, dark
+INK = '#ffffff', '#ffffff', '#ffffff'           # bars: light, dark, clear and tinted (macOS makes those from the brightness)
+GREY = '#9a9a9a', '#9a9a9a', '#9a9a9a'          # dot
 
 
 def colour(text: str) -> str:
@@ -51,7 +52,7 @@ def files() -> dict[str, str]:
     bars = ''.join(f'<rect x="{x}" y="{MIDDLE - high // 2}" width="{WIDTH}" height="{high}" rx="{WIDTH // 2}" fill="#ffffff"/>'
                    for x, high in BARS)
     document = {'fill-specializations': [{'value': ground(GROUND[0])}, {'appearance': 'dark', 'value': ground(GROUND[1])}],
-                'groups': [group('dot', TEAL, 0.3), group('bars', INK, 0.2)], 'supported-platforms': {'squares': ['macOS']}}
+                'groups': [group('dot', GREY, 0.3), group('bars', INK, 0.2)], 'supported-platforms': {'squares': ['macOS']}}
     return {'icon.json': json.dumps(document, indent=2) + '\n', 'Assets/bars.svg': drawing(bars),
             'Assets/dot.svg': drawing(f'<circle cx="{DOT[0]}" cy="{DOT[1]}" r="{DOT[2]}" fill="#ffffff"/>')}
 

@@ -55,7 +55,7 @@ class Grip(QWidget):
     def mouseMoveEvent(self, event):        # noqa: N802
         if self._from is not None and event.buttons() & Qt.MouseButton.LeftButton:
             moved = event.globalPosition() - self._from[0]
-            self.sizes.choose(self._from[1] + round(max(moved.x() * WIDER[self.sizes.place], moved.y(), key=abs)))
+            self.sizes.choose(self._from[1] + round(logic.dragged(moved.x() * WIDER[self.sizes.place], moved.y())))
 
     def mouseReleaseEvent(self, _event):    # noqa: N802
         if self._from is not None:

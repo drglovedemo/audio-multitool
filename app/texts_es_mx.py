@@ -68,7 +68,7 @@ FIND_WORDS = {
     'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras',
     'visualizer_colour': 'degradado portada carátula', 'visualizer_speed': 'velocidad tranquilo suave',
     'visualizer_low': 'bajo altura alto parejo',
-    'cover_place': 'carátula imagen centro lado izquierda derecha posición', 'folder_rows': 'portada tamaño grandes chicas compactas amplias carpetas',
+    'cover_place': 'carátula imagen centro lado izquierda derecha posición',
     'reopen_list': 'recordar canciones continuar cola inicio', 'media_keys': 'reproducir pausa siguiente anterior atajos',
     'status_bar': 'mensajes actividad', 'animations': 'movimiento efectos',
     'originals': 'biblioteca copias sobrescribir papelera', 'start_menu': 'acceso directo', 'start': 'arranque iniciar sesión',
@@ -163,8 +163,6 @@ LAYOUT_NOTES_OWN = {
     'player.minimal': 'Solo la portada, los botones de reproducción y Agregar archivos. Lo demás está en el menú “…”.'}
 COVER_PLACE = 'Portada en la página Reproductor'
 COVER_PLACE_CHOICES = {'left': 'Izquierda', 'centre': 'Centro', 'right': 'Derecha'}
-FOLDER_ROWS = 'Altura de las filas en la lista del Reproductor'
-FOLDER_ROWS_CHOICES = {'compact': 'Compactas', 'roomy': 'Amplias'}
 APPEARANCE = 'Apariencia'
 APPEARANCE_CHOICES = {'system': 'Sistema', 'light': 'Claro', 'dark': 'Oscuro'}
 ANIMATIONS = 'Animaciones'

@@ -401,8 +401,9 @@ class MixStream:
         if places[0] < ease and not made.echo:
             share = _ramp(places, 0.0, ease)
             sound = sound * share + outgoing * (1 - share)
-        if places[-1] > 1 - back:
-            share = _ramp(places, 1 - back, 1.0)
+        end = 1 - (plan.CUT_EARLY_S / self._mix.seconds if made.sudden else 0.0)      # (a drop: the drum it lands on begins a little before its beat, and has to be whole)
+        if places[-1] > end - back:
+            share = _ramp(places, end - back, end)
             sound = sound * (1 - share) + incoming * share
         return sound.astype(np.float32)
 

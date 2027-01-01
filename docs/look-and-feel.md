@@ -23,7 +23,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
   gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
-- **The Mac's icon (v.8.32.0):** its own, layered: silver ground, black bars, teal dot (dark: graphite, white bars). Design and how it is made:
+- **The Mac's icon (v.8.32.0):** its own, layered: white bars and a grey dot on black, as Monochrome (v.9.1.1; before, silver, black and teal). Design and how it is made:
   `packager/mac_icon.py` (Icon Composer document → `Assets.car` for macOS 26 and newer, `AppIcon.icns` for older), ready made in
   `assets/mac-icon/`; to change it, edit the numbers there, run it, push, run the workflow *Mac icon*, look at its pictures, commit both files.
   macOS makes glass, edge light and shadow itself: never draw them. The packaged app never calls `setWindowIcon` (`theme.window_icon`),
@@ -36,7 +36,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Pages go over
   straight into each other (`motion.blend`, v.8.13.1; before, they faded in from an empty page, a flash in the dark), the window grows
-  to fullscreen and back (`app/fullscreen.py`, v.8.13.3), the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
+  to fullscreen and back (`app/fullscreen.py`, v.8.13.3), the sidebar marker (`QFrame#NavMarker`) fades over (v.9.1.1; it slid before), menus and drop-down lists fade in, buttons fade
   their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`). Since v.8.2.0:
   text, drop-down and number boxes fade their hover outline the same way; new rows of the four list pages fade in
   (`widgets.fade_new_rows`: a short-lived layer in the list's colour over each new row, so every page's own delegates
@@ -112,7 +112,7 @@ to the outside, so once; 0.5 s → 0.2 s, on the Settings page 0.75 s → 0.32 s
 built inside `theme.bind(widget, build)` (or a `retheme()` method) so a switch rebuilds them; palette colours stored in
 list rows are mapped to the new palette. The body font (Schibsted Grotesk 10 pt) is the application's font
 (`theme.app_font`, v.8.6.1), not a rule of the sheet: a `*` font rule made Qt set every widget's font again at each
-restyle; `theme.hold_font` (called from `core/style.py`) keeps the platform's own fonts off menus and lists. Not themed by us: native file choosers and the tray menu follow the system; on
+restyle; `theme.hold_font` (called from `core/style.py`) keeps the platform's own fonts off menus and lists. since v.9.1.1 hidden pages and closed sections wait (`core/latestyle.py`): what is seen is restyled first (about 200 → 50-80 ms), they follow one at a time, or at once when opened. Not themed by us: native file choosers and the tray menu follow the system; on
 Windows the app draws its own title bar (themed), on a Mac Qt tells the system the chosen scheme. The pictures:
 `python design/shots_qt.py --mode dark --lang es --out <folder>` and `python design/contact_sheet.py <folder>`.
 The dark tile and its draft palette: `design/dark-tile/`.

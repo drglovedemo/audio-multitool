@@ -133,7 +133,7 @@ class SettingsPage(QWidget):
                            (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.right_click_row, 'right_click'), (self.programs_row, 'programs'),
                            *zip(self.visualizer.rows, ('visualizer', 'visualizer_colour', 'visualizer_speed', 'visualizer_low'))):
             overview.also_found_by(row, texts.FIND_WORDS[words])
-        for control, words in ((self.cover_place, 'cover_place'), (self.folder_rows, 'folder_rows'), (self.reopen_list, 'reopen_list'),
+        for control, words in ((self.cover_place, 'cover_place'), (self.reopen_list, 'reopen_list'),
                                (self.media_keys, 'media_keys'), (self.status_bar, 'status_bar'), (self.animations, 'animations'),
                                (self.save_originals, 'originals'), (self.start_menu, 'start_menu'),
                                (self.start_with_windows, 'start'), (self.bring_forward, 'bring_forward'),
@@ -226,10 +226,6 @@ class SettingsPage(QWidget):
         skin_row.outer.addLayout(skins_line)
         group.add(skin_row)
 
-    def choose_rows(self, rows: str):
-        """Compact or roomy rows, also when the grip in the list gave them another size (v.8.33.0)."""
-        self.ctx.settings.update_section('player', folder_rows=rows, row_cover=None)
-
     def _make_player(self, group):
         """What only concerns the Player."""
         ctx = self.ctx
@@ -243,15 +239,6 @@ class SettingsPage(QWidget):
             lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
         ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
         group.add(SettingRow(texts.COVER_PLACE, '', self.cover_place, buddy=self.cover_place))
-        # The rows of the Player's list: compact or roomy (v.8.23.0)
-        self.folder_rows = QComboBox()
-        for key, name in texts.FOLDER_ROWS_CHOICES.items():
-            self.folder_rows.addItem(name, key)
-        self.folder_rows.setAccessibleName(texts.FOLDER_ROWS)
-        self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
-        for chosen in (self.folder_rows.currentIndexChanged, self.folder_rows.activated):    # (the one shown can be chosen again)
-            chosen.connect(lambda: self.choose_rows(self.folder_rows.currentData()))
-        group.add(SettingRow(texts.FOLDER_ROWS, '', self.folder_rows, buddy=self.folder_rows))
         # The bars beside the cover (v.8.35.0): their shape, color, size and movement, with a preview (v.8.37.0)
         self.visualizer = VisualizerSettings(ctx.settings)
         for row in self.visualizer.rows:

@@ -686,6 +686,8 @@ before the first Play: the rest needs numpy and scipy (the card for a transition
   A song is never left before 60 % and never entered after 30 %, so two mixes of one song cannot meet.
 - **A cut (v.9.1.1)** takes 12 ms and is over before the beat (`plan.before_the_beat`: a drum begins 15 to 25 ms before the place where the grid counts it, so a cut on the grid softened the
   next song's first drum and let the other song's be heard). It takes along what is played before the first full bar (`chain._from_its_start`), and enters in the middle only where `one_sure`.
+- **A drop (v.9.1.1)** lands only where `Form.hits` says that the bass hits on the "one" and the bass goes on (`Side.drop_cost`); a part that was going on already costs `PLAIN_DROP`. Its
+  place is counted back from there, so it need not begin with a phrase. Bars not known: `Heard.drop` says the same of the song's first 48 s. None: `plan.NO_BASS`, and another preset is taken.
 - **Measured** on 46 songs with their voices separated by another program (Demucs, only for the test): see the plan of v.9.1.0 in the maintainer's notes.
 - **The export (`mixfile.py`):** `plans` → `sound` (the same `MixStream`, it gives way while something plays) → `proc.feed` → FFmpeg; chapters in a second `-c copy` pass. FFmpeg writes Opus
   chapters up to a second late, so Opus, Ogg and FLAC get them as tags; WAV and WavPack have only the list.
@@ -1077,7 +1079,7 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   `_look_ahead` and `_update_buttons`) tells the list. `TINT` stays lighter than a selected row; a test checks the words on it in every skin.
 - **Folder rows (v.8.23.0):** `QueueTree.folder_cover` finds the first song with a cover (kept until rows come, go or move); a folder at
   the top that holds folders keeps its icon. `shown_playing` is the row that stands for the playing song: its own, or the closed folder it is in
-  (tint and moving marks). Option `folder_rows` (compact, roomy; Settings writes it): every row is higher then (v.8.23.1; before, only
+  (tint and moving marks). Option `folder_rows` (compact, roomy; no setting any more since v.9.1.1): every row is higher then (v.8.23.1; before, only
   folders, so a list of loose songs did not change); `LevelDelegate._two_lines` draws a folder's words. `Skin.plain_queue`: no stripes, faint lines (`draw_line`).
 - **The bars beside the cover (v.8.35.0; `visualizer.py`, `soundtap.py`):** while they are seen the Feeder has a `SoundTap`. In `_feed` it only gets a reference to each
   piece after the equalizer, and how many frames are still to be heard (`_pending` + `sink.buffered()`); `latest()` then finds the 2,048 frames heard last on
@@ -1095,7 +1097,7 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   Measured on the PC (30 December 2026, a hidden window, 8 s each, three times): about 11 % of one core more than without (0.5 % of the whole processor), no dropouts;
   0.5 ms of it a picture is ours, the rest Qt drawing the page's ground again.
 - **The size grip (v.8.33.0; `rowsize.py`, `RowSize`):** a child of the list's header; `ListHeader.lead` moves the word "Title" aside for it. Option
-  `row_cover` (px, 20-96; None: `folder_rows` decides, which is what a double-click and choosing in Settings or the setup set it to). It sets `cover` on
+  `row_cover` (px, 20-96; None: the usual size, which a double-click brings back: compact, or roomy where `folder_rows` still says so from before v.9.1.1, when it was a setting). It sets `cover` on
   both of the list's delegates (`rowlook.row_height`: one rule for all sizes; Qt gives every row the height of the first) and lays the list out again,
   with the row that was at the top when the drag began back at the top. Pictures of the rows on their way (`rowfold`, `rowshift`) are ended first. The letters grow with the row
   (`text_growth`), the Length column with them. While dragging, `Thumbs.hold` keeps covers from being read again at every size: those at hand are stretched, and read once it is let go. About 6 ms a step with 5,000 songs.

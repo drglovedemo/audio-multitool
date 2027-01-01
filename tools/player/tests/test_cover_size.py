@@ -65,6 +65,25 @@ def test_dragging_the_corner_moves_room_between_the_cover_and_the_list(qtbot, ta
     assert tab.cover.width() == logic.COVER_LEAST
 
 
+@pytest.mark.parametrize(('place', 'turn', 'most'), [('left', 1, 2), ('centre', 1, 3), ('right', -1, 2)])
+def test_dragging_never_jumps_whichever_way_the_mouse_goes(qtbot, tab, place, turn, most):
+    """v.9.1.1: to the right and up at once, the size jumped by up to 222 px where the one way overtook the other."""
+    tab.cover_size.choose_place(place)
+    settle()
+    drag(qtbot, tab, 0, 60)
+    grip, last = tab.cover_size.grip, None
+    grip.show()
+    start = grip.mapToGlobal(QPoint(10, 10))
+    qtbot.mousePress(grip, LEFT, NONE, QPoint(10, 10))
+    for x, y in [(n, n) for n in range(41)] + [(40, 40 - n) for n in range(81)] + [(40 - n, -40) for n in range(81)] + [(-40, n - 40) for n in range(81)]:
+        at = QPointF(start + QPoint(turn * x, y))
+        QApplication.sendEvent(grip, QMouseEvent(QEvent.Type.MouseMove, QPointF(grip.mapFromGlobal(at)), at, LEFT, LEFT, NONE))
+        QApplication.processEvents()
+        assert last is None or abs(tab.cover.width() - last) <= most, (x, y)
+        last = tab.cover.width()
+    qtbot.mouseRelease(grip, LEFT, NONE, QPoint(10, 10))
+
+
 def test_it_never_reaches_the_play_buttons_nor_squeezes_the_list_away(qtbot, tab):
     drag(qtbot, tab, 3000, 3000)
     corner = tab.cover.mapTo(tab, QPoint(tab.cover.width(), 0)).x()

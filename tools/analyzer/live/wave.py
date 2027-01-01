@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from core import theme
+from core.timetip import TimeTip
 
 from .. import texts
 
@@ -28,7 +29,7 @@ class Wave(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(HEIGHT)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.setMouseTracking(True)
+        self.tip = TimeTip(self, lambda x: time_text(self._time(x)) if self.length else '')
         self.setAccessibleName(texts.DECK_PLACE)
         self.heard = None               # heard.Heard
         self.at, self.length = 0.0, 0.0
@@ -44,6 +45,7 @@ class Wave(QWidget):
         self.heard, self.length = heard, heard.seconds if heard is not None else length
         self.mix = (mix.out_at, mix.out_at + max(mix.seconds, 1.0)) if mix is not None else None
         self.setEnabled(self.length > 0)
+        self.tip.renew()
         self.update()
 
     def go_to(self, at: float):
@@ -79,13 +81,9 @@ class Wave(QWidget):
             self.update()
 
     def mouseMoveEvent(self, event):        # noqa: N802 (Qt's name)
-        if not self.length:
-            return
-        at = self._time(event.position().x())
-        if self._drag is not None:
-            self._drag = at
+        if self._drag is not None and self.length:
+            self._drag = self._time(event.position().x())
             self.update()
-        QToolTip.showText(event.globalPosition().toPoint(), time_text(at), self)
 
     def mouseReleaseEvent(self, _event):    # noqa: N802 (Qt's name)
         if self._drag is not None:

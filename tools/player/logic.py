@@ -106,6 +106,12 @@ DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': Fa
             **COVER_SIZES}                  # px: the page's cover, dragged by its corner (v.8.14.0)
 
 
+def dragged(x: float, y: float) -> float:
+    """How much bigger something gets whose corner is dragged so far to the right and down (v.9.1.1). The farther way counts where both say
+    bigger or both smaller; where they disagree, what is left of them. Only the farther way, as before, jumped from bigger to smaller there."""
+    return max(x, y, key=abs) if x * y >= 0 else x + y
+
+
 def options() -> dict:
     """The Player's remembered settings (volume, shuffle, repeat, big view, the mini player's place), always valid."""
     saved = settings.current().section('player', DEFAULTS)
