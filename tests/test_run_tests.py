@@ -5,7 +5,7 @@ from collections import Counter
 
 import pytest
 
-from packager import run_tests
+from packager import covered, run_tests
 
 GOOD = 'def test_a():\n    pass\n'
 TREE = 'tree1'
@@ -41,7 +41,7 @@ def paper():
 
 
 def test_a_complete_run_leaves_a_record_of_what_was_tested(project, capsys):
-    (project / 'tests' / 'test_two.py').write_text("import pytest\n@pytest.mark.skip(reason='not here')\ndef test_b():\n    pass\n")
+    (project / 'tests' / 'test_two.py').write_text("import pytest\ndef test_b():\n    pytest.skip('not here')\n")
     assert run_tests.main([]) == 0
     found = paper()
     assert (found['passed'], found['skipped'], found['retried'], found['files'], found['deselected']) == (1, 1, [], 2, 0)
@@ -170,3 +170,24 @@ SKIPPED [2] tests\test_c.py:9: Windows only
     assert run_tests.skipped_in(said) == Counter({'Windows only': 8, 'needs: a colon': 1})
     assert run_tests.number_in(said, 'deselected') == 4 and run_tests.number_in('1 passed', 'deselected') == 0
     assert run_tests.failed_in('FAILED a.py::b - x\nERROR a.py::b - y\n') == ['a.py::b']
+
+
+def test_coverage_names_the_lines_no_test_went_through(project, monkeypatch, capsys):
+    packages = covered.packages()
+    if packages is None:
+        pytest.skip('coverage.py is not here (python packager/quality.py makes its environment)')
+    (project / 'core').mkdir()
+    (project / 'core' / 'safety.py').write_text('def used():\n    return 1\n\n\ndef unused():\n    return 2\n')
+    (project / 'tests' / 'test_one.py').write_text('from core.safety import used\ndef test_a():\n    assert used() == 1\n')
+    (project / 'pytest.ini').write_text('[pytest]\npythonpath = .\naddopts = -p no:cacheprovider\n')
+    monkeypatch.setattr(covered, 'ROOT', project)
+    monkeypatch.setattr(covered, 'packages', lambda: packages)
+    assert run_tests.main(['--coverage']) == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if 'safety.py' in line)
+    assert line.split() == ['core\\safety.py' if '\\' in line else 'core/safety.py', '4', '1', '75%', '6']
+    assert not run_tests.PAPER.exists()                                     # (slower: a release asks for a plain run)
+
+
+def test_without_coverage_py_nothing_runs_and_it_is_said(project, monkeypatch, capsys):
+    monkeypatch.setattr(covered, 'packages', lambda: None)
+    assert run_tests.main(['--coverage']) == 2 and 'python packager/quality.py' in capsys.readouterr().out

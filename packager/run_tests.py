@@ -1,11 +1,12 @@
 """All of the app's tests on this computer, in parts beside each other (docs/packaging.md, 5.1).
 
-    python packager/run_tests.py [--parts 5] [--recycle-bin]
+    python packager/run_tests.py [--parts 5] [--recycle-bin] [--coverage]
 
 Since 30 December 2026 these runs, on the owner's Windows PC and MacBook, decide whether a version goes out; GitHub only runs
 the tests when asked. Hidden and silent like every test, and on Windows behind the programs somebody is working with. A test that fails is run
 once more on its own: some measure time and fail only because the other parts keep the computer busy. That is said, never hidden.
-``--recycle-bin``: also the test that leaves a small file in this computer's real Recycle Bin.
+``--recycle-bin``: also the test that leaves a small file in this computer's real Recycle Bin. ``--coverage``: also says which lines of the code
+that guards files no test goes through (packager/covered.py); slower, and not for a release.
 
 A complete run without a failure writes dist/tests.json: which files were tested, and how it went. packager/release.py asks for it. It is a
 guard against mistakes (tests of other files, of changes that were never committed), not against somebody who writes it by hand. Not part of the app.
@@ -28,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from packager import recipe  # noqa: E402
+from packager import covered, recipe  # noqa: E402
 
 PAPER = recipe.DIST / 'tests.json'
 REAL_BIN = 'AUDIO_MULTITOOL_REAL_BIN'       # tests/test_originals.py
@@ -177,14 +178,15 @@ def command(names: list[str]) -> list[str]:
     return [sys.executable, '-m', 'pytest', '-q', '-rfEs', *names]
 
 
-def run_parts(parts: list[list[str]], environment: dict) -> list[tuple[int, str]]:
-    """(return code, what pytest said) of each part."""
+def run_parts(parts: list[list[str]], environment: dict, python: list[str]) -> list[tuple[int, str]]:
+    """(return code, what pytest said) of each part. ``python``: what starts it, before ``-m pytest``."""
     with tempfile.TemporaryDirectory(prefix='audio-multitool-tests-', ignore_cleanup_errors=True) as folder:
         running = []
         try:
             for number, part in enumerate(parts):
                 log = open(Path(folder) / f'{number}.txt', 'w+', encoding='utf-8', errors='replace')
-                running.append((log, subprocess.Popen(command(part), cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT, creationflags=BEHIND)))
+                running.append((log, subprocess.Popen([*python, *command(part)[1:]], cwd=ROOT, env=environment, stdout=log,
+                                                       stderr=subprocess.STDOUT, creationflags=BEHIND)))
             outputs = []
             for log, program in running:
                 code = program.wait()
@@ -210,10 +212,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--parts', type=int, default=max(1, min(5, (os.cpu_count() or 4) // 3)))
     parser.add_argument('--recycle-bin', action='store_true', help="also the test that leaves a small file in this computer's Recycle Bin")
+    parser.add_argument('--coverage', action='store_true', help='also say which lines of the code that guards files no test goes through')
     args = parser.parse_args(argv)
     PAPER.unlink(missing_ok=True)                   # whatever happens now: the last run's result is not this one's
     if missing := [name for name in ('ffmpeg', 'ffprobe') if shutil.which(name) is None]:
         print('The tests need these programs: ' + ', '.join(missing) + '. On a Mac: brew install ffmpeg')
+        return 2
+    if args.coverage and (packages := covered.packages()) is None:
+        print('coverage.py is not here. This makes the environment it lives in: python packager/quality.py')
         return 2
     environment = {name: value for name, value in os.environ.items() if name not in (*FROM_OUTSIDE, REAL_BIN)}
     environment |= {'QT_QPA_PLATFORM': 'offscreen', 'PYTHONUTF8': '1'} | ({REAL_BIN: '1'} if args.recycle_bin else {})
@@ -224,7 +230,10 @@ def main(argv=None) -> int:
     names, begun = files(), time.monotonic()
     parts = split(names, args.parts)
     print(f'Running all tests in {len(parts)} parts…', flush=True)
-    outputs = run_parts(parts, environment)
+    with tempfile.TemporaryDirectory(prefix='audio-multitool-coverage-', ignore_cleanup_errors=True) as folder:
+        data = Path(folder) / 'lines'
+        outputs = run_parts(parts, environment, covered.command(packages, data) if args.coverage else [sys.executable])
+        lines = covered.report(packages, data) if args.coverage else ''
     first, failed = sum(passed_in(text) for _code, text in outputs), [name for _code, text in outputs for name in failed_in(text)]
     skipped = sum((skipped_in(text) for _code, text in outputs), Counter())
     minutes = (time.monotonic() - begun) / 60
@@ -243,10 +252,12 @@ def main(argv=None) -> int:
             if failed_in(text) and '= FAILURES =' in text:
                 print(text[text.index('= FAILURES ='):][:6000])
     say_skipped(skipped)
+    if lines:
+        print(f'Lines the tests went through, and the numbers of those they did not:\n{lines}')
     tries = f'{len(failed)} of them only on the second try' if failed else 'each on the first try'
     print(f'All {first + len(failed)} tests passed in {minutes:.1f} minutes, {tries}.')
     deselected = sum(number_in(text, 'deselected') for _code, text in outputs)
-    why = no_record(before, state(), unknown_files(), other_packages(), deselected) if before else 'this folder has no git'
+    why = 'it measured which lines the tests go through' if args.coverage else no_record(before, state(), unknown_files(), other_packages(), deselected) if before else 'this folder has no git'
     if why:
         print(f'This run does not count for a release: {why}.')
         return 0
