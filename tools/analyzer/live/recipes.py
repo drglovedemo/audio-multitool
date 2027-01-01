@@ -15,7 +15,7 @@ from .knobs import AUTO, BLEND, CUT, DROP, ECHO, FADE, FILTER, LAYERS, OPEN, fil
 
 STEP_S = 0.5                        # how long the basses take to change over
 BASS_HZ, HIGH_HZ = 180.0, 2500.0    # where the three bands of a song meet during a mix
-ECHOES = 0.62                       # each repeat of the echo is this loud beside the one before
+ECHOES = 0.62                       # each repeat of a short echo (4 beats) is this loud beside the one before; a longer one fades more slowly
 EASE = 0.12                         # the picture: what is seen of each song before and after the mix
 LOWEST, HIGHEST = 35.0, 14000.0     # Hz: the picture's bottom and top
 
@@ -43,6 +43,11 @@ class Recipe:
     comes: Part
     echo: bool = False                  # the song that goes stops at once, and its last beat repeats
     sudden: bool = False                # the one that comes is there all at once at the end
+
+
+def echo_at(number: int, beats: int) -> float:
+    """How loud a repeat of the echo is (1: the first) beside the song. The last ones sink away, so it never stops while it is heard (v.9.1.2)."""
+    return ECHOES ** (number * math.sqrt(4 / max(4, beats))) * (1 - ((number - 1) / max(1, beats)) ** 2) if number <= max(1, beats) else 0.0
 
 
 def value(points, x: float) -> float:
@@ -105,7 +110,7 @@ def heard_at(kind: str, comes: bool, pitch: float, x: float, beats: int = 32, se
     loud = value(band, x) * value(part.level, x)
     if made.echo and not comes:
         place = x * max(1, beats)
-        return loud * ECHOES ** int(place) * (1.0 if place % 1 < 0.55 else 0.25)
+        return loud * echo_at(int(place) + 1, beats) / echo_at(1, beats) * (1.0 if place % 1 < 0.55 else 0.25)
     turn = value(part.filter, x)
     if turn:
         away = math.log2(hz / filter_hz(turn)) * (1 if turn < 0 else -1)        # octaves beyond the cut

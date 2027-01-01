@@ -149,7 +149,7 @@ def pair(tmp_path, synth):
 def test_a_change_to_listen_to(pair, first, second, mixed):
     clip = transition.make(*pair(float(first), float(second)), rate=44100)
     sound = np.frombuffer(clip.samples, '<f4').reshape(-1, 2)
-    assert clip.matched and (clip.seconds > 2 * transition.ALONE_S + 3) is mixed        # (else a cut, on the beat)
+    assert clip.matched and (clip.seconds > 2 * transition.ALONE_S + 4) is mixed        # (else an echo: four beats of the next song)
     assert len(sound) == round(clip.seconds * 44100) and np.abs(sound).max() <= 1
     quarter = np.sqrt((sound[:len(sound) // 40 * 40].reshape(40, -1) ** 2).mean(axis=1))
     assert (quarter[1:-1] > 0.01).all()                                 # no hole: the silence at both ends was skipped

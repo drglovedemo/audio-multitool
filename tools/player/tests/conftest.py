@@ -76,6 +76,11 @@ class FakeSink:
         self._update()
         self.suspended = False
 
+    def restart(self):
+        self._update()
+        self.queued.clear()
+        self.suspended, self.volume = False, 1.0
+
     def set_volume(self, value):
         self._update()
         self.volume = value

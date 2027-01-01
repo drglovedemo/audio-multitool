@@ -15,6 +15,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 ## v.9.1.2 — 31 December 2026
 
 - **Spanish: two pages have shorter names,** Biblioteca and BPM y tono. In Monochrome the old ones were cut off or ran into the arrow.
+- **Echo out sounds cleaner.** The echoes fall on the next song's beat, even at another speed, get darker as they fade, and are gone before they stop. The next song's first drum is
+  whole, its start is no longer skipped, and no piece of a cut-off drum repeats.
+- **Another song chosen while paused starts clean.** A moment of the old song was heard first. The same after moving to another place in a pause.
 
 ## v.9.1.1 — 31 December 2026
 
