@@ -47,17 +47,9 @@ def test_continue_without_a_choice_leaves_pages_with_different_layouts_alone(pag
     assert dict(isolated_settings.section(BUTTON_LAYOUT)) == before and set(before) == set(BUTTON_LAYOUTS)
 
 
-def test_the_rows_of_the_players_list(page, isolated_settings):
-    step = layout_step(page)
-    assert step.rows.value() == 'compact'
-    step.rows.buttons['roomy'].click()
-    assert isolated_settings.section('player')['folder_rows'] == 'roomy' and page.folder_rows.currentData() == 'roomy'
-    isolated_settings.update_section('player', row_cover=70)            # the grip in the list; then the same choice once more
-    step.rows.buttons['roomy'].click()
-    assert isolated_settings.section('player')['row_cover'] is None
-    isolated_settings.update_section('player', row_cover=70)
-    page.folder_rows.activated.emit(page.folder_rows.currentIndex())
-    assert isolated_settings.section('player')['row_cover'] is None
+def test_the_size_of_the_players_rows_is_no_setting_any_more(page):
+    """v.9.1.1: the grip in the list's corner does it; neither Settings nor the setup asks."""
+    assert not hasattr(page, 'folder_rows') and not hasattr(layout_step(page), 'rows')
 
 
 def test_light_or_dark_under_the_skins(page, isolated_settings):

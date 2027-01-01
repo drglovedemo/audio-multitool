@@ -21,6 +21,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   cannot be chosen, and the card says why. It may take 32 beats now, so a whole intro can lead up to it, and the drum it lands on is no longer clipped.
 - Your songs are listened to once more for this, in the background.
 - **The time over the playback bar** stands right above the bar now and follows the mouse smoothly, only sideways. Also in the mini player and the DJ set's player.
+- **Resizing the cover and the song list is smooth.** Both jumped to another size when the mouse went, for example, right and up at once. On a Mac a list
+  that is scrolled half-way into a row stays there.
+- **Compact and Roomy are gone from Settings and from the setup.** The corner at the top left of the list does it, to any size.
 - **The highlight in the side menu no longer jumps from button to button.** It fades in softly everywhere, as it did for Settings.
 
 ## v.9.1.0 — 31 December 2026

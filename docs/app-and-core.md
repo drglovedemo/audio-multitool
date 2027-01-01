@@ -295,7 +295,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    *Status bar at the bottom* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
    `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Use the keyboard's media keys* (v.8.10.0,
    `MEDIA_KEYS`, default on; the row is hidden on a Mac). *Cover on the Player page*
-   (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does), Row height in the Player's list (v.8.23.0: compact, roomy; `folder_rows`, and `row_cover` back to None: `choose_rows`).
+   (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does).
    *Visualizer* (v.8.37.0, `app/visualizer_settings.py`: a drop-down with Off and the shapes, a moving preview, rows for color and
    movement, disabled while it is off; the color window is Qt's own, followed live, Cancel puts the color back).
    *Animations* (V5.2,
@@ -430,7 +430,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ''), `needed(unit)`, `broken` (set by Settings' check and `MainWindow.try_programs`, signal `checked`), `update(program, ended)` (= `Context.update_program`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
-- `layoutstep.py` (v.8.24.0): `LayoutStep`, the setup's third step: a `LayoutCard` (`app/layoutcards.py`, shared with Settings) per layout of `ALL_LAYOUTS`, chosen for all pages at once, and Compact | Roomy for the Player's list. A click sets Settings' own
+- `layoutstep.py` (v.8.24.0): `LayoutStep`, the setup's third step: a `LayoutCard` (`app/layoutcards.py`, shared with Settings) per layout of `ALL_LAYOUTS`, chosen for all pages at once. A click sets Settings' own
   control, so it is seen behind the window at once; no card is marked while the pages differ, and Continue alone changes nothing.
 - `options.py` (v.8.18.0): `OptionsStep`, the setup's fourth step. Each switch is a copy of the one in Settings (`SetupWindow(page=)`);
   Continue sets that one, which does the work, so both places always agree and closing the window changes nothing. What fails is said

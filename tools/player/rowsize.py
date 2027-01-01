@@ -1,8 +1,8 @@
 """How big the rows and covers of the Player's list are (v.8.33.0): the small grip in the list's header, above the covers.
 
 Dragged (or moved with the arrow keys) it gives the covers any size from ``LEAST`` to ``MOST`` px; the rows, the letters, the note and
-the playing marks go along. A double-click goes back to the size chosen in Settings (compact or roomy, ``folder_rows``). The size is
-remembered as ``row_cover``; None means the one from Settings, and choosing there takes it back to None.
+the playing marks go along. A double-click goes back to the usual size. The size is remembered as ``row_cover``; None means the usual one:
+compact, or roomy for whoever chose that in Settings before v.9.1.1 (``folder_rows``; the choice itself is gone, the grip does it all).
 
 While it is dragged the row that was at the top stays there, and covers already read are only drawn bigger or smaller: they are read
 again at their final size once the grip is let go (``Thumbs.hold``).
@@ -37,7 +37,7 @@ class RowSize(QWidget):
         self.tab, self.table = tab, tab.table
         self.shown = 0                          # what the list has now (None: compact)
         self._from = None                       # (where the mouse was pressed, the covers' size then)
-        self._top = None                        # the row to keep at the top while dragging
+        self._top = None                        # the row to keep at the top while dragging, and how much of it was scrolled away
         self.setProperty('takes_double_click', True)        # core.widgets: also where every click arrives twice
         self.setFixedSize(SIDE, SIDE)
         self.setCursor(Qt.CursorShape.SizeFDiagCursor)
@@ -61,7 +61,7 @@ class RowSize(QWidget):
 
     # ----- the size -----
     def show_saved(self):
-        """The size remembered, or the one chosen in Settings."""
+        """The size remembered, or the usual one."""
         if self.dragging:                       # (something else was remembered meanwhile)
             return
         options = logic.options()
@@ -74,9 +74,8 @@ class RowSize(QWidget):
         if side == self.shown:
             return
         self.shown = side
-        table, top = self.table, self._top
-        if top is None:
-            top = self._row_at_top()
+        table = self.table
+        top, away = self._top or self._row_at_top()
         table.end_slide()                       # pictures of the rows as they were (core/rowfold.py, core/rowshift.py)
         table.end_shift()
         table.itemDelegate().cover = self.tab.titles.cover = side
@@ -84,16 +83,21 @@ class RowSize(QWidget):
         table.doItemsLayout()
         if top.isValid():
             table.scrollTo(table.model().index(top.row(), 0, top.parent()), QAbstractItemView.ScrollHint.PositionAtTop)
+            bar = table.verticalScrollBar()
+            bar.setValue(bar.value() + round(away * table.visualRect(table.model().index(top.row(), 0, top.parent())).height()))
         self.setAccessibleDescription(texts.ROW_GRIP_SIZE.format(size=self.side))
 
-    def _row_at_top(self) -> QPersistentModelIndex:
-        return QPersistentModelIndex(self.table.indexAt(self.table.viewport().rect().topLeft()).siblingAtColumn(0))
+    def _row_at_top(self) -> tuple[QPersistentModelIndex, float]:
+        """(the row, the share of it that is above the list's edge)"""
+        row = self.table.indexAt(self.table.viewport().rect().topLeft()).siblingAtColumn(0)
+        place = self.table.visualRect(row)
+        return QPersistentModelIndex(row), max(0.0, -place.top() / place.height()) if place.height() > 0 else 0.0
 
     def choose(self, side: float):
         self.show_size(round(max(LEAST, min(MOST, side))))
 
     def reset(self):
-        """Back to the size chosen in Settings."""
+        """Back to the usual size."""
         self._let_go()
         logic.save_options(row_cover=None)
         self.show_saved()
@@ -116,7 +120,7 @@ class RowSize(QWidget):
         if self.dragging and event.buttons() & Qt.MouseButton.LeftButton:
             moved = event.globalPosition() - self._from[0]
             if moved.manhattanLength() >= 1:
-                self.choose(self._from[1] + max(moved.x(), moved.y(), key=abs))
+                self.choose(self._from[1] + logic.dragged(moved.x(), moved.y()))
 
     def mouseReleaseEvent(self, _event):    # noqa: N802
         if self.dragging:

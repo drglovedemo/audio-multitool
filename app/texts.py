@@ -73,7 +73,7 @@ FIND_WORDS = {
     'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
     'visualizer_colour': 'colour gradient cover artwork', 'visualizer_speed': 'speed calm lively smooth',
     'visualizer_low': 'low short height tall even',
-    'cover_place': 'artwork picture middle side left right position', 'folder_rows': 'cover size bigger smaller compact roomy folders',
+    'cover_place': 'artwork picture middle side left right position',
     'reopen_list': 'remember songs resume queue startup', 'media_keys': 'play pause next previous shortcuts',
     'status_bar': 'messages activity bottom', 'animations': 'motion movement effects',
     'originals': 'library copies overwrite recycle bin trash', 'start_menu': 'shortcut', 'start': 'autostart sign in boot',
@@ -168,8 +168,6 @@ LAYOUT_NOTES_OWN = {
     'player.minimal': 'Only the cover, the play buttons and Add files. The rest is in the “…” menu.'}
 COVER_PLACE = 'Cover on the Player page'
 COVER_PLACE_CHOICES = {'left': 'Left', 'centre': 'Center', 'right': 'Right'}
-FOLDER_ROWS = 'Row height in the Player’s list'
-FOLDER_ROWS_CHOICES = {'compact': 'Compact', 'roomy': 'Roomy'}
 APPEARANCE = 'Appearance'
 APPEARANCE_CHOICES = {'system': 'System', 'light': 'Light', 'dark': 'Dark'}
 ANIMATIONS = 'Animations'

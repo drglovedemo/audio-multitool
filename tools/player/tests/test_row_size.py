@@ -52,12 +52,23 @@ def test_dragging_changes_every_row_and_is_remembered(tab):    # noqa: F811
     assert max(rows(tab)) < 30
 
 
-def test_a_double_click_goes_back_to_the_size_in_settings(tab):    # noqa: F811
+def test_a_double_click_goes_back_to_the_usual_size_also_for_who_chose_roomy_once(tab):    # noqa: F811
     tab.ctx.settings.update_section('player', folder_rows='roomy')
     drag(tab, 30)
     assert tab.row_size.side == 62
     QTest.mouseDClick(tab.row_size, Qt.MouseButton.LeftButton)
     assert tab.row_size.side == theme.ROOMY_COVER and logic.options()['row_cover'] is None and not tab.row_size.dragging
+
+
+def test_dragging_never_jumps_whichever_way_the_mouse_goes(tab):    # noqa: F811
+    """v.9.1.1: down and to the left at once, the size jumped from bigger to smaller where the one way overtook the other."""
+    grip, start, last = tab.row_size, QPoint(12, 12), None
+    QTest.mousePress(grip, Qt.MouseButton.LeftButton, pos=start)
+    for x, y in [(n, n) for n in range(0, 31)] + [(30, 30 - n) for n in range(0, 61)] + [(30 - n, -30) for n in range(0, 61)] + [(-30, n - 30) for n in range(0, 61)]:
+        QTest.mouseMove(grip, start + QPoint(x, y))
+        assert last is None or abs(tab.row_size.side - last) <= 2, (x, y)
+        last = tab.row_size.side
+    QTest.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=start)
 
 
 def test_the_keyboard(tab):    # noqa: F811
@@ -101,6 +112,25 @@ def test_the_top_row_stays_while_dragging_down_and_back(tab):    # noqa: F811
     QTest.mouseMove(tab.row_size, QPoint(12, 8))
     assert tab.table.itemAt(1, 1) is top
     QTest.mouseRelease(tab.row_size, Qt.MouseButton.LeftButton)
+
+
+def test_a_row_that_is_half_scrolled_away_stays_so(tab):    # noqa: F811
+    tab._loaded(([track('long', str(n)) for n in range(300)], []))
+    for group in tab.folder_rows():
+        group.setExpanded(True)
+    tab.table.viewport().grab()
+    tab.table.setVerticalScrollMode(tab.table.ScrollMode.ScrollPerPixel)        # as on a Mac; on Windows a list moves by whole rows
+    bar, seen = tab.table.verticalScrollBar(), []
+    bar.setValue(bar.maximum() // 2)
+    place = tab.table.visualItemRect(tab.table.itemAt(1, 1))
+    bar.setValue(bar.value() + place.top() + place.height() // 2)               # half of the top row
+    top = tab.table.itemAt(1, 1)
+    for step in (1, 2, 20, 45, 3):
+        drag(tab, step, let_go=False)
+        place = tab.table.visualItemRect(top)
+        seen.append(-place.top() / place.height())
+        QTest.mouseRelease(tab.row_size, Qt.MouseButton.LeftButton)
+    assert all(0.4 < part < 0.6 for part in seen), seen
 
 
 def test_a_folder_opening_or_rows_gliding_meanwhile_end_at_once(tab, monkeypatch):    # noqa: F811
