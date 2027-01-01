@@ -61,3 +61,38 @@ def test_a_long_path_loses_its_middle_not_its_end(styled, qtbot, isolated_settin
     assert '…' in shown and shown.endswith('END') and shown.startswith(texts.SAVED_IN.split('{')[0])
     assert str(guard.root) in dialog.where.text() and str(guard.root) in dialog.where.toolTip()
     assert dialog.where.fontMetrics().horizontalAdvance(shown) <= dialog.where.width()
+
+
+@pytest.mark.parametrize('how', ['reject', 'accept', 'close'])
+def test_closing_it_stops_looking_at_the_songs(qtbot, isolated_settings, guard, tmp_path, monkeypatch, how):
+    """Before, ffprobe went on over every song of a long list after the window was gone."""
+    import threading
+    from core import media
+    looked, begun, ended = [], threading.Event(), threading.Event()
+
+    def probe(path, *, cancel=None, **_more):
+        looked.append(path)
+        begun.set()
+        for _ in range(500):                        # a slow drive; ends at once when it is stopped
+            if cancel is not None:
+                cancel.check()
+            threading.Event().wait(0.01)
+        return {'streams': []}
+    many = logic.export_facts_many
+
+    def all_of_them(*args, **more):
+        try:
+            return many(*args, **more)
+        finally:
+            ended.set()
+    monkeypatch.setattr(media, 'probe', probe)
+    monkeypatch.setattr(logic, 'export_facts_many', all_of_them)
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, lambda: guard)
+    dialog = ExportDialog(None, ctx, logic.APPLE, [song(n, tmp_path) for n in range(60)])
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert begun.wait(10)
+    getattr(dialog, how)()
+    assert ended.wait(4) and len(looked) < 60
+    qtbot.wait(20)
+    assert dialog.facts is None                     # what was found until then says nothing about the rest
