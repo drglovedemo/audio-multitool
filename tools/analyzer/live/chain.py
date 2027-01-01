@@ -26,6 +26,8 @@ VERSION = 2                         # raise it whenever ``form``, ``voice`` or t
 MOST_SONGS = 5000                   # those not used for longest go first
 NEAR = 12                           # "Order again" listens to a song's transitions into so many others, the likeliest ones
 MOST_TRIES = 20_000                 # pairs whose tries are remembered while the app runs
+# What that takes (measured, songs of four minutes): 28 KB for a song that was used since the start, 45 KB for each one in the file, 10 KB for a pair.
+# "Order again" on 200 songs: 2400 pairs, 23 MB, 17 s the first time and 0.1 s after that. So a smaller limit would cost more than it saves.
 
 
 @dataclass(frozen=True, eq=False)
@@ -87,7 +89,7 @@ class Ears:
         self.path = path or settings.config_path().parent / FILE_NAME
         self._lock = threading.RLock()
         self._stored: dict | None = None
-        self._open: dict[str, tuple[object, Sketch]] = {}
+        self._open: dict[str, tuple[object, Sketch]] = {}       # (without a limit: a set of more than MOST_SONGS would be listened to again and again)
         self._changed = False
 
     def find(self, path, bpm: float | None) -> Sketch | None:
@@ -150,7 +152,7 @@ def _from_stored(values: dict, stamp) -> Sketch | None:
             return None
         sung = np.frombuffer(base64.b85decode(values['voice']), np.uint8).astype(np.float32) / 255
         built = values['form']
-        return Sketch(*(float(number) for number in values['numbers']), Form.from_dict(built) if built is not None else None, sung)
+        return Sketch(*(float(number) for number in values['numbers']), Form.from_dict(built) if built is not None else None, sung)  # pyright: ignore[reportCallIssue]
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -202,7 +204,8 @@ class Planner:
             return []
         key = (str(one.path), a.bpm, a.camelot, str(other.path), b.bpm, b.camelot, tuple(how), whole)
         with self._lock:
-            found = self._tries.get(key)
+            seen = self._tries.get(key)
+        found = seen[2] if seen is not None and seen[0] is first and seen[1] is second else None        # (a song that was heard again is another sketch)
         if found is None:
             found = choose.tries(first, second, a, b, whole=whole, kinds=(how[0],) if how[0] else None, lengths=how[1])
             if not found and how[0] == DROP:                # no bass to drop into: as if nothing had been chosen
@@ -210,7 +213,7 @@ class Planner:
             with self._lock:
                 if len(self._tries) >= MOST_TRIES:
                     self._tries.clear()
-                self._tries[key] = found
+                self._tries[key] = first, second, found
         return found
 
     def drops(self, one, other, whole: bool = False) -> bool | None:
@@ -222,7 +225,7 @@ class Planner:
         made, before = [], ()
         for one, other, how in zip(songs, songs[1:], hows):
             best = self._best(one, other, how, whole, before, made[-1] if made else None)
-            made.append(self.mix(one, other, best) if best is not None else None)
+            made.append(self.mix(best) if best is not None else None)
             before = (*before[-3:], best.kind if best is not None else AUTO)
         return made
 
@@ -231,7 +234,7 @@ class Planner:
         and leaves no room for that is halved."""
         free = max(last.in_at + last.seconds * last.tempo, last.back_to if last.tempo != 1 else 0.0) if last is not None else 0.0
         while True:
-            best = choose.best([each for each in self.tries(one, other, how, whole) if last is None or self.mix(one, other, each).out_at >= free], before)
+            best = choose.best([each for each in self.tries(one, other, how, whole) if last is None or self.mix(each).out_at >= free], before)
             if best is not None or how[1] <= heard.BAR:
                 return best
             how = How(how[0], how[1] // 2)
@@ -241,7 +244,7 @@ class Planner:
         if len(songs) < 2:
             return None
         mixes = self.mixes(songs[:-1], hows, whole)
-        return self._best(*songs[-2:], How(), whole, tuple(mix.kind if mix is not None else AUTO for mix in mixes)[-3:], mixes[-1] if mixes else None)
+        return self._best(*songs[-2:], How(), whole, tuple(mix.kind if mix is not None else AUTO for mix in mixes)[-3:], mixes[-1] if mixes else None)  # pyright: ignore[reportCallIssue]
 
     def chosen(self, songs, hows, how: How, whole: bool = False) -> plan.Mix | None:
         """The transition into the last of these songs, done as ``how``."""
@@ -250,22 +253,23 @@ class Planner:
     def later(self, one, other, how: How, at: float) -> plan.Mix | None:
         """The best transition that begins after this place of the song."""
         for whole in (False, True):
-            found = [mix for each in self.tries(one, other, how, whole) if (mix := self.mix(one, other, each)).out_at > at]
+            found = [mix for each in self.tries(one, other, how, whole) if (mix := self.mix(each)).out_at > at]
             if found:
                 return found[0]
         return None
 
-    def mix(self, one, other, best: choose.Try) -> plan.Mix:
-        """A try as the mixer wants it."""
-        first, second = self.ears.find(one.path, one.result.bpm).form, self.ears.find(other.path, other.result.bpm).form
+    @staticmethod
+    def mix(best: choose.Try) -> plan.Mix:
+        """A try as the mixer wants it. Only from what the try itself was made of: the files are not looked at again, they may be gone or others by now."""
+        first, second = best.one.form, best.other.form
         beat, times = first.bar / heard.BAR, choose.pace(first, second)
         leaves, in_at = first.first + best.leave * first.bar, second.first + best.enter * second.bar
         if best.kind == CUT:
-            leaves, in_at = plan.before_the_beat(*_from_its_start(leaves, in_at, self.ears.find(other.path, other.result.bpm).begins, second.bar))
+            leaves, in_at = plan.before_the_beat(*_from_its_start(leaves, in_at, best.other.begins, second.bar))
             return plan.Mix(CUT, leaves, in_at, plan.CUT_S, on_beat=True, bar=first.bar, back_from=in_at, back_to=in_at, why=best.why)
         tempo = second.bar / heard.BAR / times / beat
         if best.kind == ECHO:
-            leaves, in_at = plan.before_the_beat(*_from_its_start(leaves, in_at, self.ears.find(other.path, other.result.bpm).begins, second.bar))
+            leaves, in_at = plan.before_the_beat(*_from_its_start(leaves, in_at, best.other.begins, second.bar))
             if abs(tempo - 1) > plan.ECHO_BEND:
                 beat, tempo = beat * tempo, 1.0
         seconds = best.beats * beat

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
+import time
 
 import pytest
 
@@ -126,3 +128,66 @@ def test_cancel_and_a_failing_source_end_the_program_that_is_fed():
     with pytest.raises(RuntimeError, match='source failed'):
         proc.feed([PY, '-c', wait], broken(), cancel=token)
     assert token.seen[0].poll() is not None
+
+
+class Source:
+    """Pieces without an end, that say whether they were closed. ``between``: what happens before each further one."""
+
+    def __init__(self, between=lambda: None):
+        self.closed, self.given, self.between = False, 0, between
+
+    def pieces(self):
+        try:
+            while True:
+                yield b'x' * 65536
+                self.given += 1
+                self.between()
+        finally:
+            self.closed = True
+
+
+def test_the_source_is_closed_before_an_error_goes_on():
+    """What makes the pieces has programs and threads of its own (a DJ set: the songs' decoders). They may not wait for somebody to forget the error:
+    it is kept here, and it holds on to everything that was going on."""
+    source = Source()
+    with pytest.raises(ProcessFailed) as kept:
+        proc.feed([PY, '-c', 'import sys; sys.exit(1)'], source.pieces())
+    assert source.closed and kept.value is not None
+    token = RecordingToken()
+    source = Source(token.cancel)                                               # the program is gone: the next piece cannot be written
+    with pytest.raises(Cancelled) as kept:
+        proc.feed([PY, '-c', 'import sys\nwhile sys.stdin.buffer.read(65536): pass'], source.pieces(), cancel=token)
+    assert source.closed and kept.value is not None
+
+
+def test_cancel_frees_a_write_that_waits_for_the_program():
+    """A program that reads nothing: the pipe is full, and ``feed`` waits inside the write. It asks for no piece it cannot hand on."""
+    token, source = RecordingToken(), Source()
+    timer = threading.Timer(1.0, token.cancel)
+    timer.start()
+    with pytest.raises(Cancelled):
+        proc.feed([PY, '-c', 'import time; time.sleep(60)'], source.pieces(), cancel=token)
+    timer.join()
+    assert source.given <= 2 and source.closed and token.seen[0].poll() is not None and not token._processes
+
+
+def test_a_source_that_waits_ends_with_cancel():
+    """The program is stopped at once; the source looks at the token itself, as the sound of a DJ set does."""
+    token = RecordingToken()
+    stopped = []
+
+    def waiting():
+        yield b'x'
+        threading.Timer(0.2, token.cancel).start()
+        while True:
+            if token.cancelled:
+                stopped.append(token.seen[0].wait(10) is not None)
+            token.check()
+            time.sleep(0.01)
+    with pytest.raises(Cancelled):
+        proc.feed([PY, '-c', 'import sys; sys.stdin.buffer.read()'], waiting(), cancel=token)
+    assert stopped == [True] and not token._processes
+
+
+def test_a_source_that_cannot_be_closed_is_fine():
+    assert proc.feed([PY, '-c', 'import sys; sys.stdin.buffer.read()'], [b'x', b'y']) == 0

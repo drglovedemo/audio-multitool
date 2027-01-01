@@ -210,6 +210,9 @@ MIXFILE_MAKING = 'Making the mix…'
 MIXFILE_DONE = 'The mix is in “{folder}”.'
 MIXFILE_UNREADABLE = '“{name}” cannot be read. {reason}'
 MIXFILE_FAILED = 'The mix could not be made. {reason}'
+MIXFILE_CHECK = 'The mix was made, but something is wrong with the finished file, so nothing was saved. {reason} Try again, or choose another format.'
+MIXFILE_WRONG = {'unreadable': 'It cannot be read.', 'sound': 'It has no sound, or more than one track of it.', 'short': 'It is {found} long instead of {wanted}.',
+                 'chapters': 'The times of the songs are missing in it, or wrong.', 'songs': 'Only {found} of {wanted} songs are in it.'}
 SAVESET_KEYS = 'Key in the tags'
 SAVESET_KEYS_TIP = 'Most DJ programs read Am.'
 SAVESET_MP3 = Plural('Make an MP3 of {count} song that DJ players may not open', 'Make MP3s of {count} songs that DJ players may not open')

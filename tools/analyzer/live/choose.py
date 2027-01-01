@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import functools
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -51,7 +52,7 @@ SHORT_COST = {4: 0.0, 8: 1.6, 16: 0.5, 32: 0.0, 64: 0.8, 0: 0.0}
 AGAIN = 2.2                         # the same preset as before, and once more than that for each time in a row
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)          # (slots: thousands of them are remembered)
 class Try:
     kind: str
     beats: int
@@ -59,6 +60,8 @@ class Try:
     enter: int                      # the bar of the next one with which it begins
     points: float
     why: str = ''                   # the key of its reason (``texts.MIX_WHY``)
+    one: Any = field(default=None, repr=False, compare=False)           # the two songs as they were heard (``chain.Sketch``): the bars are theirs,
+    other: Any = field(default=None, repr=False, compare=False)         # and mean nothing in another recording
 
 
 class Side:
@@ -157,7 +160,8 @@ def tries(one, other, a, b, *, whole: bool = False, kinds=None, lengths: int = 0
             if on_beat and not whole:
                 total = np.where((x * BAR - beats)[:, None] < 0, np.inf, total)
             for e, n in _best_few(total):
-                found.append(Try(kind, beats, exits[e], int(y[n]), float(total[e, n]), _why(left, right, kind, beats, exits[e], int(y[n]), times, bend, change)))
+                why = _why(left, right, kind, beats, exits[e], int(y[n]), times, bend, change)
+                found.append(Try(kind, beats, exits[e], int(y[n]), float(total[e, n]), why, one, other))
     return sorted(found, key=lambda one: one.points)
 
 

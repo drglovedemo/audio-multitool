@@ -202,6 +202,9 @@ MIXFILE_MAKING = 'Creando la mezcla…'
 MIXFILE_DONE = 'La mezcla está en “{folder}”.'
 MIXFILE_UNREADABLE = 'No se puede leer “{name}”. {reason}'
 MIXFILE_FAILED = 'No se pudo crear la mezcla. {reason}'
+MIXFILE_CHECK = 'La mezcla se creó, pero algo está mal en el archivo terminado, así que no se guardó nada. {reason} Inténtalo de nuevo o elige otro formato.'
+MIXFILE_WRONG = {'unreadable': 'No se puede leer.', 'sound': 'No tiene sonido, o tiene más de una pista.', 'short': 'Dura {found} en lugar de {wanted}.',
+                 'chapters': 'Faltan en él los tiempos de las canciones, o están mal.', 'songs': 'Solo tiene {found} de {wanted} canciones.'}
 SAVESET_KEYS = 'Tonalidad en las etiquetas'
 SAVESET_KEYS_TIP = 'La mayoría de los programas de DJ leen Am.'
 SAVESET_MP3 = Plural('Hacer un MP3 de {count} canción que los reproductores de DJ quizá no abran', 'Hacer MP3 de {count} canciones que los reproductores de DJ quizá no abran')
