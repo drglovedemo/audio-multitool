@@ -2,6 +2,7 @@
 account (or a service) opened under the app's name."""
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import json
 import os
@@ -29,11 +30,8 @@ class Listener:
 
     def _serve(self):
         import _winapi
-        try:
+        with contextlib.suppress(OSError):      # it was quicker: connected already, or gone again
             _winapi.ConnectNamedPipe(self.pipe)
-        except OSError as error:
-            if error.winerror != 535:           # ERROR_PIPE_CONNECTED: it was quicker
-                raise
         try:
             self.got = _winapi.ReadFile(self.pipe, 4096)[0]
             self.level = self._level()
