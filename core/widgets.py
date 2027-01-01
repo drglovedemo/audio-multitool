@@ -399,7 +399,7 @@ def set_role(widget: QWidget, role: str | None):
 # output's standard folders opened even before it holds anything asks the guard for it (``guard.folder``).
 
 def _launch(args: list[str]):
-    subprocess.Popen(args)
+    subprocess.Popen(args, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
 def _file_manager(path: Path, select: bool):
@@ -1208,7 +1208,7 @@ class Turning:
         from . import motion
         self._open = bool(open_)
         target = 90.0 if self._open else 0.0
-        if not self.isVisible():
+        if not self.isVisible():  # pyright: ignore[reportAttributeAccessIssue] (the button class behind this one has it)
             motion.stop(self, 'chevron')
             self._turn(target)
             return
@@ -1216,7 +1216,7 @@ class Turning:
 
     def _turn(self, angle: float):
         self._angle = angle
-        self._draw()
+        self._draw()  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class MenuArrow(Turning, QToolButton):
@@ -1226,7 +1226,7 @@ class MenuArrow(Turning, QToolButton):
     SIZE = 16                       # px, the arrow's square
 
     def __init__(self, colour, parent: QWidget | None = None):
-        super().__init__(parent)
+        super().__init__(parent)  # pyright: ignore[reportCallIssue]
         self._colour = colour
         self.setProperty('navmenu', True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1256,7 +1256,7 @@ class FoldButton(Turning, QPushButton):
     SIZE = 14                       # px, the chevron's square
 
     def __init__(self, text: str, slot=None, tip: str = ''):
-        super().__init__(text)
+        super().__init__(text)  # pyright: ignore[reportCallIssue]
         self.setProperty('role', 'ghost')
         self.setAccessibleName(text)
         if slot:

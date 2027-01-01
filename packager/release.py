@@ -34,7 +34,7 @@ TOP = 'Audio Multitool'
 
 def run(*args, retries: int = 1) -> str:
     for attempt in range(retries):
-        done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+        done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding='utf-8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if done.returncode == 0:
             return done.stdout.strip()
         if attempt + 1 < retries:

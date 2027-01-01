@@ -12,7 +12,7 @@ background job.
    (``AUDIO_MULTITOOL_CHECK``, temporary settings, off-screen). It must report the expected version and that every
    part loaded.
 4. ``ready.json`` notes what was made ready and a fingerprint of every file, so a later start can go straight to
-   Restart now (``find_ready``, v.8.10.0).
+   Restart now (``find_ready``, v.8.10.0). ``update-ready.json`` beside the settings says which folder that is.
 Anything that fails, and Cancel, deletes the temporary folder: nothing is changed. Replacing the running copy happens
 only after Audio Multitool closes (``app.update.swap``).
 """
@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
-from core import system
+from core import settings, system
 from core.errors import MultitoolError
 
 from . import releases, texts
@@ -41,6 +41,7 @@ from .where import NAME, Copy, program_in, this_copy  # noqa: F401  (this_copy: 
 WORK_PREFIX = '.Audio Multitool-update-'       # the temporary folder next to the app (hidden on a Mac)
 PROBE = '.update-probe-'                        # an empty file, made and deleted to see whether the app's folder can be written
 READY_FILE = 'ready.json'                      # in that folder once all checks passed: a later start may use it
+OURS_FILE = 'update-ready.json'                # next to settings.json: which folder that is (another account may be able to put one beside the app)
 MOVING = 'moving'                              # in that folder when it is one of a move to Programs (app/moving/work.py), which clears its own away
 LEFTOVER_AFTER_S = 600                         # a temporary folder this old, with no update running, is a leftover
 MAX_UNPACKED = 1500 * 1024 * 1024              # the Windows app unpacks to ~250 MB
@@ -391,6 +392,11 @@ def fingerprint(folder: Path, cancel=None) -> str:
     return whole.hexdigest()
 
 
+def _ours(work: Path, files: str) -> dict:
+    """What ``OURS_FILE`` says of a folder. Its number on the drive goes with it: another folder under the same name has another one."""
+    return {'work': str(work), 'number': work.stat().st_ino, 'files': files}
+
+
 def remember(ready: Prepared, cancel=None, log=lambda text: None) -> None:
     """Note in the temporary folder that ``ready`` passed every check. Without the note the update still works now;
     only a later start would have to download it again."""
@@ -398,6 +404,9 @@ def remember(ready: Prepared, cancel=None, log=lambda text: None) -> None:
         note = {'release': dataclasses.asdict(ready.release), 'install': str(ready.copy.folder),
                 'files': fingerprint(ready.new, cancel)}
         (ready.work / READY_FILE).write_bytes(json.dumps(note).encode())
+        ours = settings.config_path().with_name(OURS_FILE)
+        ours.parent.mkdir(parents=True, exist_ok=True)
+        ours.write_bytes(json.dumps(_ours(ready.work, note['files'])).encode())
     except OSError as error:
         log(texts.LOG_NOT_REMEMBERED.format(reason=error))
 
@@ -405,12 +414,14 @@ def remember(ready: Prepared, cancel=None, log=lambda text: None) -> None:
 def find_ready(release: releases.Release, copy: Copy, busy=lambda: False, log=lambda text: None) -> Prepared | None:
     """``release`` as an earlier session made it ready next to ``copy`` (Later was chosen, or the app was closed), or
     None. Strict, because the start-up test is not run again: made for this very app folder and download (version and
-    checksum), never touched by a finishing step that got as far as moving folders, and not one file changed since."""
+    checksum), never touched by a finishing step that got as far as moving folders, not one file changed since, and the very
+    folder this account's app made (``OURS_FILE``)."""
     if busy():
         return None
     try:
         folders = sorted(p for p in copy.folder.parent.iterdir() if p.name.startswith(WORK_PREFIX))
-    except OSError:
+        ours = json.loads(settings.config_path().with_name(OURS_FILE).read_bytes())
+    except (OSError, ValueError):
         return None
     for work in folders:
         try:
@@ -420,6 +431,8 @@ def find_ready(release: releases.Release, copy: Copy, busy=lambda: False, log=la
             made = note['release']
             if (note['install'] != str(copy.folder) or not release.sha256 or made['version'] != release.version
                     or made['sha256'] != release.sha256):
+                continue
+            if ours != _ours(work, note['files']):
                 continue
             new = work / 'new' / (f'{NAME}.app' if copy.folder.suffix == '.app' else NAME)
             if program_in(new).is_file() and fingerprint(new) == note['files']:

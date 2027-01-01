@@ -177,3 +177,7 @@
   first look at it crashes the app.
 - **An opening list looked restless on Windows (v.8.35.1, v.8.35.2):** the offscreen platform never shows Windows' own effects (`Qt.UIEffect`), so a trace there missed
   the cause. Record such things with `perf/hidden_desktop.py`: the real Windows drawing on a desktop nobody sees.
+- **Console windows on the screen while tests ran (1 January 2027):** the tests of the update and of the move started a stand-in for the app with the project's `python.exe`, a
+  console program, the way the app is started: `DETACHED_PROCESS`, or `Start-Process` in a PowerShell script. Each start opened a window. An invisible desktop
+  (`perf/hidden_desktop.py`) does not help: Windows hands new consoles to Windows Terminal, which opens on the real one. So: `CREATE_NO_WINDOW` for every start,
+  never `DETACHED_PROCESS`, and `pythonw.exe` for what stands in for the app. `tests/test_windowless.py` checks every Python file for it.
