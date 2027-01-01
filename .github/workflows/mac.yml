@@ -46,7 +46,7 @@ jobs:
       # (its jobs start without TMPDIR, which every program on a real Mac has: the app finds its running copy there)
       - name: Run all tests
         if: inputs.what == 'all' || inputs.what == 'tests'
-        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" bash -c 'for n in 1 2 3 4 5 6 7; do echo "ROUND $n"; python packager/run_tests.py --parts 3 || exit 1; done'
+        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" bash hunt.sh
 
       - name: Download and install each program
         if: inputs.what == 'downloads'
