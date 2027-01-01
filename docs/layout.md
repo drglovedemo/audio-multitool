@@ -1,38 +1,45 @@
 # Folder layout (every file)
 
-Moved out of ARCHITECTURE.md section 3 on 12 December 2026 to keep that file short.
+Moved out of ARCHITECTURE.md section 3 on 12 December 2026 to keep that file short. A new file gets its line here in the same commit.
 
 ```
 audio-multitool/
 ├── run.pyw, requirements.txt, pytest.ini, conftest.py (shared test fixtures: isolated settings, generated audio)
+├── ruff.toml, pyrightconfig.json   The rules of packager/quality.py, each with its reason
 ├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
-│                            run_tests.py (all tests, in parts), windows_build.py, mac_build.py (the MacBook, a backup), release.py,
+│                            run_tests.py (all tests, in parts), quality.py (mistakes, missing names, private data, security holes of
+│                            packages; its programs: requirements-quality.txt), windows_build.py, mac_build.py (the MacBook, a backup), release.py,
 │                            mac_icon.py (the Mac icon's design; results in assets/mac-icon), icon_picture.swift,
 │                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
 ├── README.md                The front page: what it does, pictures (docs/screenshots), install; docs/guide.md = every tool in
 │                            detail, docs/from-source.md = setup for the source version, tests
+├── CONTRIBUTING.md, SECURITY.md   How to report something or change the code; how to report a security hole, what the app protects
 ├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
-├── ARCHITECTURE.md          This file
+├── ARCHITECTURE.md          How the app is organized, in short
+├── DESIGN.md                The look: why it is as it is, and the rules for anything that is seen
 ├── AGENTS.md / CLAUDE.md    Short rules for contributors and coding tools (CLAUDE.md just imports AGENTS.md)
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── design/                  Development tools for the look, not part of the app (and not imported by it):
 │                            style-tile.html (the approved Hi-fi silver style tile), shots_qt.py (hidden screenshots of
 │                            every page: `python design/shots_qt.py [--only ...]`, saved in design/shots, ignored by git), preview.py (the pictures in README.md),
 │                            scenes.py (the scene list + controls gallery; scenes_app.py, scenes_lists.py,
-│                            scenes_player.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
+│                            scenes_player.py, scenes_tour.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
 │                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts),
+│                            doto_dots.py (plain dots for the display font), make_textures.py (the skins' textures), contact_sheet.py (many
+│                            pictures on one), dark_tile_shots.py + dark_tile_sheet.py (the draft of the dark look, dark-tile/style-tile-dark.png),
 │                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process), clipboard.py (a clipboard of
 │                            its own for the pictures: never the computer's)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests):
-│                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
+│                            bench.py, memory.py, results-darwin.json, results-windows.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process); Windows, on an invisible desktop:
 │                            hidden_desktop.py, cold_start.py and warm_open.py (a start with a song, app closed / open),
 │                            in_use.py (skins, pages, lists)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
-├── .github/workflows/      mac.yml: all Mac tests and the Mac app on GetMac, only on request (docs/packaging.md 5.1)
+├── .github/                 workflows/mac.yml: all Mac tests and the Mac app on GetMac, only on request (docs/packaging.md 5.1);
+│                            workflows/mac-icon.yml: the Mac's icon; ISSUE_TEMPLATE/ (the forms for a problem and an idea), pull_request_template.md
 ├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
 │
 ├── app/                     The window
@@ -59,6 +66,7 @@ audio-multitool/
 │   ├── layoutcards.py       The pictures of the layouts (also of the Player's and Download's own), the cards (setup too)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
+│   ├── focus.py             Brings the window forward when a song is opened from Explorer or Finder (v.8.7.1)
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
 │   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
 │   ├── tray.py              Tray icon (Show / Mini player / Quit) while "close to tray" is on or after a hidden start
@@ -67,10 +75,12 @@ audio-multitool/
 │   │                        start_new_copy (Restart now after a new language)
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
+│   ├── startmenu.py         The app in the Start menu, and so in Windows' search (v.8.18.0)
 │   ├── rightclick.py, rightclick_row.py   Explorer's right-click menu: a line per page (v.8.42.0), and its row in Settings → Windows
 │   ├── moving/              The app moves itself to Programs / Applications (v.8.42.0): place, files, note, work, arrive, entries (no Qt), mover, panel
 │   ├── trial.py             Testing only: a folder that stands in for Programs, the registry and the Recycle Bin
-│   ├── openwith/            Which audio types open with the app, asking Windows or macOS, the window beside Windows' page (v.8.42.0)
+│   ├── openwith/            Which audio types open with the app (v.8.42.0): standard.py (in words), windows.py and mac.py (asking the
+│   │                        system), beside.py (the small window beside Windows' page)
 │   ├── headingmenu.py       The menu behind the page's heading: the DJ set's name (v.8.43.0)
 │   ├── underpages.py        Smaller pages under a page in the sidebar (DJ sets), and the arrow that unfolds them (v.8.42.0)
 │   ├── tour/                Guided tours (v.8.41.0): tours.py (which there are, start, end, putting the window back), guide.py (from step to
@@ -79,6 +89,7 @@ audio-multitool/
 │   │                        texts_es_mx.py),
 │   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
 │   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window),
+│   │                        layoutstep.py (where the buttons stand), options.py (a few switches),
 │   │                        firstlanguage.py (the first start's question, before the main window is built)
 │   └── update/              Self-update of the packaged app (V7.45): texts.py (every text; + texts_es_mx.py), releases.py (GitHub's
 │                            release list, versions, once a day; no Qt), where.py (where this copy of the app is: what an
@@ -93,8 +104,10 @@ audio-multitool/
 │   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
 │   ├── texts.py             core's user-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
 │   │                        notes after adding files (bus), media and encode messages (+ texts_es_mx.py)
+│   ├── objc.py              The few calls into macOS that Qt does not offer (Mac only)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
+│   ├── smallfile.py         The app's own small files (settings, lists, what it remembers): written whole or not at all (no Qt)
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
 │   ├── winjob.py            Windows job objects: started programs end at once, and with the app (used by proc only)
@@ -120,6 +133,10 @@ audio-multitool/
 │   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
+│   ├── skins/               The eight skins: base.py (what a skin is) and mono.py, silver.py, tagger.py, playlist.py, jukebox.py, pocket.py,
+│   │                        twoink.py, tracker.py (docs/look-and-feel.md)
+│   ├── skinpicker.py, picturecard.py  The cards to choose a skin from (Settings and setup); a card with a picture, also for the layouts
+│   ├── stepper.py           The app's one number box: −, the number, +
 │   ├── fonts.py             Loads the app's own fonts from assets/fonts (before the style sheet)
 │   ├── icons.py, lucide.py  Every icon: Lucide SVGs (lucide.py, generated) drawn in one colour (icons.py)
 │   ├── visuals.py           The visualizer's looks: what was chosen, its colours, the drawing (v.8.37.0)
@@ -147,7 +164,7 @@ audio-multitool/
 │   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window), run.py (the
 │   │                        links that download now, a list that can grow), unfinished.py (links kept for the next start),
 │   │                        large.py (counts the songs of a playlist or channel before it starts),
-│   │                        rows.py and columns.py (the list's rows and widths), notice.py (a quiet offer above the list),
+│   │                        rows.py and columns.py (the list's rows and widths), progress.py (its bars, painted), notice.py (a quiet offer above the list),
 │   │                        publish.py (songs into the output folder, never over a file), tidy.py (Tidy names and covers),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
@@ -156,7 +173,7 @@ audio-multitool/
 │   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + energyline.py + songpanel.py + swappanel.py + emptyset.py + savewindow.py (the DJ sets page: chain of songs, energy, panel for a song, songs that fit better, the page without a set, Save window), setstore.py (remembered sets), setsave.py (a set as a folder), transition.py (one change to listen to), live/ (the set's own player: heard.py what a song is like, plan.py how one goes into the next, recipes.py the presets as curves, stretch.py speed without pitch, tone.py + knobs.py EQ and filter, mixer.py one stream of it all, deck.py plays it, panel.py + knob.py + wave.py + column.py + mixkey.py the player as it is seen, mixcard.py + mixplace.py + mixtiles.py + mixpicture.py + mixlength.py the card for one transition), shapebox.py (the box with the orders), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + tour.py, tour_example.py (the tour of DJ sets and its made-up songs), dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), setorder.py + setlist.py (a DJ set's order; the set and its Undo; no Qt), setview.py + setrows.py + energyline.py + songpanel.py + swappanel.py + emptyset.py + savewindow.py (the DJ sets page: chain of songs, energy, panel for a song, songs that fit better, the page without a set, Save window), setstore.py (remembered sets), setsave.py (a set as a folder), mixfile.py (a set as one file), transition.py (one change to listen to), live/ (the set's own player: heard.py what a song is like, form.py how it is built, voice.py where somebody sings or raps, choose.py the best place and preset for two songs, chain.py that for a whole set, and what is remembered of songs, plan.py how one goes into the next, recipes.py the presets as curves, stretch.py speed without pitch, tone.py + knobs.py EQ and filter, mixer.py one stream of it all, deck.py plays it, panel.py + knob.py + wave.py + column.py + mixkey.py the player as it is seen, mixcard.py + mixplace.py + mixtiles.py + mixpicture.py + mixlength.py the card for one transition), shapebox.py (the box with the orders), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), eq_presets.py (the equalizer's names and own presets; no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
 │                            covers.py (the list's small covers), coversize.py (the page's cover: its place and size),
@@ -186,10 +203,13 @@ audio-multitool/
                              test_layout.py's 960×600 page checks run in English and Spanish);
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
                              Library, Convert, BPM & Key);
-                             test_small_fixes.py (Mac menu-name failure is logged, workflows read-only),
+                             test_small_fixes.py (Mac menu-name failure is logged, workflows may only read),
                              test_speed_round.py (v.8.6.1 speed-ups keep the old behaviour: key guard, FlowRow, settings),
                              test_packaging.py also checks the library licence texts; Player look: tools/player/tests/test_look.py;
                              Download paste notes: tools/downloader/tests/test_paste_errors.py;
+                             no window (test_windowless.py; windowless.py is the Python for stand-ins), the checks of the code
+                             (test_quality.py), small files (test_smallfile.py), odd files and older settings (test_odd_media.py,
+                             test_odd_names_kept.py, test_older_settings.py), files handed over (test_handover_pipe.py);
                              v.8.10.0: test_program_repair.py (Reinstall and Update of the app's own programs, yt-dlp's
                              age), test_bottom_bar.py (cut-off messages), test_placement.py (where the window opens),
                              test_keys_window.py (F1's list; every shortcut has words)

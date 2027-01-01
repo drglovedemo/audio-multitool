@@ -5,8 +5,8 @@ versions are kept. User-facing download and start steps are in README.md ("Insta
 
 ## 1. One Python version, exact package versions
 
-- **`.python-version`** holds the one Python version (major.minor) for Windows, the Mac and GitHub: **3.15**. GitHub's
-  workflows read it (`python-version-file`); the setup steps in `docs/from-source.md` name it.
+- **`.python-version`** holds the one Python version (major.minor) for Windows and the Mac: **3.15**. The Mac's workflow
+  reads it (`python-version-file`); the setup steps in `docs/from-source.md` name it.
   Chosen on 10 December 2026: on a Windows PC the source version opened its window in ~0.7 s on 3.15 and ~0.95 s on
   3.14 (fresh environments in the same folder, `packager/check.py --times 5`); packaged builds were alike (0.64 vs 0.69 s).
   Every package has ready-made 3.15 downloads (wheels) for Windows and Mac (checked on PyPI).
@@ -14,11 +14,14 @@ versions are kept. User-facing download and start steps are in README.md ("Insta
 - **`requirements-lock.txt`** pins every package, including the ones those bring along, at the versions tested together.
   Installs use it: `python -m pip install -r requirements-lock.txt`. It is pip's own format (no extra tool); the one
   Windows-only package (`colorama`, used by pytest) has a `sys_platform` marker, so the same file works on the Mac.
-  No hashes (`--require-hashes`): they would need a separate tool to keep up for both systems.
+  **No hashes, on purpose** (`--require-hashes`): a file on PyPI can never be replaced by another one under the same name, so an exact version
+  already is an exact file; and with hashes an install would fail on every system whose files are not in the list.
 - **`packager/requirements-build.txt`** = the lock + PyInstaller and its helpers (pinned; `pefile`/`pywin32-ctypes` on
   Windows, `macholib` on the Mac).
 - `tests/test_packaging.py` checks that every package in requirements.txt is locked at a version that fits, that every
-  line is an exact pin, and that both workflows and `docs/from-source.md` use the pin and the lock.
+  line is an exact pin, and that the Mac's workflow and `docs/from-source.md` use the pin and the lock.
+- **`packager/requirements-quality.txt`** pins the programs of `packager/quality.py` (ruff, pyright, pip-audit). They live in `build/quality-env`, never in
+  the app or its `.venv`.
 
 **Updating the locked versions** (for example a new PySide6):
 1. Make a fresh environment with the pinned Python: Windows `py -3.15 -m venv %TEMP%\lock-venv`, Mac
@@ -26,8 +29,23 @@ versions are kept. User-facing download and start steps are in README.md ("Insta
 2. Install the wanted versions from requirements.txt (raise its minimums if needed) plus
    `pyinstaller pyinstaller-hooks-contrib`, then `python -m pip freeze`.
 3. Copy the versions into `requirements-lock.txt` and `packager/requirements-build.txt` (keep the markers on the
-   system-only packages), run the tests locally, push, and wait for GitHub's builds on both systems (its tests are read after the
-   release, section 5.1).
+   system-only packages). Then all tests and a build on both systems: Windows on the PC (`packager/run_tests.py`,
+   `packager/windows_build.py --anyway`), the Mac on GetMac (`gh workflow run Mac --ref <branch>`).
+
+**Keeping them safe and fresh**
+
+| When | What |
+|---|---|
+| Before each release, and about once a month | `python packager/quality.py --online`: does a locked package have a known security hole? |
+| Every three months, or at once for a security fix | Raise **one group at a time**, so that it is clear what broke: PySide6 with shiboken6; numpy with scipy; mutagen; PyInstaller; the test and checking programs. Steps as above |
+| ffmpeg, yt-dlp, Deno | They are not in the app. Everybody updates them in the app: Settings → Advanced → **Update**. yt-dlp needs it most often |
+
+`quality.py --online` knows Python packages only. It does not see the Qt inside PySide6, Python itself, ffmpeg, yt-dlp or Deno: read their own news now and then.
+
+**When a security hole is reported** (by that check, or by a person: [SECURITY.md](../SECURITY.md)):
+1. **Is it in the app at all,** or only in a program for building and testing? `requirements-lock.txt` names both; what goes into the app is the part "App".
+2. **Can something from outside reach it:** a song, a picture, a link, a playlist, a download?
+3. Yes to both: fix it at once and release. Otherwise: with the next release. Either way write one line in `CHANGELOG.md` when users are affected.
 
 ## 2. Choosing the packaging tool
 
@@ -41,8 +59,7 @@ versions are kept. User-facing download and start steps are in README.md ("Insta
 behind if it crashes). **Measured start (window up, off-screen, a Windows PC):** packaged 0.64 s (3.15) / 0.69 s (3.14)
 vs source 0.84 s with a normal `.venv`. The packaged copy does not import anything earlier than the source version:
 the same lazy imports (numpy, scipy only when used) stay lazy inside the build.
-Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB); downloads: Windows 107 MB, Mac 70 MB.
-GitHub (first build): window up in 0.88 s (Windows) and 0.97 s (macOS), off-screen.
+Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB); downloads (v.9.1.2): Windows 111 MB, Mac 77 MB.
 
 ## 3. External programs: not bundled, installed on first start (V7.3)
 
@@ -64,9 +81,8 @@ and friends, the same as for the source version's `.app`.
 
 **Decided (10 December 2026):** the setup window opens at start-up *whenever* a needed program (ffmpeg +
 ffprobe, yt-dlp, deno) is missing, not only the first time; nothing missing = no window. Settings → Advanced has an
-Install button per missing program and Run setup again. Programs are installed per user into `programs` next to
-settings.json (no admin rights, no winget/Homebrew), not into the app's zip. English only; every text is in
-`app/setup/texts.py` so a Spanish (Mexico) translation can be added later.
+Install button per missing program, Settings → General has Run setup again. Programs are installed per user into `programs` next to
+settings.json (no admin rights, no winget/Homebrew), not into the app's zip. Every text is in `app/setup/texts.py`, its Spanish beside it.
 
 **How it works:** `MainWindow.offer_setup` runs 250 ms after the window is shown (never for a hidden tray start or the
 packaged check) and opens `SetupWindow` if `core.programs.missing()` lists anything. Installs are background jobs
@@ -94,7 +110,7 @@ app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp 
 | deno | GitHub release `deno-x86_64-pc-windows-msvc.zip` (~44 MB) | `deno-aarch64-apple-darwin.zip` (~40 MB) | `<file>.sha256sum` (Windows: PowerShell "Hash :" format) |
 | ffmpeg + ffprobe | Gyan's GitHub releases (`GyanD/codexffmpeg`, the copy winget uses) `ffmpeg-<version>-essentials_build.zip` (~119 MB; V7.35: first, much faster); if GitHub cannot be reached: the same file from gyan.dev (`ffmpeg-release-essentials.zip`, linked from ffmpeg.org) | ffmpeg.martin-riedl.de release `ffmpeg.zip` + `ffprobe.zip` (~29 MB each) | `<file>.sha256`; GitHub copy: the SHA-256 GitHub lists for the release file (same value); Mac also the code signature, team `KU3N25YGLU` |
 
-**gyan.dev turns GitHub's machines away** (every request answered "503 Service Unavailable", seen twice on 11
+**gyan.dev turned GitHub's machines away** (every request answered "503 Service Unavailable", seen twice on 11
 December 2026; plain Apache, no Cloudflare), while a home connection gets through. Someone on a VPN or a
 work network might be turned away too, and it was slow when tried. So since V7.35 the installer takes the
 build from Gyan's GitHub releases first (11 December 2026), and gyan.dev only when GitHub cannot be
@@ -144,7 +160,12 @@ runs real installs (and one through the mirror). On a Mac: `gh workflow run Mac 
 
 **Decided (11 December 2026):** an **Update** button in Settings → General → Updates, plus a quiet check at most
 once a day a few seconds after start-up that shows a small note in the bottom bar. Only the packaged app updates
-itself; the source version says it is updated with git. English only; every text is in `app/update/texts.py`.
+itself; the source version says it is updated with git. Every text is in `app/update/texts.py`, its Spanish beside it.
+
+**What the check proves, and what not:** the download comes over https from this project's releases, and its SHA-256 must be the one GitHub lists for it. That
+proves a whole and unchanged download. It does **not** prove who made the file: the sum comes from the same GitHub account as the file, so somebody who
+gets into that account could publish both. The releases are not signed with a key of their own. What stands against that is how well the account is
+guarded (two-step sign-in), and GitHub's setting for releases that cannot be changed afterwards.
 
 **Shaky connections (V7.7, after a first real update timed out):** `prepare.GitHub` tries the release list
 and the download twice more (after `RETRY_WAITS_S` 2 and 5 s; Cancel works while it waits) when the connection fails,
@@ -190,14 +211,16 @@ Failure or Cancel deletes the temporary folder. Success asks **Restart to finish
 **Closed without Restart now (v.8.10.0):** only **Restart now** installs an update; closing the app does not. The
 prepared folder holds `ready.json` (the release, the app folder it is for, one fingerprint over every file). A few seconds after the
 next start `prepare.find_ready` looks for it on a thread: same version and checksum as the release found, same app
-folder, no `old`/`failed`/`started` in it (a finishing step got far), not one file changed. Then **Restart now** shows at
+folder, no `old`/`failed`/`started` in it (a finishing step got far), not one file changed, and the very folder this account's app
+made: `update-ready.json` beside settings.json says which one that is, with the folder's number on the drive. (Where another account may make folders
+beside the app, it could otherwise put a ready-looking copy there.) Then **Restart now** shows at
 once, without a question and without a second start-up test; otherwise the folder is swept and Update downloads again.
 A newer or withdrawn release found by the daily check puts the prepared one aside. Installing silently at an ordinary
 close was left out on purpose: nobody would be there to see a version that does not start.
 
 **Restart now** (`MainWindow.restart_for_update`, `swap.py`): writes `update-running.json` next to settings.json and
-starts the helper detached (Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File finish-update.ps1`, no
-window, out of the app's job; Mac: `/bin/sh finish-update.sh` in its own session), then closes like Quit (the usual
+starts the helper on its own (Windows: `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File finish-update.ps1`, with
+`CREATE_NO_WINDOW`, out of the app's job; any letters in the folder's name are fine, also ’ and [ ]; Mac: `/bin/sh finish-update.sh` in its own session), then closes like Quit (the usual
 questions about running jobs come; if the window stays open, the helper is stopped again) and quits. The helper:
 waits for the old process (60 s) → renames the app folder/`.app` into the temporary folder (`old`; retries 30 s: a
 virus scanner may hold a file) → moves the new copy into its place → starts it (Windows: the same `.exe` path; Mac: the
@@ -264,8 +287,8 @@ program (`sys.frozen`, set by PyInstaller).
   another copy" (state `moved`), and turning it on again there switches back.
 - **Settings, history, logs, output folder**: the same places as the source version (ARCHITECTURE.md section 10);
   nothing is stored next to the program, so replacing the folder with a newer build keeps everything.
-- **Run tests** is off (Settings → Advanced says why): a build has no Python and no test files. Each build is instead
-  started by GitHub with its start-up check.
+- **Run tests** is off (Settings → Advanced says why): a build has no Python and no test files. Instead, each build is
+  started once with its start-up check by whatever built it (`packager/check.py`).
 - Single running copy and file hand-over (`app/handover.py`, `app/single.py`) work the same: a one-folder build is one
   process, like `pythonw.exe`. On Windows the hand-over comes earlier (section 4.1). Mac: `argv_emulation=False`, so Finder's open-file events reach Qt as before.
 - The Mac bundle id is `local.audio-multitool.packaged` (the source `.app` uses `local.audio-multitool`), so macOS
@@ -307,7 +330,10 @@ program starting at all; the hand-over itself takes about 6.
 | `app/startcheck.py` | Inside the app: writes that report once the window is up and quits (only when the variable is set) |
 | `packager/release.py` | Publishes the GitHub release of the version on `main` (section 5.1) |
 | `.github/workflows/mac.yml` | All Mac tests and the Mac app, on GetMac, only on request; keeps the download 30 days |
-| `packager/windows_build.py` | The Windows app, on the owner's PC |
+| `packager/windows_build.py` | The Windows app, on the maintainer's PC |
+| `packager/mac_build.py` | The Mac app on a Mac of one's own, when GetMac is down |
+| `packager/run_tests.py` | All tests, in parts beside each other |
+| `packager/quality.py` | Looks for mistakes, missing names, private data and secrets in the code; `--online`: known security holes of the packages; `--look <folder or zip>`: private data and secrets in something that goes out |
 
 ### 5.1 Releases
 
@@ -316,9 +342,13 @@ one. Between releases they share **one upcoming version** and one CHANGELOG entr
 these releases, so the names and the zip layout below must not change.
 
 Since 30 December 2026 nothing runs on GitHub's own machines (its Macs kept a build waiting for 20 minutes): Windows is tested and built on
-the owner's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `getmac`; free plan 100 minutes a month, a full run takes about 5).
+the maintainer's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `getmac`; its minutes are limited, so a run is started by hand).
 
-1. **Windows tests:** commit on a branch; `python packager/run_tests.py` on the PC (about 3 minutes, all tests in parts).
+<!-- TODO lead: release proof. Say here how a release proves that the Windows tests passed on exactly these files, and what the start-up check of a
+     finished app tries (from the release workstream). -->
+
+0. **Before all that:** `python packager/quality.py --online` (section 1), and what only a person can try: [release-checks.md](release-checks.md).
+1. **Windows tests:** commit on a branch; `python packager/run_tests.py` on the PC (a few minutes, all tests in parts).
 2. **Merge** with `--no-ff` once they pass, push `main`.
 3. **The Mac:** `gh workflow run Mac --ref main` runs all Mac tests and, if they pass, builds the app. (A run of the branch counts too, when its
    files are the same as `main`'s.) Find it with `gh run list -w Mac -L 1`.
@@ -330,7 +360,7 @@ the owner's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `getmac`;
    already on that commit is fine; on another commit the script stops), publishes a normal release and checks that the self-update finds the
    new version on both systems.
 
-**Without tests** (only when the owner asks for it, for a tiny fix): `gh workflow run Mac --ref main -f what=build`, then
+**Without tests** (only when the maintainer asks for it, for a tiny fix): `gh workflow run Mac --ref main -f what=build`, then
 `python packager/release.py <mac-run-id> --untested`. The next release's tests cover it.
 
 **On the owner's MacBook (the backup, when GetMac is down):** when `main` holds the release, on the Mac in the project folder: `git switch main &&
@@ -339,7 +369,7 @@ git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not 
 sees. Then on the PC `python packager/release.py --macbook`: the same checks; it removes the draft. Never register the MacBook as a GitHub
 runner: the project is public.
 
-**Pull requests:** no code of others runs anywhere by itself. Read it first; then test it like a branch of one's own.
+**Pull requests:** no code of others runs anywhere by itself. Read it first; then test it like a branch of one's own ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ### 5.2 The pictures in README.md
 
@@ -370,16 +400,21 @@ Gatekeeper blocks the first start of a downloaded copy.
 - Start the app from Applications, not from Downloads: macOS runs apps from a quarantined download folder from a
   hidden read-only copy ("App Translocation"), which works but makes the "Open with" registration point at that copy.
 
-**Windows:** the program is not signed either. Built on GitHub and downloaded with a browser, Windows SmartScreen may
+**Windows:** the program is not signed either. Downloaded with a browser, Windows SmartScreen may
 say "Windows protected your PC" on the first start: **More info → Run anyway**. Unblocking the downloaded zip first
 (right-click → Properties → Unblock) avoids it. Antivirus programs sometimes flag PyInstaller programs (false
-positives); none was seen with Windows Defender on a Windows PC (a local build), but a GitHub build was not tried.
+positives); none was seen with Windows Defender on a Windows PC.
+
+**Oldest systems:** see [platforms.md](platforms.md). The Mac app's `Info.plist` does not name the oldest macOS it needs (`LSMinimumSystemVersion`), so an older
+Mac gives no clear message.
 
 ## 7. Not checked automatically
 
-- A real double-click start of the downloaded builds on each computer (GitHub only starts them off-screen).
-- Mac: everything about the packaged `.app` on a real Mac (Gatekeeper, Dock icon, Finder "Open with", menu bar name,
-  sound output, Homebrew programs found from Finder). Only GitHub's macOS machine built and started it.
+The short list for a person, before a release: [release-checks.md](release-checks.md). In full:
+- A real double-click start of the downloaded builds on each computer (they are only started off-screen).
+- Mac: what a person sees of the packaged `.app` (Gatekeeper, Dock icon, Finder "Open with", menu bar name,
+  sound output, Homebrew programs found from Finder). The rented Mac builds it and starts it hidden.
+- Windows 10, Windows on Arm, macOS 14 and 15.
 - Start with Windows from the packaged program at a real sign-in; "Open with" a selection of songs in Explorer.
 - Antivirus and SmartScreen reactions to the Windows program.
 - Self-update on a real Mac (the tests run the helper script on a fake app folder; the whole update was tried on

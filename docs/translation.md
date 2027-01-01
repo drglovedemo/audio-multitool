@@ -49,12 +49,13 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 | Guided tours: the card and the steps about the window (`app/tour/texts.py`); each tool's steps are `TOUR_*` in its own texts, with the buttons' names filled in | `app/tour/texts.py` |
 | Setup window (language step, programs, installer messages and log lines) | `app/setup/texts.py` |
 | Settings page (every group, row, note, button, tooltip, screen-reader name; Run tests and its messages, `app/selftest.py`) | `app/texts.py` |
+| The app moving itself to its place, "Open with" and the small window beside Windows' page | `app/moving/texts.py`, `app/openwith/texts.py` |
+| The sound engine's messages (no sound output, an output that stopped) | `core/sound/texts.py` |
 | Updates (Settings → General → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
 | Sidebar page names (and each page's heading), the title bar's window buttons, Restart now | `app/texts.py` |
 | Download tool (page, Download as album and SoundCloud artwork windows, row statuses, summary line, yt-dlp problem explanations, sidebar tooltip) | `tools/downloader/texts.py` |
 | Library & Tags (page, columns, statuses, editor, cover box, Save, Export for Apple Music / Spotify window and preview, messages `logic.py` raises, sidebar tooltip) | `tools/library/texts.py` |
 | File problems (`core/errors.py`), "program not found / cannot start / failed" (`core/proc.py`), the shared widgets' few words (`core/widgets.py`: fold-out states, "Shortcut:", the file-not-found message), the Details window (`core/details.py`), the cover picker (`core/album_form.py`), "Reset columns" (`core/columns.py`), the notes after files are added or refused (`core/bus.py` `busy_note`, `intake_note`) | `core/texts.py` |
-
 | Convert (`tools/converter/texts.py`), BPM & Key (`tools/analyzer/texts.py`), Player (`tools/player/texts.py`, `mini_texts.py`) | each tool's own `texts.py` |
 | Media and encode messages (`core/media.py`, `core/encode.py`), job states and the Play / Add to queue note (`core/bus.py`) | `core/texts.py` |
 | Activity (job list, log tab), the bottom bar and pop-up message, the window's own messages, the close question, the tray menu | `app/texts.py` |

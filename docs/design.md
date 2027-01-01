@@ -3,15 +3,20 @@
 > Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
 > the map of which file holds which section is at the end of ARCHITECTURE.md.
 
+**Which of this is still so:** the look is "Hi-fi silver" since v.8.5.0 (`DESIGN.md`), and there are eight skins since v.8.9.0. The colours and
+measured contrasts below belong to the looks before it ("Studio amber", and a teal one before that): they are kept for their reasons. Today's
+colours are `LIGHT` and `DARK` in `core/theme.py` and one file per skin in `core/skins`; `tests/test_skins.py` and `tests/test_access.py`
+measure their contrast. The rules on controls, rows, pages and motion still hold.
+
 ## 11. Look and feel (theme)
 
-- **One palette** in `core/theme.py`: `palette_from(text, background, primary, secondary,
-  accent)` mixes every other shade (surface, raised, hover, border, line, faint, selection,
+- **One palette** in `core/theme.py` (until v.8.4.2): `palette_from(text, background, primary, secondary,
+  accent)` mixed every other shade (surface, raised, hover, border, line, faint, selection,
   nav_active, changed…); `secondary` is the dim text, `accent` the main colour's hover shade.
-  **Current (v.8.1.0): "Studio amber"**, warm graphite `#131211`, text `#ece7df`, amber
+  **v.8.1.0 to v.8.4.2: "Studio amber"**, warm graphite `#131211`, text `#ece7df`, amber
   `#f2a93b` (hover `#f6bf6b`), dim text `#a39b90`; danger `#ef6b6b`, warning `#e6d36a`, ok
   `#8fcf7a`. Until v.8.0.0 it was teal `#5fd3bc` on `#0f1319` (the measurements further down
-  are from then). To restyle, change the five colours at `PALETTE = palette_from(...)`.
+  are from then).
 - **Studio amber, measured (v.8.1.0; `tests/test_controls.py` checks each):** text 15.2:1 on the page, 14.2 on the
   sidebar, 12.1 on a selected row, 12.4 on the open page's tint, 9.3 on a selected edited row; dim text 6.8 (6.4 on the
   sidebar, 6.6 on alternating rows); amber on the page 9.4, button text on amber 9.4; errors 6.2, "ok" green 10.1,

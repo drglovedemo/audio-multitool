@@ -1,5 +1,8 @@
 # Gotchas and lessons learned (section 16)
 
+> "GitHub's Mac" and "GitHub's Windows" below are machines that ran the tests until 30 December 2026. Today nothing runs there
+> ([packaging.md](packaging.md), 5.1).
+
 > Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
 > the map of which file holds which section is at the end of ARCHITECTURE.md.
 
@@ -43,7 +46,7 @@
   (start-up rule) and so the rest of the app works without it.
 - **Packaging** was declined at first, then done in V7.15 (`docs/packaging.md`): PyInstaller **one-folder** (one-file
   would unpack on every start and undo the start-up speed); Run tests can't work in a packaged build (no Python or test
-  files), so GitHub starts each build with a start-up check instead. Tools are found by name at run time, so PyInstaller
+  files), so each build is started once with a start-up check instead (`packager/check.py`). Tools are found by name at run time, so PyInstaller
   must be told about every module (`packager/recipe.app_modules`), or a tool silently goes missing from the build.
 - **A Qt signal handler must not hold the last reference to the object that owns the sender** (V7.2). `Incoming`'s
   lambdas on each hand-over connection captured `self`; when a test's `Incoming` was otherwise gone, `deleteLater` on a
@@ -70,7 +73,7 @@
   `core.proc`, never with `subprocess` directly.
 - **A silent end is a clue, not a mystery**: Python's faulthandler (always on in pytest) reports ordinary crashes, so silence means
   a Windows "fail fast" (`0xC0000409`, also Qt's fatal messages under pytest-qt). Ask Windows for a crash dump and read it
-  with `cdb` (`tests.yml` does both on GitHub). GitHub shows every such code as "exit code 1", Git Bash as 127.
+  with `cdb`. A GitHub workflow shows every such code as "exit code 1", Git Bash as 127.
 - **Announce a job before starting it** (v.8.10.0): `Installs.start` started the job and then emitted `changed`. A job that
   ended in between was never seen running, so Settings kept showing the old path (about 1 in 120 test runs).
 - **Python versions differ in start-up speed** (V7.15, a Windows PC, fresh environments in the same folder): the source

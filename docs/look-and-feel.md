@@ -7,7 +7,7 @@ motion) still apply.
 Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file short. Research and measurements: `design.md`.
 
 - **"Studio amber" (v.8.1.0):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
-  meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
+  meter's glow on studio hardware; all shades were mixed from five colours in
   `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
   only for the main button, playing state, switches that are on, progress; selected rows and
   the open page use quiet tints. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
@@ -28,7 +28,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   `assets/mac-icon/`; to change it, edit the numbers there, run it, push, run the workflow *Mac icon*, look at its pictures, commit both files.
   macOS makes glass, edge light and shadow itself: never draw them. The packaged app never calls `setWindowIcon` (`theme.window_icon`),
   which would put a flat picture into the Dock. What follows is the Windows icon and the logo inside the app on both.
-- **App icon (v.8.11.1):** a white waveform and a grey dot on a black rounded square (`theme.LOGO`; while the app runs, `Skin.logo`, `docs/skins.md`); three
+- **App icon (v.8.11.1):** a white waveform and a grey dot on a black rounded square (`theme.LOGO`; while the app runs, `Skin.logo`, `core/skins/base.py`); three
   thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
   `.ico` (`save_ico`) and `.icns` (`save_icns`); on a Mac it is drawn with `MAC_ICON_MARGIN` (10 % empty on every side,
   as macOS expects) in the Dock and the `.icns`. Reason: one simple metaphor (a waveform), flat
@@ -52,6 +52,26 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
   the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon).
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`.
+
+## Skins: how they work, and adding one
+
+- `core/skins/<key>.py` holds one `SKIN = Skin(...)`; `base.py` explains every field, `__init__.py` lists the keys (`NAMES`) in the order the pickers
+  show them. No Qt in these files. A skin that is missing or has a fault is logged and left out; "Hi-fi silver" (`DEFAULT`) is used instead.
+- `theme.apply(mode, skin=key)` refills the one `PALETTE`, loads the skin's fonts (only then), builds the style sheet and restyles the app, as a
+  switch between light and dark does. What is seen changes first, hidden pages a moment later (`core/latestyle.py`, v.9.1.1).
+- `theme.RADIUS`, `FONT_FAMILY`, `MONO`, `DISPLAY` and the like are looked up in the skin each time. Write `theme.RADIUS`;
+  `from core.theme import RADIUS` would freeze the first skin's value.
+- A skin's `sheet(palette, dark)` returns style-sheet rules put after the app's own. Roles that only some skins set apart (`base.FOLLOWS`) take the
+  colour of the role they came from: words in list rows use `theme.LIST_TEXT` / `LIST_DIM`, never `TEXT` / `DIM` (Playlist 98's lists are green).
+- `own_keys=True` (bevels, glass): keys change at once under the mouse, without the 100 ms colour steps.
+- The cards of the picker (`core/skinpicker.py`) paint a small app from the skin's own values, so they can never be out of date.
+- Names are our own; no logo, artwork, skin file or picture of another program is used. Textures are drawn by `design/make_textures.py`.
+
+**Adding one:** copy the nearest file in `core/skins`, change its values and add its key to `NAMES`; its name and note to `SKIN_NAMES` / `SKIN_NOTES`
+in `core/texts.py` and `core/texts_es_mx.py`; its fonts (`.ttf` and `OFL-<family>.txt`) to `assets/fonts/skins` and `THIRD-PARTY-NOTICES.md`.
+`tests/test_skins.py` checks colours, contrast, fonts, the switch and that every page fits. Look at it with
+`python design/shots_qt.py --skin <key> --mode light` and `--mode dark`, and make its pictures for [skins.md](skins.md)
+(`python design/preview.py --skins`). **Removing one:** delete its file and its key in `NAMES`.
 
 ## Main window frame (moved from ARCHITECTURE.md section 5)
 
