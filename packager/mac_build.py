@@ -1,13 +1,15 @@
 """Build the Mac app for a release on your own Mac and hand it to packager/release.py (docs/packaging.md, 5.1).
 
     git switch main && git pull
-    python packager/mac_build.py [--no-upload] [--no-tests]
+    python packager/mac_build.py [--no-upload] [--no-tests | --untested]
 
 It runs all tests, and only if they pass builds exactly what is on GitHub's ``main``, in an environment of its own
-(build/mac-env). It starts the app once with its
-start-up check, looks for names of this computer in it, and uploads it as a draft release ``mac-build-<version>`` that only
-the owner sees. ``python packager/release.py --macbook`` then takes it from there, checks it, publishes
-it and removes the draft. Nothing is published here. Needs ``gh`` signed in. Not part of the app.
+(build/mac-env). It starts the app once with its start-up check, looks for names of this computer in it, and uploads it as a
+draft release ``mac-build-<version>`` that only the owner sees. ``python packager/release.py --macbook`` then takes it from
+there, checks it, publishes it and removes the draft. Nothing is published here. Needs ``gh`` signed in. Not part of the app.
+
+``--no-tests``: they passed on this Mac with exactly these files already (packager/run_tests.py left a record of it).
+``--untested``: the owner asks to skip them; release.py then wants ``--untested`` too.
 """
 from __future__ import annotations
 
@@ -66,9 +68,9 @@ def names_in(folder: Path, names: list[str]) -> list[str]:
                   and any(name in data for data in [path.read_bytes()] for name in looked_for))
 
 
-def label(version: str, tree: str, archive: Path, python: str) -> dict:
-    """What release.py checks: which files the app was made from, and that the download arrived whole."""
-    return {'version': version, 'tree': tree, 'file': archive.name, 'python': python,
+def label(version: str, tree: str, archive: Path, python: str, tested: bool) -> dict:
+    """What release.py checks: which files the app was made from, whether all tests passed on them, and that the download arrived whole."""
+    return {'version': version, 'tree': tree, 'file': archive.name, 'python': python, 'tested': tested,
             'sha256': hashlib.sha256(archive.read_bytes()).hexdigest()}
 
 
@@ -76,6 +78,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--no-upload', action='store_true', help='only test, build and check')
     parser.add_argument('--no-tests', action='store_true', help='they passed on this Mac with these files already')
+    parser.add_argument('--untested', action='store_true', help='the owner asked to skip the tests')
     args = parser.parse_args()
     if sys.platform != 'darwin':
         sys.exit('This builds the Mac app: run it on a Mac.')
@@ -89,6 +92,9 @@ def main() -> int:
     tree = run('git', 'rev-parse', 'HEAD^{tree}')
     if problem := tree_problem(run('git', 'status', '--porcelain'), tree, run('git', 'rev-parse', 'origin/main^{tree}')):
         sys.exit(problem)
+    from packager import run_tests
+    if args.no_tests and not args.untested and (problem := run_tests.untested(version, tree, 'darwin', wanted)):
+        sys.exit(problem)
     if not args.no_upload:
         run('gh', 'auth', 'status')
     print(f'Building Audio Multitool {version} for the Mac…', flush=True)
@@ -96,8 +102,10 @@ def main() -> int:
     if not own.exists():
         run(sys.executable, '-m', 'venv', ENV)
     run(own, '-m', 'pip', 'install', '-q', '-r', ROOT / 'packager' / 'requirements-build.txt', show=True)
-    if not args.no_tests:
+    if not args.no_tests and not args.untested:
         run(own, ROOT / 'packager' / 'run_tests.py', show=True)
+        if problem := run_tests.untested(version, tree, 'darwin', wanted):
+            sys.exit(problem)
     run(own, ROOT / 'packager' / 'build.py', show=True)
     from packager import recipe
     app, archive = recipe.DIST / f'{recipe.NAME}.app', recipe.mac_archive()
@@ -107,7 +115,7 @@ def main() -> int:
     if args.no_upload:
         return 0
     paper = recipe.DIST / 'mac-build.json'
-    paper.write_bytes(json.dumps(label(version, tree, archive, python), indent=1).encode())
+    paper.write_bytes(json.dumps(label(version, tree, archive, python, not args.untested), indent=1).encode())
     tag = draft_tag(version)
     if subprocess.run(['gh', 'release', 'view', tag], cwd=ROOT, capture_output=True).returncode:
         run('gh', 'release', 'create', tag, '--draft', '--target', run('git', 'rev-parse', 'origin/main'), '--title', tag,

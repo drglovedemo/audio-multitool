@@ -251,7 +251,8 @@ def test_copy_in_refuses_a_file_that_changes_while_it_is_copied(setup, monkeypat
         guard.copy_original_in(song, workspace)
 
 
-@pytest.mark.skipif(not os.environ.get('CI'), reason="uses the real Recycle Bin: only on GitHub's test computers")
+@pytest.mark.skipif(not os.environ.get('AUDIO_MULTITOOL_REAL_BIN'),
+                    reason='leaves a small file in the real Recycle Bin: only with packager/run_tests.py --recycle-bin')
 def test_the_real_recycle_bin(setup):
     guard, song, _ = setup
     cm, temp, stamp = edit(guard, song)

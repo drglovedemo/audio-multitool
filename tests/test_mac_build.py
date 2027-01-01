@@ -30,11 +30,14 @@ def test_names_of_this_computer_in_the_app_are_found(tmp_path):
 def test_the_release_takes_only_the_same_files_and_a_whole_download(tmp_path):
     archive = tmp_path / 'Audio-Multitool-9.1.0-mac.zip'
     archive.write_bytes(b'the app')
-    paper = mac_build.label('9.1.0', 'tree1', archive, '3.15.1')
+    paper = mac_build.label('9.1.0', 'tree1', archive, '3.15.1', tested=True)
     assert paper['sha256'] == hashlib.sha256(b'the app').hexdigest()
     assert release.macbook_problem(paper, '9.1.0', 'tree1', archive) == ''
     assert 'version' in release.macbook_problem(paper, '9.2.0', 'tree1', archive)
     assert 'different files' in release.macbook_problem(paper, '9.1.0', 'tree2', archive)
+    quick = mac_build.label('9.1.0', 'tree1', archive, '3.15.1', tested=False)
+    assert 'without tests' in release.macbook_problem(quick, '9.1.0', 'tree1', archive)
+    assert release.macbook_problem(quick, '9.1.0', 'tree1', archive, untested=True) == ''
     archive.write_bytes(b'half')
     assert 'whole' in release.macbook_problem(paper, '9.1.0', 'tree1', archive)
     archive.unlink()
