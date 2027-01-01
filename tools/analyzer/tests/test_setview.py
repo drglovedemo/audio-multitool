@@ -195,12 +195,13 @@ def test_a_new_set_finds_its_order_once_every_song_was_listened_to(qtbot, view, 
     planner = Planner()
     monkeypatch.setattr(chain, 'planner', lambda: planner)
     monkeypatch.setattr(view, 'shape', lambda: 'smooth')
-    view.make(songs)
+    view.make([*songs, setlist.song('silent.mp3', found('silent.mp3', None, '8A'))])
     qtbot.waitUntil(lambda: len(view.set) == 4 and not view.busy, timeout=10000)
     first, steps = names(view), len(view.set._undos)
     go.set()
     qtbot.waitUntil(lambda: names(view) == 'd b a c', timeout=10000)
-    assert view.status.text() == texts.SET_SETTLED and len(view.set._undos) == steps and first != 'd b a c'     # one step of Undo: the new set
+    assert view.status.text() == texts.SET_SETTLED + texts.SET_MADE_ASIDE.format(count=1)      # (v.9.1.1: the second message took that away)
+    assert len(view.set._undos) == steps and first != 'd b a c'     # one step of Undo: the new set
     # somebody moved a song meanwhile: it stays where it was put
     planner.heard = False
     go.clear()

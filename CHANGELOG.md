@@ -20,6 +20,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Drop only lands on bass.** The next song's bass has to hit on that very beat and go on, best where it comes in after a calm part. Where a song has no such place, Drop
   cannot be chosen, and the card says why. It may take 32 beats now, so a whole intro can lead up to it, and the drum it lands on is no longer clipped.
 - Your songs are listened to once more for this, in the background.
+- A new set keeps saying how many songs could not be placed; "Listened to every song" took that note away.
 - **The time over the playback bar** stands right above the bar now and follows the mouse smoothly, only sideways. Also in the mini player and the DJ set's player.
 - **Resizing the cover and the song list is smooth.** Both jumped to another size when the mouse went, for example, right and up at once. On a Mac a list
   that is scrolled half-way into a row stays there.

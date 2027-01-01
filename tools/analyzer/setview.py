@@ -304,9 +304,7 @@ class SetView(QWidget):
             self.player.stop()                  # it is another set
             self.coming = []
             self.set.start(*found)
-            words = texts.SET_MADE.format(count=len(self.set))
-            if self.set.aside:
-                words += texts.SET_MADE_ASIDE.format(count=len(self.set.aside))
+            words = self._and_aside(texts.SET_MADE.format(count=len(self.set)))
             self._speeds_changed = False
             with self.table.shifting():
                 self.refresh(words)
@@ -466,7 +464,7 @@ class SetView(QWidget):
                 self._settling = None
                 self.set.settle(news)                       # nobody touched the new set yet: its songs glide to where they mix best
                 with self.table.shifting():
-                    self.refresh(texts.SET_SETTLED)
+                    self.refresh(self._and_aside(texts.SET_SETTLED))
             if news is not None and asked == self._hearing:
                 self.player.plan_again()
                 self.transition.refresh()
@@ -1032,6 +1030,10 @@ class SetView(QWidget):
         unpin = bool(placed) and all(one.pinned for one in placed)
         set_words(self.pin_button, texts.SET_UNPIN if unpin else texts.SET_PIN)
         self.buttons.fit()
+
+    def _and_aside(self, words: str) -> str:
+        """With how many songs could not be placed, if there are any."""
+        return words + texts.SET_MADE_ASIDE.format(count=len(self.set.aside)) if self.set.aside else words
 
     def _say(self, words: str, error: bool = False):
         set_role(self.status, 'error' if error else 'dim')
