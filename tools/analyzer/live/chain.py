@@ -8,13 +8,12 @@ from __future__ import annotations
 import base64
 import functools
 import json
-import os
 import threading
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from core import parallel, settings
+from core import parallel, settings, smallfile
 
 from .. import memory
 from . import choose, form, heard, plan, voice
@@ -123,11 +122,7 @@ class Ears:
         with self._lock:
             if not self._changed:
                 return
-            data = json.dumps({'version': VERSION, 'songs': self._read()}, separators=(',', ':')).encode('utf-8', 'surrogatepass')
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.path.with_suffix('.tmp')
-            temp.write_bytes(data)
-            os.replace(temp, self.path)
+            smallfile.write(self.path, smallfile.to_json({'version': VERSION, 'songs': self._read()}, separators=(',', ':')), patience=0.1)
             self._changed = False
 
     def _read(self) -> dict:

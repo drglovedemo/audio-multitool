@@ -19,7 +19,8 @@ _looked: set[str] = set()       # the files whose left-behind ones were looked f
 
 def to_json(data, **options) -> bytes:
     """Readable UTF-8; plain letters with \\ud83d and the like when a name holds half a character (Windows allows that in a file
-    name, UTF-8 has no form for it). ``json.loads`` gives the same back from either, in every version of the app."""
+    name, UTF-8 has no form for it). ``json.loads`` gives the same back from either, also in older
+    versions of the app (but v.9.1.2 and before cannot save such a name again)."""
     try:
         return json.dumps(data, ensure_ascii=False, **options).encode('utf-8')
     except UnicodeEncodeError:

@@ -16,7 +16,7 @@ from dataclasses import fields, replace
 from datetime import datetime
 from pathlib import Path
 
-from core import parallel, settings
+from core import parallel, settings, smallfile
 
 from . import logic
 from .logic import Result
@@ -117,11 +117,7 @@ def _read_chosen() -> dict[str, dict]:
 
 
 def _write_chosen(songs: dict):
-    path = _chosen_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix('.tmp')
-    temp.write_bytes(json.dumps(songs, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogatepass'))
-    os.replace(temp, path)
+    smallfile.write(_chosen_path(), smallfile.to_json(songs, separators=(',', ':')), patience=0.1)
 
 
 def choose(path, *, bpm: float | None = None, key: str = ''):
@@ -203,12 +199,7 @@ class Remembered:
         with self._lock:
             if not self._changed:
                 return
-            data = json.dumps({'version': ANALYSIS_VERSION, 'songs': self._songs}, ensure_ascii=False,
-                              separators=(',', ':')).encode('utf-8', 'surrogatepass')
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.path.with_suffix('.tmp')
-            temp.write_bytes(data)
-            os.replace(temp, self.path)
+            smallfile.write(self.path, smallfile.to_json({'version': ANALYSIS_VERSION, 'songs': self._songs}, separators=(',', ':')), patience=0.1)
             self._changed = False
 
 
