@@ -462,7 +462,7 @@ class SetView(QWidget):
             return setlist.propose(songs, shape, _mixes(songs, whole, job.token)) if settling else []
 
         def done(news):
-            if news and self._settling == _by_hand(self.set.songs) and not self.busy and not self.player.active and shape == self.shape():
+            if news and asked == self._hearing and settling and self._settling == _by_hand(self.set.songs) and not self.busy and not self.player.active and shape == self.shape():
                 self._settling = None
                 self.set.settle(news)                       # nobody touched the new set yet: its songs glide to where they mix best
                 with self.table.shifting():

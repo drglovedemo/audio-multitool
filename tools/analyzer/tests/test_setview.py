@@ -214,6 +214,45 @@ def test_a_new_set_finds_its_order_once_every_song_was_listened_to(qtbot, view, 
     assert names(view) == mine
 
 
+def test_what_was_heard_for_another_set_does_not_order_this_one(qtbot, view, monkeypatch):
+    """Two sets made one after the other: the first one's songs are still being listened to when the second one is there."""
+    import threading
+
+    from tools.analyzer.live import chain
+    first, second = threading.Event(), threading.Event()
+
+    class Planner:
+        done = 0
+
+        def knows(self, _songs):
+            return False
+
+        def learn(self, songs, **_more):
+            (first if len(songs) == 4 else second).wait(10)
+            self.done += 1
+
+        def points(self, songs, *_more, **_even_more):
+            return {(a, b): 1.0 if b == a - 1 else 20.0 for a in range(len(songs)) for b in range(len(songs)) if a != b} if first.is_set() else {}
+    planner = Planner()
+    monkeypatch.setattr(chain, 'planner', lambda: planner)
+    monkeypatch.setattr(view, 'shape', lambda: 'smooth')
+
+    def made(names_):
+        return [setlist.song(f'{name}.mp3', found(f'{name}.mp3', 120, '8A')) for name in names_]
+    view.make(made('abcd'))
+    qtbot.waitUntil(lambda: len(view.set) == 4 and not view.busy, timeout=10000)
+    view.make(made('xy'))
+    qtbot.waitUntil(lambda: len(view.set) == 2 and not view.busy, timeout=10000)
+    now = names(view)
+    first.set()                                                                 # the four are known: nothing for these two
+    qtbot.waitUntil(lambda: planner.done == 1, timeout=10000)
+    qtbot.wait(200)
+    assert names(view) == now and len(view.set) == 2 and view._settling
+    second.set()
+    qtbot.waitUntil(lambda: view._settling is None, timeout=10000)
+    assert sorted(names(view).split()) == ['x', 'y']
+
+
 def test_how_much_of_each_song_is_played(qtbot, view):
     assert view.parts_box.value() == 'dj' and not view.player.whole
     view.parts_box.buttons['whole'].click()
