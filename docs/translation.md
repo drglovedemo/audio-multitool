@@ -104,7 +104,7 @@ SoundCloud, GitHub, Camelot, BPM, file extensions (.mp3, .flac…), key names (C
 | Player / mini player | Reproductor / minirreproductor |
 | equalizer / preset / band / limiter | ecualizador / preajuste / banda / limitador |
 | key (music) | tonalidad |
-| Download · Library & Tags · Convert · BPM & Key · Player | Descargar · Biblioteca y etiquetas · Convertir · BPM y tonalidad · Reproductor |
+| Download · Library & Tags · Convert · BPM & Key · Player | Descargar · Biblioteca · Convertir · BPM y tono · Reproductor |
 | Files · Programs · Downloads · App · Advanced (Settings groups) | Archivos · Programas · Descargas · Aplicación · Avanzado |
 | Activity / Log | Actividad / Registro |
 | job | trabajo |

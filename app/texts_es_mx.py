@@ -4,8 +4,8 @@ docs/translation.md.
 from core.language import Plural
 
 # ----- the sidebar -----
-TOOL_NAMES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
-              'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
+TOOL_NAMES = {'downloader': 'Descargar', 'library': 'Biblioteca', 'converter': 'Convertir',
+              'analyzer': 'BPM y tono', 'player': 'Reproductor'}
 SETTINGS = 'Configuración'
 
 # ----- the title bar -----
@@ -142,8 +142,8 @@ AUTOMATIC = 'Automático ({count})'
 STATUS_BAR = 'Barra de estado abajo'
 SKIN = 'Tema'
 GROUP_LAYOUT = 'Distribución de los botones'
-LAYOUT_PAGES = {'player': 'Reproductor', 'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
-                'analyzer': 'BPM y tonalidad'}
+LAYOUT_PAGES = {'player': 'Reproductor', 'downloader': 'Descargar', 'library': 'Biblioteca', 'converter': 'Convertir',
+                'analyzer': 'BPM y tono'}
 LAYOUT_ALL_SAME = 'La misma en todas las páginas'
 LAYOUT_ALL_DIFFERENT = 'Distinta en algunas páginas'
 LAYOUT_ALL_WITHOUT = '{pages} conserva la Clásica: tiene demasiados botones para una barra.'
@@ -224,8 +224,8 @@ RUN_TESTS = 'Ejecutar pruebas'
 RUN_TESTS_NOTE = 'Tus archivos y tu configuración no se tocan.'
 TEST = 'Prueba'
 TEST_NAME = 'Qué pruebas ejecutar'
-SUITES = {'All tools': 'Todas las herramientas', 'Download': 'Descargar', 'Library & Tags': 'Biblioteca y etiquetas',
-          'Convert': 'Convertir', 'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor',
+SUITES = {'All tools': 'Todas las herramientas', 'Download': 'Descargar', 'Library & Tags': 'Biblioteca',
+          'Convert': 'Convertir', 'BPM & Key': 'BPM y tono', 'Player': 'Reproductor',
           'App and shared parts': 'App y partes compartidas'}
 ONLINE = 'Incluir pruebas en línea'
 BUTTON_DETAILS = 'Detalles…'
@@ -286,8 +286,8 @@ LOG_OPEN = 'Abrir archivo'
 LOG_OPEN_TIP = 'Abre el archivo del registro ({path}).'
 LOG_OPEN_NAME = 'Abrir el archivo del registro'
 LOG_NO_FILE = 'Todavía no hay archivo de registro.'
-JOB_TOOLS = {'Download': 'Descargar', 'Library': 'Biblioteca y etiquetas', 'Convert': 'Convertir',
-             'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor'}
+JOB_TOOLS = {'Download': 'Descargar', 'Library': 'Biblioteca', 'Convert': 'Convertir',
+             'BPM & Key': 'BPM y tono', 'Player': 'Reproductor'}
 JOB_TOOLTIP = '{tool}: {title}'
 JOB_PROGRESS_NAME = 'Progreso de {title}'
 JOB_CANCEL = 'Cancelar'

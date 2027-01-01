@@ -132,7 +132,7 @@ def test_switching_the_language_changes_every_registered_text_and_back():
     from app.setup import texts as setup_texts
     from core import errors
     language.use(language.SPANISH)
-    assert app_texts.TOOL_NAMES['library'] == 'Biblioteca y etiquetas' and app_texts.SETTINGS == 'Configuración'
+    assert app_texts.TOOL_NAMES['library'] == 'Biblioteca' and app_texts.SETTINGS == 'Configuración'
     assert setup_texts.LANGUAGE_TITLE == 'Idioma' and str(errors.Cancelled()) == 'Cancelado'
     language.use(language.ENGLISH)
     assert app_texts.TOOL_NAMES['library'] == 'Library & Tags' and app_texts.SETTINGS == 'Settings'
@@ -213,7 +213,7 @@ def test_the_saved_language_is_used_at_the_next_start(qtbot, qapp, isolated_sett
         assert language.current() == language.SPANISH
         win = window()
         names = [button.accessibleName() for button in win.tabs.buttons]
-        assert names == ['Reproductor', 'Descargar', 'Biblioteca y etiquetas', 'Convertir', 'BPM y tonalidad',
+        assert names == ['Reproductor', 'Descargar', 'Biblioteca', 'Convertir', 'BPM y tono',
                          'Configuración']
         win.show_tool('settings')
         assert win.page_title.text() == 'Configuración'

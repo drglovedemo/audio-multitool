@@ -2,6 +2,8 @@
 the app's own signs on message boxes, room between a button's icon and its words."""
 from __future__ import annotations
 
+import itertools
+
 import pytest
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QRegion, QTextLayout
@@ -378,7 +380,8 @@ def test_a_status_columns_width_fits_its_longest_word(qtbot):
 
 
 def test_the_sidebars_names_fit_in_spanish(qtbot, look):
-    """The open page's name is bolder, and Qt gives it no more room for that (VIS-4: "Biblioteca y etiquetas")."""
+    """The open page's name is bolder, and Qt gives it no more room for that (VIS-4). v.9.1.2: in Monochrome's typewriter letters
+    too, where "Biblioteca y etiquetas" was cut off and "BPM y tonalidad" ran into its arrow."""
     from app.window import MainWindow
     language.use(language.SPANISH)
     try:
@@ -388,30 +391,27 @@ def test_the_sidebars_names_fit_in_spanish(qtbot, look):
         window.show()
         # the hidden test screen counts 96 dots per inch, a real Mac 72: there the words measure a third too wide
         too_big = theme.FONT_SCALE * window.logicalDpiY() / 96
-        item = next(button for button in window.tabs.buttons if 'Biblioteca' in button.text())      # the longest
-        item.setChecked(True)
-        less = 400 - item.width()
-        usual = window.sidebar.width()
-        item.setFixedWidth(400)             # drawn with room to spare: how much does the name need?
-        cut = {}
-        for name in skins.NAMES:
+        usual, cut = window.sidebar.width(), {}
+        pages = [(button, 400 - button.width(), next((arrow.width() + 6 for arrow in button.findChildren(widgets.MenuArrow)), 0)) for button in window.tabs.buttons[:-1]]      # (Settings has the version beside it: VersionFit)
+        for name, (item, less, arrow) in itertools.product(skins.NAMES, pages):
+            item.setChecked(True)
+            item.setFixedWidth(400)         # drawn with room to spare: how much does the name need?
             theme.apply('light', skin=name)
             # (measured as drawn: the button's own fontMetrics are the lighter letters of a page that is not open)
             option = QStyleOptionButton()
             item.initStyleOption(option)
             inside = item.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, item)
             start = inside.left() + item.iconSize().width() + 4         # (4: Qt's own gap after the icon)
-            room = inside.right() + 1 - less - start
+            room = inside.right() + 1 - less - start - arrow
             picture = QImage(item.size(), QImage.Format.Format_RGB32)
             picture.fill(QColor('#ff00ff'))
             item.render(picture, QPoint(), QRegion(), QWidget.RenderFlag.DrawChildren)     # (without a background)
-            last = max(x for x in range(start, 394) for y in range(8, item.height() - 8)
-                       if picture.pixel(x, y) != picture.pixel(390, y))
+            last = max(x for x in range(start, 394 - arrow) for y in range(8, item.height() - 8)
+                       if picture.pixel(x, y) != picture.pixel(390 - arrow, y))
             need = (last - start + 1) / too_big
             room += window.sidebar.minimumWidth() - usual           # (a skin with wide letters gets a wider sidebar)
             if need > room:
-                cut[name] = f'{need:.0f} px of {room}'
-        cut.pop('mono', None)               # its typewriter letters need about 190 px: only a shorter name helps
+                cut[name, item.text().strip()] = f'{need:.0f} px of {room}'
         assert cut == {}
     finally:
         language.use(language.ENGLISH)

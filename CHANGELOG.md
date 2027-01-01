@@ -12,6 +12,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.9.1.2 — 31 December 2026
+
+- **Spanish: two pages have shorter names,** Biblioteca and BPM y tono. In Monochrome the old ones were cut off or ran into the arrow.
+
 ## v.9.1.1 — 31 December 2026
 
 - **Cut really cuts now.** It switches right before the beat, so the next song's first drum is whole and nothing of the song before is heard under it.
