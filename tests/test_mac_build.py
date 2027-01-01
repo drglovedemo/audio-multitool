@@ -72,7 +72,6 @@ def test_every_test_file_is_in_exactly_one_part():
     names = run_tests.files()
     parts = run_tests.split(names, 5)
     assert len(parts) == 5 and sorted(name for part in parts for name in part) == names and len(names) > 100
-    assert next(part for part in parts if run_tests.FIRST in part)[0] == run_tests.FIRST
     assert run_tests.split(['a', 'b'], 5) == [['a'], ['b']]
 
 

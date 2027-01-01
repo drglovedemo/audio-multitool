@@ -19,7 +19,6 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FIRST = 'tests/test_sendto.py'          # fails after the Library's cover tests in one program: it goes before them
 
 
 def files() -> list[str]:
@@ -31,10 +30,6 @@ def split(names: list[str], parts: int) -> list[list[str]]:
     made: list[list[str]] = [[] for _ in range(max(1, parts))]
     for number, name in enumerate(names):
         made[number % len(made)].append(name)
-    for part in made:
-        if FIRST in part:
-            part.remove(FIRST)
-            part.insert(0, FIRST)
     return [part for part in made if part]
 
 
