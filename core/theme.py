@@ -736,6 +736,8 @@ def _restyle_page(page, worn: dict) -> None:
     for widget in every:
         if widget not in inside:
             style.polish(widget)
+    for widget in every:                        # told only once all wear it: a list measures its columns by the letters of its header
+        if widget not in inside:
             QApplication.sendEvent(widget, QEvent(QEvent.Type.StyleChange))
             widget.updateGeometry()
     sheets = [(widget, widget.styleSheet()) for widget in own]

@@ -66,6 +66,32 @@ def test_a_page_that_waited_looks_as_if_it_had_not(window, monkeypatch):
             assert seen[1][page] == seen[2][page], (skin, page, where(window, seen[1][page], seen[2][page]), 'twice without waiting:', where(window, seen[0][page], seen[1][page]))
 
 
+def test_every_part_wears_the_new_look_before_one_is_told(qtbot, isolated_settings):
+    """A list measures its columns by its header's letters as soon as it is told (the Mac's columns came out otherwise)."""
+    theme.apply('dark', skin='mono')
+    page, seen = QWidget(), []
+    qtbot.addWidget(page)
+    part = QWidget(page)
+
+    class First(QLabel):
+        def changeEvent(self, event):       # noqa: N802
+            if event.type() == event.Type.StyleChange and labels:
+                seen.append({label.palette().windowText().color().name() for label in labels})
+    labels = []
+    First('first', part)
+    labels += [QLabel(str(n), part) for n in range(latestyle.LEAST)]
+    page.show()
+    part.hide()
+    try:
+        theme.apply('light', skin='mono')
+        seen.clear()
+        latestyle.finish()
+        assert seen and seen[0] == {theme.PALETTE['text']}
+    finally:
+        latestyle.finish()
+        theme.plain()
+
+
 def test_the_rest_follows_by_itself(window, qtbot):
     theme.apply('light', skin='silver')
     assert latestyle.later().pages
