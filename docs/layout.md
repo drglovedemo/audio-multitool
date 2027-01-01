@@ -9,7 +9,7 @@ audio-multitool/
 ├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
-│                            run_tests.py (all tests, in parts), quality.py (mistakes, missing names, private data, security holes of
+│                            run_tests.py (all tests, in parts), covered.py (which lines they reach), quality.py (mistakes, missing names, private data, security holes of
 │                            packages; its programs: requirements-quality.txt), windows_build.py, mac_build.py (the MacBook, a backup), release.py,
 │                            mac_icon.py (the Mac icon's design; results in assets/mac-icon), icon_picture.swift,
 │                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
@@ -32,7 +32,8 @@ audio-multitool/
 │                            pictures on one), dark_tile_shots.py + dark_tile_sheet.py (the draft of the dark look, dark-tile/style-tile-dark.png),
 │                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process), clipboard.py (a clipboard of
 │                            its own for the pictures: never the computer's)
-├── perf/                    Speed-measuring tools (not the app, not run by tests):
+├── perf/                    Measuring tools (not the app): accuracy.py with accuracy_measure.py, accuracy_sounds.py and accuracy-results.json (how right
+│                            tempo, key, beats, voices, stretching and mixing are on made-up music; a quick part runs as a test), and speed:
 │                            bench.py, memory.py, results-darwin.json, results-windows.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process); Windows, on an invisible desktop:
 │                            hidden_desktop.py, cold_start.py and warm_open.py (a start with a song, app closed / open),

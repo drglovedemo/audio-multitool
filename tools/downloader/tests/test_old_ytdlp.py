@@ -85,7 +85,7 @@ def test_nothing_is_said_when_an_update_would_not_help(qtbot, tab, age, problem)
 
 @pytest.mark.gui
 def test_update_goes_through_the_apps_own_installer(qtbot, tab):
-    """What Settings → Programs → Update does: a checked copy, swapped in one step."""
+    """What Settings → Advanced → Update does: a checked copy, swapped in one step."""
     asked = []
     tab.ctx.update_program = lambda program, ended: asked.append((program, ended)) or True
     tab.update_ytdlp()

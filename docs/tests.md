@@ -69,10 +69,14 @@
 - **Where they run:** all of them before each release, on the maintainer's Windows PC (`python packager/run_tests.py`: in parts beside each other; a
   test that fails is tried once more on its own, and that is said) and on a rented Mac (GetMac, `.github/workflows/mac.yml`:
   `gh workflow run Mac --ref <branch> -f what=tests`). Nothing runs on GitHub's own machines, nor by itself on a push or a pull request.
-<!-- TODO lead: coverage and the start-up check. Say here how coverage is measured and read, what the start-up check of a finished app tries, and how a
-     skipped test is reported (from the release workstream). -->
-- A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
-  or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
+- **What a run says:** how many passed, whether each did on the first try or which ones only on the second (with what went wrong the first time), and every skipped test with its reason.
+  `--recycle-bin` also runs the one test that leaves a small file in the computer's real Recycle Bin.
+- **Which lines do the tests reach?** `python packager/run_tests.py --coverage` lists, for the code that guards files and programs (`packager/covered.py` names it), the lines no test goes
+  through. There is no number to reach; it shows where a test is missing. Slower, and such a run does not count for a release.
+- **Keys and mouse buttons** a test pressed are let go after it (`conftest.let_go`): Qt took Ctrl for held in later tests too, and choosing a row in a list then took it out of the selection.
+- **Wait for a state, not for a time:** `qtbot.waitUntil(…)` instead of `qtbot.wait(50)`. On a busy computer a fixed time is too short.
+- **How right is the analysis?** `test_accuracy.py` is the quick part of `perf/accuracy.py`: made-up music whose tempo, key, beats and voices are known. It notices a loss; it is no promise about real songs.
+- **Keyboard and screen readers:** `tests/test_access_walk.py` walks through every control of the window (a name, a role, reachable with Tab), `tools/analyzer/tests/test_set_access.py` through the DJ sets page.
 - **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test
   hangs, look for `QMessageBox`/`confirm` being reached (e.g. in `closeEvent`).
 - **A test that calls `theme.apply` ends with `theme.plain()`** (v.8.6.1): `apply` also sets the application's font,

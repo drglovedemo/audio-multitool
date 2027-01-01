@@ -156,6 +156,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
 | Ctrl+Shift+M | Show only the songs that mix with the selected one (BPM & Key) |
 | Ctrl+P / Ctrl+E / Ctrl+R / Ctrl+T | Pin / Find a better song… / Order again / Listen (DJ sets) |
+| Ctrl+D | How the song goes into the next one: choose the transition (DJ sets) |
 | Ctrl+K / Ctrl+Enter | Play or pause the set / Mix now (DJ sets) |
 | Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
 | Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |

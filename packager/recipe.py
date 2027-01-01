@@ -207,5 +207,5 @@ def windows_version_text() -> str:
 
 
 def mac_archive() -> Path:
-    """The zip GitHub offers for the Mac (made with ``ditto``, which keeps the app's links and signature)."""
+    """The Mac's zip for the release (made with ``ditto``, which keeps the app's links and signature)."""
     return DIST / f'Audio-Multitool-{version()}-mac.zip'

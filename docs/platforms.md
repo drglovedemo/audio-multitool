@@ -23,7 +23,7 @@ sets need no graphics card.
 > Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones.
 
 One codebase for both (done in V2.9). Differences are kept in `core/system.py` (`IS_MAC`,
-`IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `COOKIE_BROWSERS`, `DENO_INSTALL`, `app_data_dir`, `add_program_dirs`,
+`IS_WINDOWS`, `ALT_KEY`, `COOKIE_BROWSERS`, `DENO_INSTALL`, `app_data_dir`, `add_program_dirs`,
 `set_mac_app_name`, `LSREGISTER`) or guarded by `os.name`.
 
 | Spot | Windows | macOS |

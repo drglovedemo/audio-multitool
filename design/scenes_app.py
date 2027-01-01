@@ -29,7 +29,7 @@ LOG_LINES = [
     '[Convert 3 file(s) to MP3] 01 Como Me Quieres.flac → 01 Como Me Quieres.mp3 (320k)',
     '[Convert 3 file(s) to MP3] 02 Lady and Man.flac → 02 Lady and Man.mp3 (320k)',
     '[Analyze 12 songs] Kerala.flac: 124.0 BPM, A minor (8A)',
-    '[Download 2 links] ERROR: yt-dlp was not found. Install it in Settings → Programs.',
+    '[Download 2 links] ERROR: yt-dlp was not found. Install it in Settings → Advanced.',
     'Created Output/Converted/01 Como Me Quieres.mp3',
 ]
 
@@ -316,7 +316,7 @@ def bar_states(window, temp):
     job.state, job.progress, job.message = jobs.RUNNING, None, 'reading Kerala.flac'
     job.changed.emit()
     failed = BottomBar(JobManager())
-    failed.show_message('Missing: yt-dlp, deno. Install them in Settings → Programs.', error=True)
+    failed.show_message('Missing: yt-dlp, deno. Install them in Settings → Advanced.', error=True)
     long = BottomBar(JobManager())              # cut off with "…" (v.8.10.0)
     long.show_message('Your settings file was damaged, so Audio Multitool started with the standard settings. The old '
                       'file was kept as “settings.broken-20261222-031500.json” in the same folder.', error=True)

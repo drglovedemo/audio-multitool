@@ -1,4 +1,4 @@
-"""v.8.10.0: the app's own programs can be repaired and updated from Settings → Programs and the setup window, and
+"""v.8.10.0: the app's own programs can be repaired and updated from Settings → Advanced and the setup window, and
 yt-dlp's age is shown in words.
 
 Built on ``tests/test_setup.py``: downloads come from its fake ``Web`` and the stand-in programs live in the test's own

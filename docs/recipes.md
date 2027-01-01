@@ -27,3 +27,6 @@ Moved out of ARCHITECTURE.md section 14 on 12 December 2026 to keep that file sh
   Windows with the real drawing on an invisible desktop (`perf/hidden_desktop.py`), `perf/cold_start.py` (a start with a
   song; give it two folders or programs to compare them in turns) and `perf/in_use.py` (skins, pages, lists). Compare old
   and new only in turns: the same start can take twice as long on a busy PC.
+
+**Changing how songs are analyzed, stretched or mixed** (`dsp`, `form`, `voice`, `stretch`, `plan`, `chain`, `mixer`): run `python perf/accuracy.py` before and after. It measures tempo, key, beats,
+voices, stretching and mixing on made-up music and says what got better or worse. `--save` keeps the new numbers, only for a change that is meant. Then try real songs: made-up ones are easier.

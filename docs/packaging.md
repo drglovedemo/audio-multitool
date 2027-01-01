@@ -344,8 +344,15 @@ these releases, so the names and the zip layout below must not change.
 Since 30 December 2026 nothing runs on GitHub's own machines (its Macs kept a build waiting for 20 minutes): Windows is tested and built on
 the maintainer's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `getmac`; its minutes are limited, so a run is started by hand).
 
-<!-- TODO lead: release proof. Say here how a release proves that the Windows tests passed on exactly these files, and what the start-up check of a
-     finished app tries (from the release workstream). -->
+**What a release has to prove.** `packager/run_tests.py` writes `dist/tests.json` after a complete green run, with the version, git's number for the tested files (the *tree*),
+Python's version, and how many tests passed, were left out or needed a second try. It writes none when something was not committed, changed during the run, is ignored by git
+beside the code, comes from other packages than the locked ones, was left out, or when a part stopped early. `release.py` refuses without that record for exactly the target's files
+(it also looks in git's other work folders of the project). It is a guard against mistakes, not against somebody who writes the file by hand. The Mac job fails when its run would
+leave no such record.
+
+**What is tried on a finished app** (`packager/check.py`, for each build): every module and page loads, numpy and scipy calculate, pictures of every kind (JPEG, PNG, WebP, SVG) can be shown,
+there are certificates for https, sound outputs are seen where the computer has some, every font, skin and icon is the source's, Qt's Spanish words are there, and Python is the wanted one.
+Not tried: real sound, and a start with a double click.
 
 0. **Before all that:** `python packager/quality.py --online` (section 1), and what only a person can try: [release-checks.md](release-checks.md).
 1. **Windows tests:** commit on a branch; `python packager/run_tests.py` on the PC (a few minutes, all tests in parts).
@@ -357,15 +364,16 @@ the maintainer's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `get
    computer in the app), unless that was done from the same files. It refuses a Mac run that did not test, and any app built from different files
    (it compares git trees). It zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with `Audio Multitool/` at the top, takes the Mac
    zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the target commit (a `V<version>` tag that is
-   already on that commit is fine; on another commit the script stops), publishes a normal release and checks that the self-update finds the
-   new version on both systems.
+   already on that commit is fine; on another commit the script stops) and uploads both zips as a **draft**, which only the maintainer sees. When GitHub's
+   checksums are those of the files here, the draft becomes a normal release, and it is checked that the self-update finds the new version on both systems.
+   Otherwise the draft is deleted and nothing was ever public.
 
 **Without tests** (only when the maintainer asks for it, for a tiny fix): `gh workflow run Mac --ref main -f what=build`, then
 `python packager/release.py <mac-run-id> --untested`. The next release's tests cover it.
 
 **On the owner's MacBook (the backup, when GetMac is down):** when `main` holds the release, on the Mac in the project folder: `git switch main &&
-git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It runs all tests, builds in
-`build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`, which nobody else
+git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It runs all tests (`--no-tests`: they passed there on these
+files already, and the record says so; `--untested`: the maintainer wants none), builds in `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`, which nobody else
 sees. Then on the PC `python packager/release.py --macbook`: the same checks; it removes the draft. Never register the MacBook as a GitHub
 runner: the project is public.
 

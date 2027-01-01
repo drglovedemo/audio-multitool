@@ -174,7 +174,7 @@
   `design/silent.py` `mute()` swallows those two calls in that process only (`tests/test_silent_shots.py`). Any new tool
   that shows widgets on the real platform must call it before `QApplication`; tests use `offscreen`, which is silent.
 - **What makes the app itself ding on Windows, and what stops it** (v.8.22.0, `tests/test_no_alert_sounds.py`): `QAccessible.Event.Alert`
-  (use `QAccessibleAnnouncementEvent`: `app.activity.tell_reader`); a `QMessageBox` with a kind of icon other than Question
+  (use `QAccessibleAnnouncementEvent`: `core.widgets.tell_reader`); a `QMessageBox` with a kind of icon other than Question
   (`core.style.hush` sets its sign as a plain picture); a click on a disabled window (`core/blocked.py`).
 - **`QMessageBox.setCheckBox` does not keep the box alive for Python** (v.8.22.0): give it a parent and keep a name for it, else the
   first look at it crashes the app.

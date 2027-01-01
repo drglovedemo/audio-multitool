@@ -1,6 +1,6 @@
 """The setup window (V7.3): one row per program group (found, missing, or installing), Install / Cancel / Try again,
 Install all and Continue. It opens a moment after the main window whenever a needed program is missing
-(``MainWindow.offer_setup``), and from Settings → Advanced → Run setup again. It does not wait for an answer: the
+(``MainWindow.offer_setup``), and from Settings → General → Run setup again. It does not wait for an answer: the
 app stays usable, and installs keep running in Activity when it is closed. Texts: ``app.setup.texts``.
 
 v.8.4.0: its first step is the language (on the first start, even when every program is found, and with Run setup

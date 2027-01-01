@@ -1,7 +1,7 @@
 """Scenes of the guided tours (app/tour): one picture per step, ``tour-app-1`` … and ``tour-dj-1`` …"""
 from __future__ import annotations
 
-APP_STEPS, DJ_STEPS = 9, 15
+APP_STEPS, DJ_STEPS = 9, 16
 
 
 def _step(key: str, number: int):
