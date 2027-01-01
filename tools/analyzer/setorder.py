@@ -62,10 +62,6 @@ class Change:
     tempo: float = 0.0          # the same as a part of the speed (0.02: 2 % faster)
     speed: int = 1              # 2: the next song counts twice as fast (87 after 174), -2: half as fast
 
-    @property
-    def tempo_fits(self) -> bool:
-        return _within(self.tempo, GOOD_WITHIN)
-
     def reason(self, short: bool = False) -> str:
         """Why, in words: "same key, +2 BPM"; ``short``: "key +1, +2 BPM"."""
         if self.fit == UNKNOWN:

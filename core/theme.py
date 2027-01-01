@@ -123,7 +123,6 @@ for _p in (LIGHT, DARK):
                'nav_spot': _p['pressed']})      # the small arrow's ground under the mouse (may be see-through: #AARRGGBB)
 
 PALETTES = {'light': LIGHT, 'dark': DARK}       # the default skin's
-MODES = ('system', 'light', 'dark')
 
 # The ONE palette the app reads: a dict that ``apply`` refills in place, so every module that holds PALETTE (or P)
 # sees the new colours at once. Never copy a value at import time: read PALETTE[...] when you draw or build a sheet.

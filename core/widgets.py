@@ -460,7 +460,7 @@ def missing_text(path: Path, folder: bool = False) -> str:
 
 
 def file_manager_name() -> str:
-    """Explorer or Finder, in the language in use (``system.FILE_MANAGER`` is the English name)."""
+    """Explorer or Finder, in the language in use."""
     return texts.FINDER if system.IS_MAC else texts.EXPLORER
 
 

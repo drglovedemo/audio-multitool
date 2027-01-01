@@ -232,7 +232,7 @@ class ActivityDrawer(QFrame):
         tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
         tabs.currentChanged.connect(self._tab_changed)
         layout.addWidget(tabs)
-        # Backwards-compatible names
+        # (the window asks for it under this name)
         self.tree = self.panel.tree
 
     def _tab_changed(self, index: int):

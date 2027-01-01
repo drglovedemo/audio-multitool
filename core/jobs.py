@@ -10,7 +10,6 @@ import threading
 import time
 import traceback
 from collections import deque
-from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
@@ -46,7 +45,6 @@ class Job(QObject):
         self.result = None
         self.error = ''
         self.problem: Exception | None = None    # what made it fail (e.g. ToolMissing), for a fix button
-        self.started_at = datetime.now()
         self._lines: deque[str] = deque(maxlen=KEPT_LINES)
         self._lines_lock = threading.Lock()
         self.thread: threading.Thread | None = None

@@ -193,7 +193,6 @@ SETSAVE_LOST = '(an MP3 cannot hold: {names})'
 SETSAVE_SHORT = 'The MP3 did not come out as long as the song.'
 
 SAVE_SET = 'Save set…'
-SAVE_SET_SHORT = 'Save…'
 SAVE_SET_TIP = 'The songs in a folder, for a USB stick or any DJ program, or the whole set as one file.'
 SAVESET_TITLE = 'Save DJ set'
 SAVESET_SUMMARY = Plural('{count} song, {size}, in a new folder', '{count} songs, {size}, in a new folder')
@@ -271,7 +270,6 @@ SHAPE_TIP = 'How “Order again” puts the songs.'
 ENERGY_TIP = 'Energy {energy} of 10, the app’s own estimate'
 ENERGY_NONE = 'Energy not known yet'
 ENERGY_FINDING = Plural('Listening for the energy of {count} song…', 'Listening for the energy of {count} songs…')
-ENERGY_FOUND = 'The energy of the songs is there now.'
 
 LISTEN = 'Listen'
 LISTEN_MENU = 'Listen to the change after this song'

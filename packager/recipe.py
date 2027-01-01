@@ -19,6 +19,7 @@ BUILD = ROOT / 'build'                    # PyInstaller's work folder, icons, ve
 DIST = ROOT / 'dist'                      # the finished app (not in git)
 ICONS = BUILD / 'icons'
 PACKAGES = ('app', 'core', 'tools')
+OLDEST_MAC = '14.4'                       # what Qt 6.12 is made for: on an older one macOS says so, instead of an app that does not open
 # Never needed by the app; left out even if a library mentions them.
 EXCLUDES = ['tkinter', '_tkinter', 'pytest', '_pytest', 'pytestqt', 'packager', 'perf', 'design', 'conftest']
 
@@ -188,7 +189,7 @@ def info_plist() -> dict:
     sys.path.insert(0, str(ROOT))
     from app.fileassoc import document_types
     return {'CFBundleName': NAME, 'CFBundleDisplayName': NAME, 'CFBundleShortVersionString': version(),
-            'CFBundleVersion': version(), 'NSHighResolutionCapable': True, 'CFBundleIconName': 'AppIcon',
+            'CFBundleVersion': version(), 'LSMinimumSystemVersion': OLDEST_MAC, 'NSHighResolutionCapable': True, 'CFBundleIconName': 'AppIcon',
             'LSApplicationCategoryType': 'public.app-category.music', 'CFBundleDocumentTypes': document_types()}
 
 

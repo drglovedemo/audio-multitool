@@ -99,10 +99,6 @@ def english(name: str) -> dict:
     return dict(_english[name])
 
 
-def registered() -> list[str]:
-    return sorted(_english)
-
-
 def translation(name: str, code: str = SPANISH):
     """The translation module of a texts module, or None if it has none."""
     try:

@@ -135,7 +135,6 @@ class DownloaderTab(QWidget):
         self._hint_ytdlp = True                           # an old yt-dlp is mentioned after a failure (until updated)
         self._counting: list[tuple] = []                  # (requests, job) whose songs are counted before they start
         self._next: list[int] = []                        # links for which the running job was just too late
-        self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
         self.running = False
         self.run_links: list[int] = []
@@ -1152,9 +1151,7 @@ class DownloaderTab(QWidget):
         row = self.url_rows.get(index)
         files = [p for p in result.files if p.is_file()]
         artwork = result.kind == 'artwork'
-        if artwork:
-            self.artwork_count += len(files)
-        else:
+        if not artwork:
             self.link_files[index] = files
         stopped = result.cancelled and bool(result.missing or result.kind != 'album')     # (an album can be complete)
         if stopped:

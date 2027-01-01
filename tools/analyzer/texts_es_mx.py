@@ -185,7 +185,6 @@ SETSAVE_LOST = '(un MP3 no puede guardar: {names})'
 SETSAVE_SHORT = 'El MP3 no quedó tan largo como la canción.'
 
 SAVE_SET = 'Guardar set…'
-SAVE_SET_SHORT = 'Guardar…'
 SAVE_SET_TIP = 'Las canciones en una carpeta, para una USB o cualquier programa de DJ, o todo el set en un solo archivo.'
 SAVESET_TITLE = 'Guardar set de DJ'
 SAVESET_SUMMARY = Plural('{count} canción, {size}, en una carpeta nueva', '{count} canciones, {size}, en una carpeta nueva')
@@ -263,7 +262,6 @@ SHAPE_TIP = 'Cómo acomoda las canciones “Ordenar otra vez”.'
 ENERGY_TIP = 'Energía {energy} de 10, estimación de la app'
 ENERGY_NONE = 'Todavía no se conoce la energía'
 ENERGY_FINDING = Plural('Escuchando la energía de {count} canción…', 'Escuchando la energía de {count} canciones…')
-ENERGY_FOUND = 'Ya está la energía de las canciones.'
 
 LISTEN = 'Escuchar'
 LISTEN_MENU = 'Escuchar el cambio después de esta canción'

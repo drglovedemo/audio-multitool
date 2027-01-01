@@ -2,8 +2,8 @@
 
     python packager/run_tests.py [--parts 5] [--recycle-bin] [--coverage]
 
-Since 30 December 2026 these runs, on the owner's Windows PC and MacBook, decide whether a version goes out; GitHub only runs
-the tests when asked. Hidden and silent like every test, and on Windows behind the programs somebody is working with. A test that fails is run
+Since 30 December 2026 these runs, on the owner's Windows PC and MacBook, decide whether a version goes out (the Mac's also
+run on a rented one, when asked). Hidden and silent like every test, and on Windows behind the programs somebody is working with. A test that fails is run
 once more on its own: some measure time and fail only because the other parts keep the computer busy. That is said, never hidden.
 ``--recycle-bin``: also the test that leaves a small file in this computer's real Recycle Bin. ``--coverage``: also says which lines of the code
 that guards files no test goes through (packager/covered.py); slower, and not for a release.

@@ -2,8 +2,8 @@
 
     python design/shots_qt.py [--out shots] [--size 1280x800] [--only download,library,...]
 
-Builds the main window with a throw-away settings file and output folder, then saves one picture per page and one of
-the controls gallery (``design/gallery.py``) into ``--out`` (default ``design/shots``, ignored by git). Uses the
+Builds the main window with a throw-away settings file and output folder, then saves one picture per page
+into ``--out`` (default ``design/shots``, ignored by git). Uses the
 normal platform with ``WA_DontShowOnScreen``, so fonts render as in the app but no window appears, takes focus or
 steals the mouse. Page scenes with real content can be added in ``SCENES`` (``design/scenes.py``).
 """

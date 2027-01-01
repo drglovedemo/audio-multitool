@@ -103,6 +103,7 @@ def test_the_version_comes_from_the_app():
 
 def test_the_mac_app_offers_itself_for_audio_files_under_its_own_name():
     plist = recipe.info_plist()
+    assert plist['LSMinimumSystemVersion'] == '14.4'        # (Qt's own: raise it with Qt, and in README.md and docs/platforms.md)
     assert plist['CFBundleShortVersionString'] == __version__
     assert plist['CFBundleDocumentTypes'] == fileassoc.document_types()
     assert recipe.BUNDLE_ID != shortcut.BUNDLE_ID          # never taken for the source version's .app
@@ -189,7 +190,7 @@ def test_settings_stay_in_the_same_place_when_packaged(packaged, monkeypatch):
     assert EXE.parent not in settings.config_path().parents
 
 
-# ----- the start-up check (what GitHub runs on each build) -----
+# ----- the start-up check (packager/check.py starts each build with it) -----
 def test_the_start_check_finds_every_part_of_the_app(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
