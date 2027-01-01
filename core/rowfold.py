@@ -9,6 +9,9 @@ also goes up as far as its songs need to be seen (v.8.31.0), in the same movemen
 """
 from __future__ import annotations
 
+# pyright: reportAttributeAccessIssue=false
+# (the class here is only half of one: the other half, a Qt list, has what it calls)
+
 from contextlib import contextmanager
 from dataclasses import dataclass
 
