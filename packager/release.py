@@ -9,15 +9,16 @@ The Mac app comes from a green **Mac** run (GetMac: all tests, then the build) o
 packager/mac_build.py uploaded from the MacBook. The Windows app is built here, unless it already was from the same files
 (packager/windows_build.py). Both must be made of exactly the target's files (default: ``origin/main``). It zips the Windows folder
 with ``Audio Multitool/`` at the top (what the self-update expects), uses the CHANGELOG entries since the last published version as
-the notes, publishes ``V<version>`` (a normal, stable release) on the target and checks that the self-update finds it. Prints a few
-short lines; stops with a plain message if anything is off. Needs ``gh`` signed in. Not part of the app. The tag may be there
-already, if it is on the target commit.
+the notes, publishes ``V<version>`` (a normal, stable release) on the target and checks that the self-update finds it, with exactly
+the bytes sent from here. Prints a few short lines; stops with a plain message if anything is off. Needs ``gh`` signed in. Not part of
+the app. The tag may be there already, if it is on the target commit.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import plistlib
 import re
 import subprocess
 import sys
@@ -95,6 +96,34 @@ def macbook_problem(paper: dict, version: str, tree_: str, archive: Path, untest
     return ''
 
 
+def mac_zip_problem(archive: Path, version: str) -> str:
+    """Why this Mac download is not the version's ('' if it is). Its name says so; this asks the app inside."""
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            if (broken := bundle.testzip()) is not None:
+                return f'The Mac app did not arrive whole ({broken}): try again.'
+            inside = plistlib.loads(bundle.read(f'{TOP}.app/Contents/Info.plist')).get('CFBundleShortVersionString')
+    except (OSError, KeyError, zipfile.BadZipFile, plistlib.InvalidFileException) as error:
+        return f'The Mac download is not a whole app ({error}): try again.'
+    return '' if inside == version else f'The app in the Mac download is version {inside}, not {version}.'
+
+
+def sha256(path: Path) -> str:
+    with open(path, 'rb') as file:
+        return hashlib.file_digest(file, 'sha256').hexdigest()
+
+
+def published_problem(found: dict, version: str, sums: dict[str, str]) -> str:
+    """What is wrong with the release as GitHub now lists it ('' if nothing). ``found``: {system: what the self-update sees};
+    ``sums``: {system: checksum of the file made or checked here}."""
+    if any(release is None or release.version != version for release in found.values()):
+        return f'Published V{version}, but the self-update does not see it for both systems: check the release.'
+    if wrong := [release.file for system, release in found.items() if release.sha256 != sums[system]]:
+        return (f'Published V{version}, but GitHub has other bytes than were sent: {", ".join(wrong)}. Nobody should get that: delete the release '
+                f'(gh release delete V{version}) and run this again.')
+    return ''
+
+
 def zip_windows(folder: Path, out: Path) -> None:
     if not (folder / f'{TOP}.exe').is_file():
         sys.exit('The Windows download has no Audio Multitool.exe.')
@@ -164,15 +193,18 @@ def main() -> None:
         if args.macbook and (problem := macbook_problem(json.loads((work / 'mac' / 'mac-build.json').read_text('utf-8')), version,
                                                    tree(target), mac, args.untested)):
             sys.exit(problem)
+        if problem := mac_zip_problem(mac, version):
+            sys.exit(problem)
         zip_windows(app, windows)
+        sums = {'windows': sha256(windows), 'mac': sha256(mac)}
         (work / 'notes.md').write_bytes(notes(version, published).encode('utf-8'))
         run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
             '--notes-file', str(work / 'notes.md'), str(windows), str(mac), retries=2)
 
     listing = run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=10', retries=4)
     found = {system: releases.newest(listing, '0.0', system) for system in ('windows', 'mac')}
-    if any(r is None or r.version != version for r in found.values()):
-        sys.exit(f'Published V{version}, but the self-update does not see it for both systems: check the release.')
+    if problem := published_problem(found, version, sums):
+        sys.exit(problem)
     if args.macbook:                                  # its app is in the release now
         run('gh', 'release', 'delete', draft_tag(version), '--yes')
     print(f'Released V{version} on {target[:7]} (Windows from this PC, Mac from {'the MacBook' if args.macbook else f'run {args.run_id}'}); the self-update finds it on Windows and Mac.')

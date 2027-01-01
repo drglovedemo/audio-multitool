@@ -1,5 +1,15 @@
 """packager/release.py: when it refuses, and what the release notes hold. (Nothing here asks GitHub.)"""
-from packager import release
+import hashlib
+import json
+import plistlib
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from core import __version__
+from packager import recipe, release, run_tests, windows_build
 
 LOG = """# Changelog
 
@@ -30,3 +40,86 @@ def test_the_notes_end_at_the_last_published_version():
     assert 'v.9.0.0' not in notes and '- Published.' not in notes
     assert release.notes('9.1.0', {'9.0.1'}, LOG) == '- New.\n'
     assert 'Older' not in release.notes('9.1.0', set(), LOG)
+
+
+# ---------- the whole way, with git and GitHub played ----------
+
+@pytest.fixture
+def shop(tmp_path, monkeypatch):
+    """Everything in order for a release of this version: ``state`` says what git, GitHub and the records answer, ``state.asked`` what was asked."""
+    from app.update import releases
+    state = SimpleNamespace(asked=[], untested='', steps={'Run all tests': 'success', 'Build and check': 'success'}, inside=__version__, damaged=False, sent={})
+    app = tmp_path / 'dist' / release.TOP
+    app.mkdir(parents=True)
+    (app / f'{release.TOP}.exe').write_bytes(b'program')
+
+    def run(*args, retries=1):
+        state.asked.append(args)
+        match args:
+            case ('git', 'rev-parse', *_): return 'abc1234'
+            case ('gh', 'release', 'list', *_): return '[]'
+            case ('gh', 'run', 'view', *_):
+                return json.dumps({'workflowName': 'Mac', 'conclusion': 'success', 'headSha': 'abc1234',
+                                   'jobs': [{'steps': [{'name': name, 'conclusion': end} for name, end in state.steps.items()]}]})
+            case ('gh', 'run', 'download', *_):
+                folder = Path(args[args.index('-D') + 1])
+                folder.mkdir()
+                with zipfile.ZipFile(folder / releases.asset_name(__version__, 'mac'), 'w') as bundle:
+                    bundle.writestr(f'{release.TOP}.app/Contents/Info.plist', plistlib.dumps({'CFBundleShortVersionString': state.inside}))
+            case ('gh', 'release', 'create', *_):
+                state.sent = {Path(arg).name: Path(arg).read_bytes() for arg in args if arg.endswith('.zip')}
+            case ('gh', 'api', *_):
+                return json.dumps([{'tag_name': f'V{__version__}', 'assets': [
+                    {'name': name, 'digest': 'sha256:' + hashlib.sha256(data + b'!' * (state.damaged and 'mac' in name)).hexdigest()}
+                    for name, data in state.sent.items()]}])
+        return ''
+    monkeypatch.setattr(release, 'run', run)
+    monkeypatch.setattr(release, 'notes', lambda *_args: 'New.\n')
+    monkeypatch.setattr(recipe, 'DIST', tmp_path / 'dist')
+    monkeypatch.setattr(windows_build, 'problem', lambda *_args: '')
+    monkeypatch.setattr(run_tests, 'untested', lambda *_args: state.untested)
+    monkeypatch.setattr(release.sys, 'argv', ['release.py', '7'])
+    return state
+
+
+def published(state) -> bool:
+    return any(args[:3] == ('gh', 'release', 'create') for args in state.asked)
+
+
+def test_a_release_with_everything_in_order_goes_out(shop, capsys):
+    release.main()
+    assert published(shop) and len(shop.sent) == 2 and 'Released V' in capsys.readouterr().out
+
+
+def test_nothing_goes_out_when_the_tests_did_not_pass_on_windows(shop, monkeypatch, capsys):
+    shop.untested = 'There is no complete test run of these files on Windows.'
+    with pytest.raises(SystemExit, match='no complete test run'):
+        release.main()
+    assert not published(shop)
+    monkeypatch.setattr(release.sys, 'argv', ['release.py', '7', '--untested'])        # the owner's choice, and it is said
+    shop.steps['Run all tests'] = 'skipped'
+    release.main()
+    said = capsys.readouterr().out
+    assert published(shop) and '--untested' in said and 'no complete test run' in said
+
+
+def test_a_mac_app_of_another_version_does_not_go_out(shop):
+    shop.inside = '1.0.0'
+    with pytest.raises(SystemExit, match=r'is version 1\.0\.0, not'):
+        release.main()
+    assert not published(shop)
+
+
+def test_other_bytes_at_github_than_were_sent_are_told(shop):
+    shop.damaged = True
+    with pytest.raises(SystemExit, match=r'other bytes than were sent: Audio-Multitool-\S+-mac\.zip\. .*delete the release'):
+        release.main()
+
+
+def test_half_a_mac_download_is_refused(tmp_path):
+    archive = tmp_path / 'a.zip'
+    archive.write_bytes(b'half')
+    assert 'not a whole app' in release.mac_zip_problem(archive, '9.1.0')
+    with zipfile.ZipFile(archive, 'w') as bundle:
+        bundle.writestr('something else.txt', b'')
+    assert 'not a whole app' in release.mac_zip_problem(archive, '9.1.0')
