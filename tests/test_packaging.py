@@ -203,6 +203,53 @@ def test_the_source_version_passes_the_start_check():
     assert check.problems(data) == [] and 0 < seconds < check.TIMEOUT_S
 
 
+def test_a_build_without_a_font_or_with_another_picture_does_not_pass(tmp_path):
+    """The app starts without them, so the start-up check alone says nothing."""
+    assets, built = tmp_path / 'assets', tmp_path / 'app' / '_internal'
+    for name in ('fonts/a.ttf', 'skins/new/b.png', 'mac-icon/c.icns'):
+        (assets / name).parent.mkdir(parents=True, exist_ok=True)
+        (assets / name).write_bytes(b'made')
+    (built / 'assets' / 'fonts').mkdir(parents=True)
+    (built / 'assets' / 'fonts' / 'a.ttf').write_bytes(b'made')
+    assert check.data_folder(tmp_path / 'app' / 'a.exe') == built
+    assert check.data_folder(tmp_path / 'a.app') == tmp_path / 'a.app' / 'Contents' / 'Resources'
+    [said] = check.file_problems(built, assets)
+    assert said.endswith(': assets/skins/new/b.png')
+    (built / 'assets' / 'skins' / 'new').mkdir(parents=True)
+    (built / 'assets' / 'skins' / 'new' / 'b.png').write_bytes(b'made')
+    assert check.file_problems(built, assets) == []
+    (built / 'assets' / 'fonts' / 'a.ttf').write_bytes(b'half')
+    assert 'assets/fonts/a.ttf' in check.file_problems(built, assets)[0]
+
+
+@pytest.mark.parametrize('program, place, name', [('app/a.exe', 'app/_internal/PySide6/plugins', '{}.dll'),
+                                                  ('a.app', 'a.app/Contents/Frameworks/PySide6/Qt/plugins', 'lib{}.dylib')])
+def test_a_build_without_qts_pictures_does_not_pass(tmp_path, program, place, name):
+    (tmp_path / place).mkdir(parents=True)
+    for part in ('qjpeg', 'qwebp', 'qsvg'):
+        (tmp_path / place / name.format(part)).write_bytes(b'')
+    (tmp_path / place / 'qtbase_es.qm').write_bytes(b'')
+    assert check.qt_problems(tmp_path / program) == []
+    (tmp_path / place / name.format('qjpeg')).unlink()
+    assert check.qt_problems(tmp_path / program) == ['a part of Qt is missing: qjpeg, for covers (JPEG)']
+
+
+def test_everything_in_assets_is_meant_for_the_build(tmp_path):
+    """A new folder or kind of file there that the recipe does not take along is found here, before anybody builds."""
+    for source, folder in recipe.font_datas():
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+        (tmp_path / folder / Path(source).name).write_bytes(Path(source).read_bytes())
+    assert check.file_problems(tmp_path) == []
+
+
+def test_a_build_with_an_old_python_or_without_sound_does_not_pass():
+    data = {'python': PIN + '.1', 'work': {'sound_outputs': 2}}
+    assert check.packaged_problems(data, 2) == [] and check.packaged_problems(data, 0) == []
+    assert 'instead of ' + PIN in check.packaged_problems(data | {'python': '3.1.9'}, 2)[0]
+    assert 'silent' in check.packaged_problems(data | {'work': {'sound_outputs': 0}}, 2)[0]
+    assert check.packaged_problems(data | {'work': {'sound_outputs': 0}}, 0) == []              # a computer without any (a rented Mac)
+
+
 def test_the_licence_files_exist_and_go_into_the_packaged_app():
     """GPL: the licence text travels with every copy. LICENSE is GPL-3.0 (mutagen is GPL-2.0-or-later, which fits)."""
     from packager import recipe
